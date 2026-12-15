@@ -247,7 +247,8 @@ async def reply_menu_router(message: Message):
             resize_keyboard=True, is_persistent=True
         )
         await message.answer(tr(user.language, "language"), reply_markup=keyboard)
-    elif text_value in {"🇷🇺 Русский", "🇬🇧 English"}:        lang = "ru" if text_value == "🇷🇺 Русский" else "en"
+    elif text_value in {"🇷🇺 Русский", "🇬🇧 English"}:
+        lang = "ru" if text_value == "🇷🇺 Русский" else "en"
         await save_user(message.from_user, lang)
         await message.answer(tr(lang, "set"), reply_markup=reply_main_keyboard(lang, message.from_user.id))
     elif text_value == "⚙️ Админ-панель":
