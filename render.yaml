@@ -16,5 +16,7 @@ services:
         sync: false
       - key: BOT_USERNAME
         value: vctorw
+      - key: APP_ENV
+        value: production
       - key: DATABASE_URL
         sync: false
