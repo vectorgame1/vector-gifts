@@ -889,9 +889,22 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--cyan);outline-o
 .modal{max-height:88vh;overflow:auto;border-radius:24px}
 @media(max-width:620px){main{padding-left:13px;padding-right:13px}.hero{padding:23px 18px}.hero h1{font-size:37px}.promo-grid{gap:9px}.promo-main,.promo-side{border-radius:15px}.productbody{padding:11px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition:none!important}}
+
+/* Winter holiday atmosphere */
+.holiday-banner{position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 1px 17px;padding:13px 15px;border:1px solid #49634f;border-radius:17px;background:radial-gradient(ellipse at 50% 0%,#254331 0,#17251e 62%,#111a16 100%);box-shadow:0 10px 28px #06150b66}
+.holiday-banner:before,.holiday-banner:after{content:"✦  ·  ❄  ·  ✧";position:absolute;color:#e5f4e8;opacity:.5;font-size:10px;letter-spacing:7px;pointer-events:none;animation:holiday-glimmer 4s ease-in-out infinite}
+.holiday-banner:before{top:5px;left:14px}.holiday-banner:after{right:12px;bottom:5px;animation-delay:1.7s}
+.holiday-copy{position:relative;z-index:1}.holiday-title{font-size:13px;font-weight:900;letter-spacing:.04em;color:#f0fff2}.holiday-sub{display:block;margin-top:4px;font-size:10px;color:#b8d2bd}
+.holiday-trees{position:relative;z-index:1;display:flex;align-items:end;gap:3px;font-size:27px;filter:drop-shadow(0 4px 5px #0006)}
+.holiday-trees span:nth-child(2){font-size:35px}.holiday-trees span:nth-child(3){font-size:23px}
+.hero{border-color:#526b58;background:linear-gradient(115deg,#263b30,#171e1b 70%)}.hero:after{content:"❄";color:#d8f1df12}
+.holiday-sparkle{display:inline-block;margin-left:5px;color:#d7f0dc;animation:holiday-glimmer 3s ease-in-out infinite}
+@keyframes holiday-glimmer{0%,100%{opacity:.35;transform:translateY(0)}50%{opacity:.9;transform:translateY(-2px)}}
+@media(prefers-reduced-motion:reduce){.holiday-banner:before,.holiday-banner:after,.holiday-sparkle{animation:none}}
 </style></head>
 <body><main>
 <header><div class="brand">VECTOR <span>/ GIFTS</span></div><div class="avatar" id="avatar">V</div></header>
+<div class="holiday-banner"><div class="holiday-copy"><div class="holiday-title">НОВОГОДНЕЕ НАСТРОЕНИЕ <span class="holiday-sparkle">✦</span></div><span class="holiday-sub">Пусть каждый день приносит маленькое чудо</span></div><div class="holiday-trees" aria-hidden="true"><span>🎄</span><span>🎄</span><span>🎄</span></div></div>
 <section class="hero"><div class="eyebrow">CURATED GIFT COLLECTION</div><h1>Подарки,<br>которые впечатляют.</h1><p>Коллекция особенных подарков в одном месте. Выбирай, изучай и отправляй заявку прямо в Telegram.</p><button class="primary" onclick="showView('catalog')">Открыть каталог&nbsp; ↗</button></section>
 <div id="status">Подключаем Telegram…</div>
 <section class="promo-grid"><div class="promo-main"><strong>Подарок<br>за внимание</strong><span>Открой коллекцию VECTOR GIFTS</span><div style="margin-top:14px"><button class="primary" onclick="showView('catalog')">Смотреть каталог ↗</button></div></div><div class="promo-side"><b>Новые коллекции</b><span>Свежие позиции в каталоге</span></div><div class="promo-side"><b>Персональный выбор</b><span>Собери свою корзину</span></div></section><div class="livebar"><div class="livepill"><i></i> LIVE</div><div class="live-track"><div class="livepill">🎁 Новые подарки в каталоге</div><div class="livepill">✨ Коллекция VECTOR</div><div class="livepill">💜 Избранные подарки</div><div class="livepill">📦 Заявки в профиле</div><div class="livepill">🎁 Новые подарки в каталоге</div><div class="livepill">✨ Коллекция VECTOR</div><div class="livepill">💜 Избранные подарки</div><div class="livepill">📦 Заявки в профиле</div></div></div>
