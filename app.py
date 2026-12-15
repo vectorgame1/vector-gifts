@@ -15,7 +15,7 @@ from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMar
 from fastapi import Depends, FastAPI, Form, HTTPException, status
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, UniqueConstraint, func, select
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, UniqueConstraint, func, select, inspect, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -62,6 +62,8 @@ class GiftItem(Base):
     title: Mapped[str] = mapped_column(String(120))
     description: Mapped[str] = mapped_column(String(500), default="")
     stock: Mapped[int] = mapped_column(Integer, default=0)
+    price_stars: Mapped[int] = mapped_column(Integer, default=13)
+    image_url: Mapped[str] = mapped_column(String(1000), default="")
     active: Mapped[bool] = mapped_column(Boolean, default=True)
 
 
@@ -210,7 +212,7 @@ async def reply_menu_router(message: Message):
         if not items:
             await message.answer(tr(user.language, "empty"), reply_markup=reply_main_keyboard(user.language))
             return
-        rows = [[InlineKeyboardButton(text=f"🎁 {item.title} · {item.stock}", callback_data=f"gift_{item.id}")] for item in items]
+        rows = [[InlineKeyboardButton(text=f"🎁 {item.title} · {item.price_stars} ⭐", callback_data=f"gift_{item.id}")] for item in items]
         await message.answer(tr(user.language, "catalog"), reply_markup=reply_main_keyboard(user.language))
         await message.answer("Выбери подарок:" if ru else "Choose a gift:", reply_markup=InlineKeyboardMarkup(inline_keyboard=rows))
     elif text_value in profile_labels:
@@ -327,7 +329,7 @@ async def catalog(callback: CallbackQuery):
     if not items:
         await callback.message.edit_text(tr(user.language, "empty"), reply_markup=main_keyboard(user.language))
     else:
-        rows = [[InlineKeyboardButton(text=f"🎁 {item.title} · {item.stock}", callback_data=f"gift_{item.id}")] for item in items]
+        rows = [[InlineKeyboardButton(text=f"🎁 {item.title} · {item.price_stars} ⭐", callback_data=f"gift_{item.id}")] for item in items]
         rows.append([InlineKeyboardButton(text="← Меню" if user.language == "ru" else "← Menu", callback_data="menu")])
         await callback.message.edit_text(tr(user.language, "catalog"), reply_markup=InlineKeyboardMarkup(inline_keyboard=rows))
     await callback.answer()
@@ -346,7 +348,7 @@ async def gift_detail(callback: CallbackQuery):
     if not item or not item.active or item.stock <= 0:
         await callback.answer(tr(user.language, "unavailable"), show_alert=True)
         return
-    text = f"🎁 <b>{escape(item.title)}</b>\n{escape(item.description)}\n\nДоступно: {item.stock}" if user.language == "ru" else f"🎁 <b>{escape(item.title)}</b>\n{escape(item.description)}\n\nAvailable: {item.stock}"
+    text = f"🎁 <b>{escape(item.title)}</b>\n{escape(item.description)}\n\nЦена: <b>{item.price_stars} ⭐</b>\nДоступно: {item.stock}" if user.language == "ru" else f"🎁 <b>{escape(item.title)}</b>\n{escape(item.description)}\n\nPrice: <b>{item.price_stars} ⭐</b>\nAvailable: {item.stock}"
     label = "Отправить бесплатную заявку" if user.language == "ru" else "Submit free request"
     keyboard = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text=label, callback_data=f"request_{item.id}")],
@@ -455,6 +457,11 @@ async def lifespan(app: FastAPI):
     global bot
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        columns = await conn.run_sync(lambda sync_conn: [c["name"] for c in inspect(sync_conn).get_columns("gift_items")])
+        if "price_stars" not in columns:
+            await conn.execute(text("ALTER TABLE gift_items ADD COLUMN price_stars INTEGER NOT NULL DEFAULT 13"))
+        if "image_url" not in columns:
+            await conn.execute(text("ALTER TABLE gift_items ADD COLUMN image_url VARCHAR(1000) NOT NULL DEFAULT ''"))
     polling_task = None
     if ALLOW_EPHEMERAL_DB and not os.getenv("DATABASE_URL"):
         log.warning("TEMPORARY MODE: using ephemeral SQLite storage; data may be lost on redeploy or restart")
@@ -503,7 +510,7 @@ async def admin_dashboard(_: str = Depends(require_admin)):
         )).all()
         pending = await session.scalar(select(func.count(GiftRequest.id)).where(GiftRequest.status == "pending")) or 0
     token = csrf_token()
-    gift_rows = "".join(f"<tr><td>{g.id}</td><td>{escape(g.title)}</td><td>{g.stock}</td><td>{'Да' if g.active else 'Нет'}</td></tr>" for g in gifts) or "<tr><td colspan='4'>Каталог пуст</td></tr>"
+    gift_rows = "".join(f"""<tr><td><form method='post' action='/admin/gifts/{g.id}/edit'><input type='hidden' name='csrf' value='{token}'><b>#{g.id}</b><label>Название</label><input name='title' maxlength='120' value='{escape(g.title, quote=True)}' required><label>Описание</label><textarea name='description' maxlength='500'>{escape(g.description, quote=True)}</textarea><label>Цена (Stars)</label><input name='price_stars' type='number' min='1' max='1000000' value='{g.price_stars}' required><label>Остаток</label><input name='stock' type='number' min='0' max='10000' value='{g.stock}' required><label>URL картинки</label><input name='image_url' maxlength='1000' value='{escape(g.image_url, quote=True)}'><label><input name='active' type='checkbox' value='true' {'checked' if g.active else ''}> Показывать в каталоге</label><button>Сохранить</button></form></td></tr>""" for g in gifts) or "<tr><td>Каталог пуст</td></tr>"
     request_rows = ""
     for req, gift, user in requests:
         action = ""
@@ -515,22 +522,23 @@ async def admin_dashboard(_: str = Depends(require_admin)):
     if not request_rows:
         request_rows = "<tr><td colspan='5'>Заявок пока нет</td></tr>"
     html = f"""<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VECTOR Admin</title><style>
-    *{{box-sizing:border-box}}body{{margin:0;background:#f5f5f6;color:#171719;font-family:Inter,Arial,sans-serif}}main{{max-width:1100px;margin:auto;padding:28px}}header{{display:flex;justify-content:space-between;margin:10px 0 28px}}.brand{{font-weight:900;letter-spacing:.2em}}.muted{{color:#888;font-size:13px}}.stats{{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}}.card{{background:white;border:1px solid #e5e5e7;border-radius:16px;padding:20px;margin-bottom:16px}}.num{{font-size:32px;font-weight:800;margin-top:8px}}h2{{font-size:17px}}table{{width:100%;border-collapse:collapse;font-size:14px}}th,td{{padding:11px 8px;text-align:left;border-bottom:1px solid #eee;vertical-align:top}}th{{color:#888}}input,textarea{{padding:12px;border:1px solid #ddd;border-radius:9px;width:100%;margin:7px 0 14px}}button{{background:#171719;color:#fff;border:0;border-radius:9px;padding:10px 13px;cursor:pointer;margin:2px}}button.light{{background:#eee;color:#222}}.scroll{{overflow:auto}}form.inline{{display:inline}}</style></head><body><main><header><div class="brand">VECTOR / ADMIN</div><div class="muted">Protected dashboard</div></header><section class="stats"><div class="card"><div class="muted">Пользователи</div><div class="num">{users}</div></div><div class="card"><div class="muted">Заявки на рассмотрении</div><div class="num">{pending}</div></div><div class="card"><div class="muted">Позиций в каталоге</div><div class="num">{len(gifts)}</div></div></section><section class="card"><h2>Добавить позицию в каталог</h2><form method="post" action="/admin/gifts"><input type="hidden" name="csrf" value="{token}"><label>Название</label><input name="title" maxlength="120" required><label>Описание</label><textarea name="description" maxlength="500"></textarea><label>Количество доступных единиц</label><input name="stock" type="number" min="0" max="10000" value="1" required><button>Добавить позицию</button></form></section><section class="card"><h2>Каталог</h2><div class="scroll"><table><thead><tr><th>ID</th><th>Название</th><th>Остаток</th><th>Активна</th></tr></thead><tbody>{gift_rows}</tbody></table></div></section><section class="card"><h2>Заявки</h2><div class="scroll"><table><thead><tr><th>ID</th><th>Участник</th><th>Позиция</th><th>Статус</th><th>Действие</th></tr></thead><tbody>{request_rows}</tbody></table></div></section><p class="muted">Заявки обрабатываются вручную в порядке поступления. Никаких случайных выборов или платежей.</p></main></body></html>"""
+    *{{box-sizing:border-box}}body{{margin:0;background:#f5f5f6;color:#171719;font-family:Inter,Arial,sans-serif}}main{{max-width:1100px;margin:auto;padding:28px}}header{{display:flex;justify-content:space-between;margin:10px 0 28px}}.brand{{font-weight:900;letter-spacing:.2em}}.muted{{color:#888;font-size:13px}}.stats{{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}}.card{{background:white;border:1px solid #e5e5e7;border-radius:16px;padding:20px;margin-bottom:16px}}.num{{font-size:32px;font-weight:800;margin-top:8px}}h2{{font-size:17px}}table{{width:100%;border-collapse:collapse;font-size:14px}}th,td{{padding:11px 8px;text-align:left;border-bottom:1px solid #eee;vertical-align:top}}th{{color:#888}}input,textarea{{padding:12px;border:1px solid #ddd;border-radius:9px;width:100%;margin:7px 0 14px}}button{{background:#171719;color:#fff;border:0;border-radius:9px;padding:10px 13px;cursor:pointer;margin:2px}}button.light{{background:#eee;color:#222}}.scroll{{overflow:auto}}form.inline{{display:inline}}</style></head><body><main><header><div class="brand">VECTOR / ADMIN</div><div class="muted">Protected dashboard</div></header><section class="stats"><div class="card"><div class="muted">Пользователи</div><div class="num">{users}</div></div><div class="card"><div class="muted">Заявки на рассмотрении</div><div class="num">{pending}</div></div><div class="card"><div class="muted">Позиций в каталоге</div><div class="num">{len(gifts)}</div></div></section><section class="card"><h2>Добавить позицию в каталог</h2><form method="post" action="/admin/gifts"><input type="hidden" name="csrf" value="{token}"><label>Название</label><input name="title" maxlength="120" required><label>Описание</label><textarea name="description" maxlength="500"></textarea><label>Цена (Stars)</label><input name="price_stars" type="number" min="1" max="1000000" value="13" required><label>Количество доступных единиц</label><input name="stock" type="number" min="0" max="10000" value="0" required><label>URL картинки</label><input name="image_url" maxlength="1000" placeholder="https://..."><button>Добавить позицию</button></form></section><section class="card"><h2>Каталог</h2><div class="scroll"><table><thead><tr><th>Редактирование товара</th></tr></thead><tbody>{gift_rows}</tbody></table></div></section><section class="card"><h2>Заявки</h2><div class="scroll"><table><thead><tr><th>ID</th><th>Участник</th><th>Позиция</th><th>Статус</th><th>Действие</th></tr></thead><tbody>{request_rows}</tbody></table></div></section><p class="muted">Заявки обрабатываются вручную в порядке поступления. Никаких случайных выборов или платежей.</p></main></body></html>"""
     return HTMLResponse(html)
 
 
 @app.post("/admin/gifts")
 async def add_gift(title: str = Form(...), description: str = Form(""), stock: int = Form(...),
+                   price_stars: int = Form(13), image_url: str = Form(""),
                    csrf: str = Form(...), _: str = Depends(require_admin)):
     if not csrf_valid(csrf):
         raise HTTPException(status_code=403, detail="Form expired. Reload the admin page.")
     if not DATA_READY:
         raise HTTPException(status_code=503, detail="Configure a persistent DATABASE_URL first.")
     title = title.strip()
-    if not title or len(title) > 120 or stock < 0 or stock > 10000:
+    if not title or len(title) > 120 or stock < 0 or stock > 10000 or price_stars < 1 or price_stars > 1000000 or len(image_url) > 1000:
         raise HTTPException(status_code=400, detail="Invalid gift details")
     async with Session() as session:
-        session.add(GiftItem(title=title, description=description.strip()[:500], stock=stock, active=True))
+        session.add(GiftItem(title=title, description=description.strip()[:500], stock=stock, price_stars=price_stars, image_url=image_url.strip(), active=True))
         await session.commit()
     return RedirectResponse("/admin", status_code=303)
 
@@ -553,6 +561,35 @@ async def update_request(request_id: int, new_status: str):
             raise HTTPException(status_code=409, detail="Request is not pending")
         req.status = new_status
         await session.commit()
+
+
+
+@app.post("/admin/gifts/{gift_id}/edit")
+async def edit_gift(gift_id: int, title: str = Form(...), description: str = Form(""),
+                    price_stars: int = Form(...), stock: int = Form(...), image_url: str = Form(""),
+                    active: str = Form(""), csrf: str = Form(...), _: str = Depends(require_admin)):
+    if not csrf_valid(csrf):
+        raise HTTPException(status_code=403, detail="Form expired. Reload the admin page.")
+    title = title.strip()
+    image_url = image_url.strip()
+    if not title or len(title) > 120 or len(description) > 500 or len(image_url) > 1000:
+        raise HTTPException(status_code=400, detail="Invalid text fields")
+    if price_stars < 1 or price_stars > 1000000 or stock < 0 or stock > 10000:
+        raise HTTPException(status_code=400, detail="Invalid price or stock")
+    if image_url and not image_url.startswith(("https://", "http://")):
+        raise HTTPException(status_code=400, detail="Image URL must start with http:// or https://")
+    async with Session() as session:
+        gift = await session.get(GiftItem, gift_id)
+        if not gift:
+            raise HTTPException(status_code=404, detail="Gift not found")
+        gift.title = title
+        gift.description = description.strip()
+        gift.price_stars = price_stars
+        gift.stock = stock
+        gift.image_url = image_url
+        gift.active = active.lower() == "true"
+        await session.commit()
+    return RedirectResponse("/admin", status_code=303)
 
 
 @app.post("/admin/request/{request_id}/approve")
