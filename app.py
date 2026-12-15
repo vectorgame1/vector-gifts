@@ -254,7 +254,7 @@ async def start(message: Message):
         "🎁 <b>VECTOR GIFTS</b>\n\n"
         "Открывай бесплатный кейс раз в день, приглашай друзей и собирай виртуальные очки.\n\n"
         "Команды: /case — открыть кейс, /balance — баланс, /ref — реферальная ссылка.\n"
-        "Подписка обязательна: @rangol_m и @vector_gifts."
+        "Подписка обязательна: @vector_gifts."
     )
     await message.answer(welcome, reply_markup=reply_main_keyboard(user.language, user.telegram_id))
     await message.answer("🛍 Открой магазин VECTOR GIFTS:", reply_markup=miniapp_launch_keyboard(user.telegram_id))
@@ -263,7 +263,7 @@ async def start(message: Message):
 async def check_required_subscriptions(user_id: int) -> bool:
     if not bot:
         return False
-    for channel in ("@rangol_m", "@vector_gifts"):
+    for channel in ("@vector_gifts",):
         try:
             member = await bot.get_chat_member(channel, user_id)
             if member.status in {"left", "kicked"}:
@@ -277,11 +277,10 @@ async def check_required_subscriptions(user_id: int) -> bool:
 async def open_free_case(message: Message):
     if not await check_required_subscriptions(message.from_user.id):
         keyboard = InlineKeyboardMarkup(inline_keyboard=[
-            [InlineKeyboardButton(text="Подписаться на @rangol_m", url="https://t.me/rangol_m")],
             [InlineKeyboardButton(text="Подписаться на @vector_gifts", url="https://t.me/vector_gifts")],
             [InlineKeyboardButton(text="Проверить подписку", callback_data="check_case_subs")]
         ])
-        await message.answer("Чтобы открыть бесплатный кейс, подпишись на оба канала:", reply_markup=keyboard)
+        await message.answer("Чтобы открыть бесплатный кейс, подпишись на канал @vector_gifts:", reply_markup=keyboard)
         return
     today = datetime.now(timezone.utc).date().isoformat()
     async with Session() as session:
@@ -319,7 +318,7 @@ async def recheck_case_subscriptions(callback: CallbackQuery):
         await callback.answer("Подписка подтверждена!", show_alert=True)
         await callback.message.answer("Готово! Теперь отправь /case.")
     else:
-        await callback.answer("Подписка пока не найдена в обоих каналах.", show_alert=True)
+        await callback.answer("Подписка на @vector_gifts пока не найдена.", show_alert=True)
 
 
 @router.message(Command("balance"))
