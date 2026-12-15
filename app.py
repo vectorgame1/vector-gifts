@@ -11,7 +11,7 @@ from aiogram import Bot, Dispatcher, F, Router
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 from aiogram.filters import CommandStart
-from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
+from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, KeyboardButton, Message, ReplyKeyboardMarkup
 from fastapi import Depends, FastAPI, Form, HTTPException, status
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
@@ -120,6 +120,28 @@ def tr(lang: str, key: str) -> str:
     return TEXT.get(lang, TEXT["ru"]).get(key, TEXT["ru"][key])
 
 
+
+def reply_main_keyboard(lang: str) -> ReplyKeyboardMarkup:
+    labels = [
+        ["🎁 Отправить подарок" if lang == "ru" else "🎁 Send a gift"],
+        ["🎁 Получить подарок" if lang == "ru" else "🎁 Get a gift"],
+        ["🎁 Ежедневный бокс" if lang == "ru" else "🎁 Daily Box"],
+        ["🎮 Игры" if lang == "ru" else "🎮 Games"],
+        ["🎲 Roll Gifts"],
+        ["⭐ Заработать звёзды" if lang == "ru" else "⭐ Earn Stars"],
+        ["👤 Профиль / Баланс" if lang == "ru" else "👤 Profile / Balance"],
+        ["📣 Наш канал с розыгрышами" if lang == "ru" else "📣 Our channel"],
+        ["🌐 Язык / Language"],
+        ["🆘 Помощь" if lang == "ru" else "🆘 Help"],
+    ]
+    return ReplyKeyboardMarkup(
+        keyboard=[[KeyboardButton(text=label)] for row in labels for label in row],
+        resize_keyboard=True,
+        is_persistent=True,
+        input_field_placeholder="Выбери раздел" if lang == "ru" else "Choose a section",
+    )
+
+
 def main_keyboard(lang: str) -> InlineKeyboardMarkup:
     labels = [
         ("🎁 Каталог" if lang == "ru" else "🎁 Catalog", "catalog"),
@@ -150,7 +172,87 @@ async def save_user(tg_user, language: str | None = None) -> User:
 @router.message(CommandStart())
 async def start(message: Message):
     user = await save_user(message.from_user)
-    await message.answer(tr(user.language, "welcome"), reply_markup=main_keyboard(user.language))
+    await message.answer(tr(user.language, "welcome"), reply_markup=reply_main_keyboard(user.language))
+
+
+@router.message(F.text)
+async def reply_menu_router(message: Message):
+    if not message.from_user or not message.text:
+        return
+    text_value = message.text.strip()
+    user = await save_user(message.from_user)
+    ru = user.language == "ru"
+
+    catalog_labels = {"🎁 Отправить подарок", "🎁 Получить подарок", "🎁 Send a gift", "🎁 Get a gift"}
+    profile_labels = {"👤 Профиль / Баланс", "👤 Profile / Balance"}
+    language_labels = {"🌐 Язык / Language"}
+    help_labels = {"🆘 Помощь", "🆘 Help"}
+    daily_labels = {"🎁 Ежедневный бокс", "🎁 Daily Box"}
+    game_labels = {"🎮 Игры", "🎮 Games"}
+    roll_labels = {"🎲 Roll Gifts"}
+    stars_labels = {"⭐ Заработать звёзды", "⭐ Earn Stars"}
+    channel_labels = {"📣 Наш канал с розыгрышами", "📣 Our channel"}
+
+    if text_value in catalog_labels:
+        items = []
+        if DATA_READY:
+            async with Session() as session:
+                items = (await session.scalars(
+                    select(GiftItem).where(GiftItem.active.is_(True), GiftItem.stock > 0).order_by(GiftItem.id)
+                )).all()
+        if not items:
+            await message.answer(tr(user.language, "empty"), reply_markup=reply_main_keyboard(user.language))
+            return
+        rows = [[InlineKeyboardButton(text=f"🎁 {item.title} · {item.stock}", callback_data=f"gift_{item.id}")] for item in items]
+        await message.answer(tr(user.language, "catalog"), reply_markup=reply_main_keyboard(user.language))
+        await message.answer("Выбери подарок:" if ru else "Choose a gift:", reply_markup=InlineKeyboardMarkup(inline_keyboard=rows))
+    elif text_value in profile_labels:
+        async with Session() as session:
+            count = await session.scalar(select(func.count(GiftRequest.id)).where(GiftRequest.telegram_id == user.telegram_id)) or 0
+        lang = "Русский" if ru else "English"
+        await message.answer(
+            tr(user.language, "profile").format(id=user.telegram_id, lang=lang, count=count),
+            reply_markup=reply_main_keyboard(user.language)
+        )
+    elif text_value in language_labels:
+        keyboard = ReplyKeyboardMarkup(
+            keyboard=[[KeyboardButton(text="🇷🇺 Русский"), KeyboardButton(text="🇬🇧 English")],
+                      [KeyboardButton(text="🌐 Язык / Language")]],
+            resize_keyboard=True, is_persistent=True
+        )
+        await message.answer(tr(user.language, "language"), reply_markup=keyboard)
+    elif text_value in {"🇷🇺 Русский", "🇬🇧 English"}:
+        lang = "ru" if text_value == "🇷🇺 Русский" else "en"
+        await save_user(message.from_user, lang)
+        await message.answer(tr(lang, "set"), reply_markup=reply_main_keyboard(lang))
+    elif text_value in help_labels:
+        await message.answer(
+            "Выбери раздел в меню снизу. Заявки на подарки бесплатные и проверяются администратором."
+            if ru else "Choose a section from the menu below. Gift requests are free and reviewed by an admin.",
+            reply_markup=reply_main_keyboard(user.language)
+        )
+    elif text_value in daily_labels or text_value in roll_labels:
+        await message.answer(
+            "🎁 Бесплатные открытия пока настраиваются. Здесь не будет оплаты за случайный приз."
+            if ru else "🎁 Free openings are being set up. There will be no payment for a random prize.",
+            reply_markup=reply_main_keyboard(user.language)
+        )
+    elif text_value in game_labels:
+        await message.answer(
+            "🎮 Раздел игр скоро появится." if ru else "🎮 Games are coming soon.",
+            reply_markup=reply_main_keyboard(user.language)
+        )
+    elif text_value in stars_labels:
+        await message.answer(
+            "⭐ Этот раздел пока недоступен." if ru else "⭐ This section is not available yet.",
+            reply_markup=reply_main_keyboard(user.language)
+        )
+    elif text_value in channel_labels:
+        await message.answer(
+            "📣 Ссылка на канал будет добавлена администратором."
+            if ru else "The channel link will be added by the admin.",
+            reply_markup=reply_main_keyboard(user.language)
+        )
 
 
 @router.callback_query(F.data == "language")
