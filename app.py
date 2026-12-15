@@ -240,7 +240,7 @@ async def reply_menu_router(message: Message):
     elif text_value in {"🇷🇺 Русский", "🇬🇧 English"}:
         lang = "ru" if text_value == "🇷🇺 Русский" else "en"
         await save_user(message.from_user, lang)
-        await message.answer(tr(lang, "set"), reply_markup=reply_main_keyboard(lang, callback.from_user.id))
+        await message.answer(tr(lang, "set"), reply_markup=reply_main_keyboard(lang, message.from_user.id))
     elif text_value in help_labels:
         await message.answer(
             "Выбери раздел в меню снизу. Заявки на подарки бесплатные и проверяются администратором."
