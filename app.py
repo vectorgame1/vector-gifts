@@ -21,11 +21,14 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
 log = logging.getLogger("vector-gifts")
 
-BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
+# Accept the legacy mixed-case key shown in the Render dashboard, while preferring the canonical name.
+BOT_TOKEN = (os.getenv("BOT_TOKEN") or os.getenv("Bot_Token") or "").strip()
 ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "")
 BOT_USERNAME = os.getenv("BOT_USERNAME", "vctorw").lstrip("@")
 APP_ENV = os.getenv("APP_ENV", "development")
-DATA_READY = bool(os.getenv("DATABASE_URL")) or APP_ENV != "production"
+# Temporary no-cost bootstrap mode: SQLite is ephemeral on Render and must not be used for important live data.
+ALLOW_EPHEMERAL_DB = os.getenv("ALLOW_EPHEMERAL_DB", "false").lower() == "true"
+DATA_READY = bool(os.getenv("DATABASE_URL")) or APP_ENV != "production" or ALLOW_EPHEMERAL_DB
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite+aiosqlite:///./vector_gifts.db")
 if DATABASE_URL.startswith("postgres://"):
     DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql+asyncpg://", 1)
@@ -303,6 +306,8 @@ async def lifespan(app: FastAPI):
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
     polling_task = None
+    if ALLOW_EPHEMERAL_DB and not os.getenv("DATABASE_URL"):
+        log.warning("TEMPORARY MODE: using ephemeral SQLite storage; data may be lost on redeploy or restart")
     if BOT_TOKEN and DATA_READY:
         bot = Bot(BOT_TOKEN)
         polling_task = asyncio.create_task(dp.start_polling(bot, handle_signals=False))
