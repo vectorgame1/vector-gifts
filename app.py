@@ -900,8 +900,9 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--cyan);outline-o
 <section id="cartView" class="view"><div class="sectionhead"><h2>Моя корзина</h2><span class="muted" id="cartCount">0 товаров</span></div><div class="panel" id="cartItems"><div class="muted">Корзина пока пуста</div></div><div class="panel"><div class="row"><span class="muted">Итого по ценам каталога</span><b id="cartTotal">0 ⭐</b></div><p class="muted">Это предварительная сумма. Оплата пока не подключена.</p><button class="primary" style="width:100%" onclick="submitCart()">Отправить заявку</button></div></section>
 <section id="profileView" class="view"><div class="sectionhead"><h2>Мой профиль</h2><span class="muted">VECTOR MEMBER</span></div><div class="panel"><div class="row"><div><div class="muted">Пользователь Telegram</div><h2 id="profileName">—</h2><div class="muted" id="profileId"></div></div><div class="avatar">V</div></div></div><div class="grid"><div class="panel"><div class="muted">Виртуальные очки</div><h2 id="profilePoints">0</h2></div><div class="panel"><div class="muted">Приглашено друзей</div><h2 id="profileInvited">0</h2></div></div><div class="panel"><div class="sectionhead"><h2>Пригласить друга</h2></div><p class="muted">Поделись ссылкой на VECTOR GIFTS. За нового пользователя начисляется виртуальное очко.</p><input class="field" id="refLink" readonly value=""><button class="primary" style="width:100%" onclick="copyReferral()">Скопировать ссылку</button></div><div class="sectionhead"><h2>История заявок</h2></div><div class="panel" id="orders"><div class="muted">Загружаем историю…</div></div></section>
 <section id="adminView" class="view"><div class="sectionhead"><h2>⚙️ Админ-панель</h2><span class="badge">OWNER ONLY</span></div><div class="panel"><h3 id="formTitle">Добавить товар</h3><form id="giftForm"><input id="giftId" type="hidden"><label class="label">Название</label><input class="field" id="giftName" maxlength="120" required><label class="label">Описание</label><textarea class="field" id="giftDesc" rows="2" maxlength="500"></textarea><label class="label">Цена в Stars</label><input class="field" id="giftPrice" type="number" min="1" value="13" required><label class="label">Количество</label><input class="field" id="giftStock" type="number" min="0" value="0" required><label class="label">Ссылка на изображение</label><input class="field" id="giftImage" type="url"><p><label><input id="giftActive" type="checkbox" checked> Показывать в каталоге</label></p><button class="primary" style="width:100%">Сохранить товар</button></form></div><div class="panel"><h3>Заявки и товары</h3><div id="adminData"></div></div></section>
+<section id="caseView" class="view"><div class="sectionhead"><h2>🎁 Бесплатный кейс</h2><span class="muted">1 РАЗ В ДЕНЬ</span></div><div class="panel"><div class="eyebrow">VECTOR DAILY DROP</div><h2 style="font-size:27px;margin:12px 0">Попробуй удачу</h2><p class="muted" style="line-height:1.7">Один бесплатный кейс в день. Для открытия нужна подписка на оба канала проекта. Призы и очки — внутренняя виртуальная механика.</p><div class="row" style="margin:15px 0"><a href="https://t.me/rangol_m" target="_blank" rel="noopener" class="chip">Подписаться · @rangol_m</a><a href="https://t.me/vector_gifts" target="_blank" rel="noopener" class="chip">Подписаться · @vector_gifts</a></div><button class="primary" id="openCaseBtn" style="width:100%" onclick="openMiniCase()">Открыть бесплатный кейс</button><div id="caseResult" class="notice" style="display:none;margin-top:14px"></div></div></section>
 </main>
-<nav class="bottom"><div class="nav"><button class="active" data-view="home" onclick="showView('home')"><b>⌂</b>Главная</button><button data-view="catalog" onclick="showView('catalog')"><b>◇</b>Каталог</button><button data-view="cart" onclick="showView('cart')"><b>▢</b>Заявки <span id="navCart">0</span></button><button data-view="profile" onclick="showView('profile')"><b>○</b>Профиль</button></div></nav>
+<nav class="bottom"><div class="nav"><button class="active" data-view="home" onclick="showView('home')"><b>⌂</b>Главная</button><button data-view="catalog" onclick="showView('catalog')"><b>◇</b>Каталог</button><button data-view="case" onclick="showView('case')"><b>✧</b>Кейс</button><button data-view="cart" onclick="showView('cart')"><b>▢</b>Заявки <span id="navCart">0</span></button><button data-view="profile" onclick="showView('profile')"><b>○</b>Профиль</button></div></nav>
 <div class="modalback" id="modal" onclick="if(event.target===this)closeModal()"><div class="modal" id="modalBody"></div></div>
 <script>
 var tg=window.Telegram&&window.Telegram.WebApp;if(tg){tg.ready();tg.expand();try{tg.setHeaderColor("#111318");tg.setBackgroundColor("#090a0d")}catch(e){}}
@@ -909,6 +910,8 @@ var initData=tg?tg.initData:"",statusEl=document.getElementById("status"),allIte
 function api(path,method,body){return fetch(path,{method:method||"GET",headers:{"Content-Type":"application/json","X-Telegram-Init-Data":initData},body:body?JSON.stringify(body):undefined}).then(function(r){return r.json().then(function(d){if(!r.ok)throw Error(d.detail||"Ошибка запроса");return d})})}
 function esc(s){return String(s||"").replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function showView(name){document.querySelectorAll(".view").forEach(function(v){v.classList.remove("active")});var el=document.getElementById(name+"View");if(el)el.classList.add("active");document.querySelectorAll(".nav button").forEach(function(b){b.classList.toggle("active",b.dataset.view===name)});if(name==="profile"){loadOrders();loadProfileStats()}if(name==="cart")renderCart();if(name==="catalog")renderCatalog();if(tg&&tg.HapticFeedback)tg.HapticFeedback.selectionChanged()}
+async function openMiniCase(){var btn=document.getElementById("openCaseBtn"),box=document.getElementById("caseResult");btn.disabled=true;btn.textContent="Открываем…";box.style.display="block";box.textContent="Проверяем подписку и доступность кейса…";try{var d=await api("/api/miniapp/case","POST",{});box.textContent="🎁 Выпало: "+d.prize+" · виртуальные очки: "+d.points+" · баланс: "+d.total;loadProfileStats()}catch(e){box.textContent=e.message}finally{btn.disabled=false;btn.textContent="Открыть бесплатный кейс"}}
+
 function photo(g){return g.image_url?'<img src="'+esc(g.image_url)+'" alt="'+esc(g.title)+'">':"✧"}
 function card(g){return '<article class="product"><div class="cover" onclick="openProduct('+g.id+')">'+photo(g)+'<span class="stocktag">В НАЛИЧИИ · '+g.stock+'</span></div><div class="productbody"><h3>'+esc(g.title)+'</h3><div class="desc">'+esc(g.description)+'</div><div class="price"><b>'+g.price_stars+' ⭐</b><span class="muted">VECTOR PICK</span></div><button class="smallbtn" onclick="openProduct('+g.id+')">Подробнее</button></div></article>'}
 function renderFeatured(){var items=allItems.slice(0,4);document.getElementById("featured").innerHTML=items.length?items.map(card).join(""):'<div class="panel muted">Каталог скоро пополнится.</div>';document.getElementById("homeCount").textContent=allItems.length+" позиций"}
@@ -1000,6 +1003,40 @@ async def miniapp_me(tg_user: dict = Depends(miniapp_user)):
                                     first_name=tg_user.get("first_name", "")))
     return {"id":tg_user["id"],"first_name":tg_user.get("first_name",""),
             "is_owner":bool(OWNER_ID and tg_user["id"] == OWNER_ID)}
+
+
+@app.post("/api/miniapp/case")
+async def miniapp_open_case(tg_user: dict = Depends(miniapp_user)):
+    user_id = tg_user["id"]
+    if not await check_required_subscriptions(user_id):
+        raise HTTPException(status_code=403, detail="Сначала подпишись на @rangol_m и @vector_gifts, затем нажми «Открыть» ещё раз.")
+    today = datetime.now(timezone.utc).date().isoformat()
+    async with Session() as session:
+        profile = await session.get(CaseProfile, user_id)
+        if profile is None:
+            profile = CaseProfile(telegram_id=user_id, points=0, last_case_day="")
+            session.add(profile)
+        if profile.last_case_day == today:
+            raise HTTPException(status_code=409, detail="Ты уже открывал бесплатный кейс сегодня. Возвращайся завтра.")
+        roll = __import__("random").random() * 100
+        if roll < 79:
+            prize, points = "Ничего", 0
+        elif roll < 98:
+            prize, points = "+1 виртуальное очко", 1
+        elif roll < 99:
+            prize, points = "+5 виртуальных очков", 5
+        elif roll < 99.333333:
+            prize, points = "Коллекционная карточка «Мишка»", 0
+        elif roll < 99.666666:
+            prize, points = "Коллекционная карточка «Ракета»", 0
+        else:
+            prize, points = "Коллекционная карточка «Алмаз»", 0
+        profile.last_case_day = today
+        profile.points += points
+        session.add(CaseHistory(telegram_id=user_id, prize=prize, points_delta=points))
+        await session.commit()
+        total = profile.points
+    return {"prize": prize, "points": points, "total": total}
 
 
 @app.get("/api/miniapp/engagement")
