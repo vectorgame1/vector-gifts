@@ -313,7 +313,9 @@ async def admin_dashboard(_: str = Depends(require_admin)):
             .where(DailyEntry.entry_date == today).order_by(DailyEntry.created_at.desc()).limit(100)
         )).all()
     winner_rows = "".join(
-        f"<tr><td>{w.draw_date}</td><td>{escape(w.first_name or '')} @{escape(w.username or '—')}</td><td>{escape(w.prize_title)}</td><td>{escape(w.status)}</td></tr>"
+        f"<tr><td>{w.draw_date}</td><td>{escape(w.first_name or '')} @{escape(w.username or '—')}</td><td>{escape(w.prize_title)}</td><td>{escape(w.status)}"
+        + (f"<form method='post' action='/admin/winner/{w.id}/delivered'><input type='hidden' name='csrf' value='{token}'><button type='submit'>Подтвердить выдачу</button></form>" if w.status == "pending" else "")
+        + "</td></tr>"
         for w in winners
     ) or "<tr><td colspan='4'>Пока нет победителей</td></tr>"
     entry_rows = "".join(
@@ -365,7 +367,9 @@ async def draw_winner(
 
 
 @app.post("/admin/winner/{winner_id}/delivered")
-async def mark_delivered(winner_id: int, _: str = Depends(require_admin)):
+async def mark_delivered(winner_id: int, csrf: str = Form(...), _: str = Depends(require_admin)):
+    if not csrf_valid(csrf):
+        raise HTTPException(status_code=403, detail="Form expired. Reload the admin page.")
     async with Session() as session:
         winner = await session.get(Winner, winner_id)
         if not winner:
