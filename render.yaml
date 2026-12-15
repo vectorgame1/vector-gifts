@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: vector-gifts
+    runtime: python
+    plan: free
+    region: frankfurt
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: BOT_TOKEN
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: BOT_USERNAME
+        value: vctorw
+      - key: DATABASE_URL
+        sync: false
