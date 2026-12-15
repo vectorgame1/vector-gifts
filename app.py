@@ -26,6 +26,8 @@ log = logging.getLogger("vector-gifts")
 BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
 ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "")
 BOT_USERNAME = os.getenv("BOT_USERNAME", "vctorw").lstrip("@")
+APP_ENV = os.getenv("APP_ENV", "development")
+DATA_READY = bool(os.getenv("DATABASE_URL")) or APP_ENV != "production"
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite+aiosqlite:///./vector_gifts.db")
 if DATABASE_URL.startswith("postgres://"):
     DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql+asyncpg://", 1)
@@ -168,7 +170,11 @@ async def language_handler(callback: CallbackQuery):
 async def daily_handler(callback: CallbackQuery):
     user = await save_user(callback.from_user)
     lang = user.language
-    today = datetime.now(timezone.utc).date()
+    if not DATA_READY:
+        notice = "Сервис настраивается: заявки пока не принимаются." if lang == "ru" else "Setup in progress: entries are temporarily disabled."
+        await callback.message.edit_text(notice, reply_markup=main_keyboard(lang))
+        await callback.answer()
+        return
     keyboard = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="Участвовать бесплатно" if lang == "ru" else "Enter for free", callback_data="daily_enter")],
         [InlineKeyboardButton(text="← Меню" if lang == "ru" else "← Menu", callback_data="menu")]
@@ -179,6 +185,9 @@ async def daily_handler(callback: CallbackQuery):
 
 @router.callback_query(F.data == "daily_enter")
 async def enter_daily(callback: CallbackQuery):
+    if not DATA_READY:
+        await callback.answer("Заявки пока отключены / Entries are not enabled yet", show_alert=True)
+        return
     user = await save_user(callback.from_user)
     today = datetime.now(timezone.utc).date()
     async with Session() as session:
