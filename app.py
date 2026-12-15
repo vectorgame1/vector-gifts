@@ -3,7 +3,6 @@ import hashlib
 import hmac
 import logging
 import os
-import random
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from html import escape
@@ -135,7 +134,7 @@ def reply_main_keyboard(lang: str) -> ReplyKeyboardMarkup:
     labels = [
         ["🎁 Отправить подарок" if lang == "ru" else "🎁 Send a gift"],
         ["🎁 Получить подарок" if lang == "ru" else "🎁 Get a gift"],
-        ["🎁 Ежедневный бокс" if lang == "ru" else "🎁 Daily Box"],
+        ["🎁 Ежедневный подарок" if lang == "ru" else "🎁 Daily Gift"],
         ["🎮 Игры" if lang == "ru" else "🎮 Games"],
         ["⭐ Заработать звёзды" if lang == "ru" else "⭐ Earn Stars"],
         ["👤 Профиль / Баланс" if lang == "ru" else "👤 Profile / Balance"],
@@ -264,7 +263,7 @@ async def reply_menu_router(message: Message):
                 if not items:
                     result = "🎁 В боксе пока нет подарков. Загляни позже." if ru else "🎁 The box is empty for now. Check back later."
                 else:
-                    item = random.choice(items)
+                    item = items[0]
                     session.add(DailyBoxClaim(telegram_id=user.telegram_id, day_key=day_key, gift_id=item.id))
                     existing = await session.scalar(
                         select(GiftRequest).where(
@@ -278,7 +277,7 @@ async def reply_menu_router(message: Message):
                         await session.commit()
                         result = (
                             f"🎉 В ежедневном боксе: <b>{escape(item.title)}</b>! Заявка отправлена администратору."
-                            if ru else f"🎉 Your daily box contains: <b>{escape(item.title)}</b>! A request was sent to the admin."
+                            if ru else f"🎉 Your daily gift is: <b>{escape(item.title)}</b>! A request was sent to the admin."
                         )
                     except IntegrityError:
                         await session.rollback()
