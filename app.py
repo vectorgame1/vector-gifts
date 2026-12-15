@@ -254,7 +254,7 @@ async def start(message: Message):
         "🎁 <b>VECTOR GIFTS</b>\n\n"
         "Открывай бесплатный кейс раз в день, приглашай друзей и собирай виртуальные очки.\n\n"
         "Команды: /case — открыть кейс, /balance — баланс, /ref — реферальная ссылка.\n"
-        "Подписка обязательна: @vector_gifts."
+        "Подписка обязательна: @rangol_m и @vector_gifts."
     )
     await message.answer(welcome, reply_markup=reply_main_keyboard(user.language, user.telegram_id))
     await message.answer("🛍 Открой магазин VECTOR GIFTS:", reply_markup=miniapp_launch_keyboard(user.telegram_id))
@@ -263,7 +263,7 @@ async def start(message: Message):
 async def check_required_subscriptions(user_id: int) -> bool:
     if not bot:
         return False
-    for channel in ("@vector_gifts",):
+    for channel in ("@rangol_m", "@vector_gifts"):
         try:
             member = await bot.get_chat_member(channel, user_id)
             if member.status in {"left", "kicked"}:
@@ -277,10 +277,11 @@ async def check_required_subscriptions(user_id: int) -> bool:
 async def open_free_case(message: Message):
     if not await check_required_subscriptions(message.from_user.id):
         keyboard = InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="Подписаться на @rangol_m", url="https://t.me/rangol_m")],
             [InlineKeyboardButton(text="Подписаться на @vector_gifts", url="https://t.me/vector_gifts")],
             [InlineKeyboardButton(text="Проверить подписку", callback_data="check_case_subs")]
         ])
-        await message.answer("Чтобы открыть бесплатный кейс, подпишись на канал @vector_gifts:", reply_markup=keyboard)
+        await message.answer("Чтобы открыть бесплатный кейс, подпишись на каналы @rangol_m и @vector_gifts:", reply_markup=keyboard)
         return
     today = datetime.now(timezone.utc).date().isoformat()
     async with Session() as session:
@@ -318,7 +319,7 @@ async def recheck_case_subscriptions(callback: CallbackQuery):
         await callback.answer("Подписка подтверждена!", show_alert=True)
         await callback.message.answer("Готово! Теперь отправь /case.")
     else:
-        await callback.answer("Подписка на @vector_gifts пока не найдена.", show_alert=True)
+        await callback.answer("Подписка на один из каналов (@rangol_m или @vector_gifts) пока не найдена.", show_alert=True)
 
 
 @router.message(Command("balance"))
@@ -941,7 +942,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--cyan);outline-o
 <section id="cartView" class="view"><div class="sectionhead"><h2>Моя корзина</h2><span class="muted" id="cartCount">0 товаров</span></div><div class="panel" id="cartItems"><div class="muted">Корзина пока пуста</div></div><div class="panel"><div class="row"><span class="muted">Итого по ценам каталога</span><b id="cartTotal">0 ⭐</b></div><p class="muted">Это предварительная сумма. Оплата пока не подключена.</p><button class="primary" style="width:100%" onclick="submitCart()">Отправить заявку</button></div></section>
 <section id="profileView" class="view"><div class="sectionhead"><h2>Мой профиль</h2><span class="muted">VECTOR MEMBER</span></div><div class="panel"><div class="row"><div><div class="muted">Пользователь Telegram</div><h2 id="profileName">—</h2><div class="muted" id="profileId"></div></div><div class="avatar">V</div></div></div><div class="grid"><div class="panel"><div class="muted">Виртуальные очки</div><h2 id="profilePoints">0</h2></div><div class="panel"><div class="muted">Приглашено друзей</div><h2 id="profileInvited">0</h2></div></div><div class="panel"><div class="sectionhead"><h2>Пригласить друга</h2></div><p class="muted">Поделись ссылкой на VECTOR GIFTS. За нового пользователя начисляется виртуальное очко.</p><input class="field" id="refLink" readonly value=""><button class="primary" style="width:100%" onclick="copyReferral()">Скопировать ссылку</button></div><div class="sectionhead"><h2>История заявок</h2></div><div class="panel" id="orders"><div class="muted">Загружаем историю…</div></div></section>
 <section id="adminView" class="view"><div class="sectionhead"><h2>⚙️ Админ-панель</h2><span class="badge">OWNER ONLY</span></div><div class="panel"><h3 id="formTitle">Добавить товар</h3><form id="giftForm"><input id="giftId" type="hidden"><label class="label">Название</label><input class="field" id="giftName" maxlength="120" required><label class="label">Описание</label><textarea class="field" id="giftDesc" rows="2" maxlength="500"></textarea><label class="label">Цена в Stars</label><input class="field" id="giftPrice" type="number" min="1" value="13" required><label class="label">Количество</label><input class="field" id="giftStock" type="number" min="0" value="0" required><label class="label">Ссылка на изображение</label><input class="field" id="giftImage" type="url"><p><label><input id="giftActive" type="checkbox" checked> Показывать в каталоге</label></p><button class="primary" style="width:100%">Сохранить товар</button></form></div><div class="panel"><h3>Заявки и товары</h3><div id="adminData"></div></div></section>
-<section id="caseView" class="view"><div class="sectionhead"><h2>🎁 Бесплатный кейс</h2><span class="muted">1 РАЗ В ДЕНЬ</span></div><div class="panel"><div class="eyebrow">VECTOR DAILY DROP</div><h2 style="font-size:27px;margin:12px 0">Крути рулетку</h2><p class="muted" style="line-height:1.7">Один бесплатный запуск в день. Подпишись на канал проекта, чтобы открыть кейс. Награды — внутренняя виртуальная механика.</p><div class="row" style="margin:15px 0"><a href="https://t.me/vector_gifts" target="_blank" rel="noopener" class="chip">Подписаться · @vector_gifts</a></div><div class="case-roulette"><div class="roulette-pointer"></div><div class="roulette-track" id="rouletteTrack"><div class="roulette-card"><span class="roulette-icon">🎁</span><span class="roulette-label">Ждёт тебя</span></div></div></div><div class="case-caption" id="caseCaption">Нажми кнопку, чтобы запустить рулетку</div><button class="primary" id="openCaseBtn" style="width:100%" onclick="openMiniCase()">Крутить рулетку</button><div id="caseResult" class="notice" style="display:none;margin-top:14px"></div></div></section>
+<section id="caseView" class="view"><div class="sectionhead"><h2>🎁 Бесплатный кейс</h2><span class="muted">1 РАЗ В ДЕНЬ</span></div><div class="panel"><div class="eyebrow">VECTOR DAILY DROP</div><h2 style="font-size:27px;margin:12px 0">Крути рулетку</h2><p class="muted" style="line-height:1.7">Один бесплатный запуск в день. Подпишись на оба канала проекта, чтобы открыть кейс. Награды — внутренняя виртуальная механика.</p><div class="row" style="margin:15px 0"><a href="https://t.me/rangol_m" target="_blank" rel="noopener" class="chip">Подписаться · @rangol_m</a><a href="https://t.me/vector_gifts" target="_blank" rel="noopener" class="chip">Подписаться · @vector_gifts</a></div><div class="case-roulette"><div class="roulette-pointer"></div><div class="roulette-track" id="rouletteTrack"><div class="roulette-card"><span class="roulette-icon">🎁</span><span class="roulette-label">Ждёт тебя</span></div></div></div><div class="case-caption" id="caseCaption">Нажми кнопку, чтобы запустить рулетку</div><button class="primary" id="openCaseBtn" style="width:100%" onclick="openMiniCase()">Крутить рулетку</button><div id="caseResult" class="notice" style="display:none;margin-top:14px"></div></div></section>
 </main>
 <nav class="bottom"><div class="nav"><button class="active" data-view="home" onclick="showView('home')"><b>⌂</b>Главная</button><button data-view="catalog" onclick="showView('catalog')"><b>🛍</b>Магазин</button><button data-view="case" onclick="showView('case')"><b>✧</b>Кейс</button><button data-view="cart" onclick="showView('cart')"><b>▢</b>Заявки <span id="navCart">0</span></button><button data-view="profile" onclick="showView('profile')"><b>○</b>Профиль</button></div></nav>
 <div class="modalback" id="modal" onclick="if(event.target===this)closeModal()"><div class="modal" id="modalBody"></div></div>
@@ -1059,7 +1060,7 @@ async def miniapp_me(tg_user: dict = Depends(miniapp_user)):
 async def miniapp_open_case(tg_user: dict = Depends(miniapp_user)):
     user_id = tg_user["id"]
     if not await check_required_subscriptions(user_id):
-        raise HTTPException(status_code=403, detail="Сначала подпишись на @vector_gifts, затем нажми «Открыть» ещё раз.")
+        raise HTTPException(status_code=403, detail="Сначала подпишись на @rangol_m и @vector_gifts, затем нажми «Открыть» ещё раз.")
     today = datetime.now(timezone.utc).date().isoformat()
     async with Session() as session:
         profile = await session.get(CaseProfile, user_id)
