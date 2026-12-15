@@ -3,6 +3,10 @@ import hashlib
 import hmac
 import logging
 import os
+import json
+import time
+from types import SimpleNamespace
+from urllib.parse import parse_qsl
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from html import escape
@@ -11,9 +15,10 @@ from aiogram import Bot, Dispatcher, F, Router
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 from aiogram.filters import CommandStart
-from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, KeyboardButton, Message, ReplyKeyboardMarkup
-from fastapi import Depends, FastAPI, Form, HTTPException, status
+from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, KeyboardButton, Message, ReplyKeyboardMarkup, WebAppInfo
+from fastapi import Depends, FastAPI, Form, Header, HTTPException, status
 from fastapi.responses import HTMLResponse, RedirectResponse
+from pydantic import BaseModel
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, UniqueConstraint, func, select, inspect, text
 from sqlalchemy.exc import IntegrityError
@@ -27,6 +32,8 @@ log = logging.getLogger("vector-gifts")
 BOT_TOKEN = (os.getenv("BOT_TOKEN") or os.getenv("Bot_Token") or "").strip()
 ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "")
 BOT_USERNAME = os.getenv("BOT_USERNAME", "vctorw").lstrip("@")
+OWNER_ID = int(os.getenv("OWNER_ID", "0") or "0")
+MINIAPP_URL = os.getenv("MINIAPP_URL", "https://vector-gifts.onrender.com/miniapp")
 APP_ENV = os.getenv("APP_ENV", "development")
 # Temporary no-cost bootstrap mode: SQLite is ephemeral on Render and must not be used for important live data.
 ALLOW_EPHEMERAL_DB = os.getenv("ALLOW_EPHEMERAL_DB", "false").lower() == "true"
@@ -132,24 +139,24 @@ def tr(lang: str, key: str) -> str:
 
 
 
-def reply_main_keyboard(lang: str) -> ReplyKeyboardMarkup:
+def reply_main_keyboard(lang: str, telegram_id: int | None = None) -> ReplyKeyboardMarkup:
     labels = [
-        ["🎁 Отправить подарок" if lang == "ru" else "🎁 Send a gift"],
-        ["🎁 Получить подарок" if lang == "ru" else "🎁 Get a gift"],
-        ["🎁 Ежедневный подарок" if lang == "ru" else "🎁 Daily Gift"],
-        ["🎮 Игры" if lang == "ru" else "🎮 Games"],
-        ["⭐ Заработать звёзды" if lang == "ru" else "⭐ Earn Stars"],
-        ["👤 Профиль / Баланс" if lang == "ru" else "👤 Profile / Balance"],
-        ["📣 Наш канал с розыгрышами" if lang == "ru" else "📣 Our channel"],
-        ["🌐 Язык / Language"],
-        ["🆘 Помощь" if lang == "ru" else "🆘 Help"],
+        "🎁 Отправить подарок" if lang == "ru" else "🎁 Send a gift",
+        "🎁 Получить подарок" if lang == "ru" else "🎁 Get a gift",
+        "🎁 Ежедневный подарок" if lang == "ru" else "🎁 Daily Gift",
+        "🎮 Игры" if lang == "ru" else "🎮 Games",
+        "⭐ Заработать звёзды" if lang == "ru" else "⭐ Earn Stars",
+        "👤 Профиль / Баланс" if lang == "ru" else "👤 Profile / Balance",
+        "📣 Наш канал с розыгрышами" if lang == "ru" else "📣 Our channel",
+        "🌐 Язык / Language",
+        "🆘 Помощь" if lang == "ru" else "🆘 Help",
     ]
-    return ReplyKeyboardMarkup(
-        keyboard=[[KeyboardButton(text=label)] for row in labels for label in row],
-        resize_keyboard=True,
-        is_persistent=True,
-        input_field_placeholder="Выбери раздел" if lang == "ru" else "Choose a section",
-    )
+    keyboard = [[KeyboardButton(text=label)] for label in labels]
+    keyboard.append([KeyboardButton(text="🛍 Открыть VECTOR GIFTS", web_app=WebAppInfo(url=MINIAPP_URL))])
+    if OWNER_ID and telegram_id == OWNER_ID:
+        keyboard.append([KeyboardButton(text="⚙️ Админ-панель", web_app=WebAppInfo(url=MINIAPP_URL))])
+    return ReplyKeyboardMarkup(keyboard=keyboard, resize_keyboard=True, is_persistent=True,
+                               input_field_placeholder="Выбери раздел" if lang == "ru" else "Choose a section")
 
 
 def main_keyboard(lang: str) -> InlineKeyboardMarkup:
@@ -182,7 +189,7 @@ async def save_user(tg_user, language: str | None = None) -> User:
 @router.message(CommandStart())
 async def start(message: Message):
     user = await save_user(message.from_user)
-    await message.answer(tr(user.language, "welcome"), reply_markup=reply_main_keyboard(user.language))
+    await message.answer(tr(user.language, "welcome"), reply_markup=reply_main_keyboard(user.language, user.telegram_id))
 
 
 @router.message(F.text)
@@ -210,10 +217,10 @@ async def reply_menu_router(message: Message):
                     select(GiftItem).where(GiftItem.active.is_(True), GiftItem.stock > 0).order_by(GiftItem.id)
                 )).all()
         if not items:
-            await message.answer(tr(user.language, "empty"), reply_markup=reply_main_keyboard(user.language))
+            await message.answer(tr(user.language, "empty"), reply_markup=reply_main_keyboard(user.language, user.telegram_id))
             return
         rows = [[InlineKeyboardButton(text=f"🎁 {item.title} · {item.price_stars} ⭐", callback_data=f"gift_{item.id}")] for item in items]
-        await message.answer(tr(user.language, "catalog"), reply_markup=reply_main_keyboard(user.language))
+        await message.answer(tr(user.language, "catalog"), reply_markup=reply_main_keyboard(user.language, user.telegram_id))
         await message.answer("Выбери подарок:" if ru else "Choose a gift:", reply_markup=InlineKeyboardMarkup(inline_keyboard=rows))
     elif text_value in profile_labels:
         async with Session() as session:
@@ -221,7 +228,7 @@ async def reply_menu_router(message: Message):
         lang = "Русский" if ru else "English"
         await message.answer(
             tr(user.language, "profile").format(id=user.telegram_id, lang=lang, count=count),
-            reply_markup=reply_main_keyboard(user.language)
+            reply_markup=reply_main_keyboard(user.language, user.telegram_id)
         )
     elif text_value in language_labels:
         keyboard = ReplyKeyboardMarkup(
@@ -233,16 +240,16 @@ async def reply_menu_router(message: Message):
     elif text_value in {"🇷🇺 Русский", "🇬🇧 English"}:
         lang = "ru" if text_value == "🇷🇺 Русский" else "en"
         await save_user(message.from_user, lang)
-        await message.answer(tr(lang, "set"), reply_markup=reply_main_keyboard(lang))
+        await message.answer(tr(lang, "set"), reply_markup=reply_main_keyboard(lang, callback.from_user.id))
     elif text_value in help_labels:
         await message.answer(
             "Выбери раздел в меню снизу. Заявки на подарки бесплатные и проверяются администратором."
             if ru else "Choose a section from the menu below. Gift requests are free and reviewed by an admin.",
-            reply_markup=reply_main_keyboard(user.language)
+            reply_markup=reply_main_keyboard(user.language, user.telegram_id)
         )
     elif text_value in daily_labels:
         if not DATA_READY:
-            await message.answer(tr(user.language, "not_ready"), reply_markup=reply_main_keyboard(user.language))
+            await message.answer(tr(user.language, "not_ready"), reply_markup=reply_main_keyboard(user.language, user.telegram_id))
             return
         day_key = datetime.now(timezone.utc).date().isoformat()
         async with Session() as session:
@@ -284,22 +291,22 @@ async def reply_menu_router(message: Message):
                     except IntegrityError:
                         await session.rollback()
                         result = "Не удалось открыть бокс. Попробуй ещё раз." if ru else "Could not open the box. Please try again."
-        await message.answer(result, reply_markup=reply_main_keyboard(user.language))
+        await message.answer(result, reply_markup=reply_main_keyboard(user.language, user.telegram_id))
     elif text_value in game_labels:
         await message.answer(
             "🎮 Раздел игр скоро появится." if ru else "🎮 Games are coming soon.",
-            reply_markup=reply_main_keyboard(user.language)
+            reply_markup=reply_main_keyboard(user.language, user.telegram_id)
         )
     elif text_value in stars_labels:
         await message.answer(
             "⭐ Этот раздел пока недоступен." if ru else "⭐ This section is not available yet.",
-            reply_markup=reply_main_keyboard(user.language)
+            reply_markup=reply_main_keyboard(user.language, user.telegram_id)
         )
     elif text_value in channel_labels:
         await message.answer(
             "📣 Ссылка на канал будет добавлена администратором."
             if ru else "The channel link will be added by the admin.",
-            reply_markup=reply_main_keyboard(user.language)
+            reply_markup=reply_main_keyboard(user.language, user.telegram_id)
         )
 
 
@@ -427,6 +434,157 @@ async def menu(callback: CallbackQuery):
     user = await save_user(callback.from_user)
     await callback.message.edit_text(tr(user.language, "menu"), reply_markup=main_keyboard(user.language))
     await callback.answer()
+
+
+
+
+def verify_webapp_init_data(init_data: str) -> dict:
+    if not BOT_TOKEN or not init_data:
+        raise HTTPException(status_code=401, detail="Открой приложение через Telegram-бота.")
+    values = dict(parse_qsl(init_data, keep_blank_values=True))
+    received_hash = values.pop("hash", "")
+    secret_key = hmac.new(b"WebAppData", BOT_TOKEN.encode(), hashlib.sha256).digest()
+    check = "\n".join(f"{k}={v}" for k, v in sorted(values.items()))
+    expected = hmac.new(secret_key, check.encode(), hashlib.sha256).hexdigest()
+    if not received_hash or not hmac.compare_digest(expected, received_hash):
+        raise HTTPException(status_code=401, detail="Недействительная сессия Telegram.")
+    try:
+        auth_date = int(values.get("auth_date", "0"))
+        tg_user = json.loads(values.get("user", "{}"))
+    except (ValueError, json.JSONDecodeError):
+        raise HTTPException(status_code=401, detail="Некорректные данные Telegram.")
+    if not auth_date or time.time() - auth_date > 86400 or auth_date > time.time() + 60:
+        raise HTTPException(status_code=401, detail="Сессия истекла. Открой приложение заново.")
+    if not isinstance(tg_user, dict) or not isinstance(tg_user.get("id"), int):
+        raise HTTPException(status_code=401, detail="Пользователь Telegram не найден.")
+    return tg_user
+
+
+async def miniapp_user(x_telegram_init_data: str = Header(default="", alias="X-Telegram-Init-Data")):
+    return verify_webapp_init_data(x_telegram_init_data)
+
+
+def require_miniapp_owner(tg_user: dict):
+    if not OWNER_ID or tg_user.get("id") != OWNER_ID:
+        raise HTTPException(status_code=403, detail="Доступ запрещён.")
+    return tg_user
+
+
+class MiniAppGiftPayload(BaseModel):
+    id: int | None = None
+    title: str
+    description: str = ""
+    price_stars: int = 13
+    stock: int = 0
+    image_url: str = ""
+    active: bool = True
+
+
+class MiniAppRequestPayload(BaseModel):
+    gift_id: int
+
+
+class MiniAppStatusPayload(BaseModel):
+    status: str
+
+
+MINIAPP_HTML = r"""<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#090a0c"><title>VECTOR GIFTS</title><script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#292d33,#090a0c 60%);color:#f5f6f7;font:15px Inter,system-ui,Arial}main{max-width:760px;margin:auto;padding:calc(20px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom))}header,.section,.meta{display:flex;justify-content:space-between;align-items:center;gap:10px}header{margin:8px 0 24px}.brand{font-weight:900;letter-spacing:.24em}.tag{border:1px solid #454a52;border-radius:99px;padding:7px 10px;color:#aeb4bc;font-size:10px;letter-spacing:.13em}.hero,.item,.adminbox{background:linear-gradient(145deg,#202329,#101215);border:1px solid #343941;border-radius:18px}.hero{padding:24px;margin-bottom:20px}.eyebrow,.muted,.note{color:#9da3ab;font-size:12px}.hero h1{font-size:34px;line-height:1.04;margin:12px 0;letter-spacing:-.05em}.hero p{color:#aeb4bc;line-height:1.55;font-size:13px}.section{margin:22px 2px 12px}.section h2{font-size:16px;margin:0}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.item{overflow:hidden}.photo{height:130px;background:#1a1d21;display:flex;align-items:center;justify-content:center;font-size:38px}.photo img{width:100%;height:100%;object-fit:cover}.body{padding:13px}.body h3{font-size:14px;margin:0 0 6px}.desc{font-size:11px;color:#9da3ab;min-height:30px;line-height:1.4}.meta{font-size:11px;margin:10px 0}.btn{width:100%;padding:11px;border:0;border-radius:10px;background:#e6e8eb;color:#101215;font-weight:800;font-size:12px;cursor:pointer}.btn.alt{background:#292d33;color:#fff;border:1px solid #424750}.note{line-height:1.5;margin:14px 2px}.status,.empty{padding:14px;border:1px solid #41464e;border-radius:12px;color:#b8bec6;font-size:12px;margin:12px 0}.adminbox{padding:16px;margin:14px 0}.adminbox h2{font-size:16px;margin:0 0 12px}.field{width:100%;margin:7px 0 12px;padding:12px;background:#0b0d0f;border:1px solid #383d44;border-radius:10px;color:#fff;font:inherit}.fieldlabel{font-size:11px;color:#aeb4bc}.adminitem{border-top:1px solid #30343a;padding:12px 0}.actions{display:flex;gap:8px;margin-top:8px}.actions .btn{flex:1}.hidden{display:none!important}@media(max-width:390px){.grid{grid-template-columns:1fr}}
+</style></head><body><main><header><div class="brand">VECTOR / GIFTS</div><div class="tag">MINI APP</div></header>
+<section class="hero"><div class="eyebrow">YOUR GIFT SPACE</div><h1>Gifts.<br>Made special.</h1><p>Каталог, заявки и управление магазином в одном месте. Данные синхронизированы с Telegram-ботом.</p></section>
+<div id="status" class="status">Подключаем Telegram…</div><div class="section"><h2>Каталог подарков</h2><span id="count" class="muted"></span></div><div id="catalog" class="grid"></div>
+<p class="note">Цены в ⭐ пока информационные. Заявка не списывает Stars и не является оплатой.</p>
+<section id="admin" class="hidden"><div class="section"><h2>⚙️ Управление магазином</h2><span class="muted">Только владелец</span></div>
+<div class="adminbox"><h2 id="formTitle">Добавить товар</h2><form id="giftForm"><input id="giftId" type="hidden"><label class="fieldlabel">Название</label><input class="field" id="giftName" maxlength="120" required><label class="fieldlabel">Описание</label><textarea class="field" id="giftDesc" rows="2" maxlength="500"></textarea><label class="fieldlabel">Цена в Stars</label><input class="field" id="giftPrice" type="number" min="1" value="13" required><label class="fieldlabel">Остаток</label><input class="field" id="giftStock" type="number" min="0" value="0" required><label class="fieldlabel">URL картинки</label><input class="field" id="giftImage" class="field" type="url"><p><label><input id="giftActive" type="checkbox" checked> Показывать в каталоге</label></p><button class="btn">Сохранить товар</button></form></div>
+<div class="adminbox"><h2>Заявки и товары</h2><div id="adminData"></div></div></section></main>
+<script>
+var tg=window.Telegram&&window.Telegram.WebApp; if(tg){tg.ready();tg.expand()} var initData=tg?tg.initData:"";var statusEl=document.getElementById("status");
+function api(path,method,body){return fetch(path,{method:method||"GET",headers:{"Content-Type":"application/json","X-Telegram-Init-Data":initData},body:body?JSON.stringify(body):undefined}).then(function(r){return r.json().then(function(d){if(!r.ok)throw Error(d.detail||"Ошибка");return d})})}
+function esc(s){return String(s||"").replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function render(items){document.getElementById("count").textContent=items.length+" позиций";document.getElementById("catalog").innerHTML=items.length?items.map(function(g){return '<article class="item"><div class="photo">'+(g.image_url?'<img src="'+esc(g.image_url)+'" alt="">':"🎁")+'</div><div class="body"><h3>'+esc(g.title)+'</h3><div class="desc">'+esc(g.description)+'</div><div class="meta"><b>'+g.price_stars+' ⭐</b><span>В наличии: '+g.stock+'</span></div><button class="btn" onclick="requestGift('+g.id+')">Запросить наличие</button></div></article>'}).join(""):'<div class="empty">Каталог пока пуст</div>'}
+function requestGift(id){api("/api/miniapp/request","POST",{gift_id:id}).then(function(){statusEl.textContent="Заявка отправлена. Статус можно проверить в боте."}).catch(function(e){statusEl.textContent=e.message})}
+function editGift(g){document.getElementById("giftId").value=g.id;document.getElementById("giftName").value=g.title;document.getElementById("giftDesc").value=g.description;document.getElementById("giftPrice").value=g.price_stars;document.getElementById("giftStock").value=g.stock;document.getElementById("giftImage").value=g.image_url;document.getElementById("giftActive").checked=g.active;document.getElementById("formTitle").textContent="Изменить товар #"+g.id}
+function setRequest(id,status){api("/api/miniapp/admin/requests/"+id,"POST",{status:status}).then(loadAdmin).catch(function(e){statusEl.textContent=e.message})}
+function loadAdmin(){return api("/api/miniapp/admin").then(function(d){var h="<h3>Заявки</h3>";h+=d.requests.length?d.requests.map(function(r){return '<div class="adminitem"><b>#'+r.id+" · "+esc(r.title)+'</b><div class="desc">Telegram ID: '+r.telegram_id+" · "+esc(r.status)+'</div>'+(r.status==="pending"?'<div class="actions"><button class="btn" onclick="setRequest('+r.id+',\\'approved\\')">Одобрить</button><button class="btn alt" onclick="setRequest('+r.id+',\\'rejected\\')">Отклонить</button></div>':r.status==="approved"?'<button class="btn" onclick="setRequest('+r.id+',\\'delivered\\')">Подтвердить выдачу</button>':"")+"</div>"}).join(""):'<div class="empty">Заявок пока нет</div>';h+="<h3>Товары</h3>";h+=d.gifts.map(function(g){return '<div class="adminitem"><b>'+esc(g.title)+'</b><div class="desc">'+g.price_stars+' ⭐ · остаток '+g.stock+' · '+(g.active?"активен":"скрыт")+'</div><button class="btn alt" onclick="editGift('+g.id+')">Редактировать</button></div>'}).join("");document.getElementById("adminData").innerHTML=h})}
+document.getElementById("giftForm").addEventListener("submit",function(e){e.preventDefault();var payload={id:Number(document.getElementById("giftId").value)||null,title:document.getElementById("giftName").value,description:document.getElementById("giftDesc").value,price_stars:Number(document.getElementById("giftPrice").value),stock:Number(document.getElementById("giftStock").value),image_url:document.getElementById("giftImage").value,active:document.getElementById("giftActive").checked};api("/api/miniapp/admin/gifts","POST",payload).then(function(){e.target.reset();document.getElementById("giftId").value="";document.getElementById("giftPrice").value=13;return init()}).catch(function(err){statusEl.textContent=err.message})});
+function init(){if(!initData){statusEl.textContent="Открой Mini App через кнопку в Telegram-боте.";return}return api("/api/miniapp/me").then(function(me){document.getElementById("admin").classList.toggle("hidden",!me.is_owner);return api("/api/miniapp/catalog").then(function(d){render(d.items);statusEl.textContent="Подключено · "+esc(me.first_name)+(me.is_owner?" · владелец":"");if(me.is_owner)return loadAdmin()})}).catch(function(e){statusEl.textContent=e.message})}init();
+</script></body></html>"""
+
+
+@app.get("/miniapp", response_class=HTMLResponse)
+async def miniapp():
+    return HTMLResponse(MINIAPP_HTML)
+
+
+@app.get("/api/miniapp/me")
+async def miniapp_me(tg_user: dict = Depends(miniapp_user)):
+    await save_user(SimpleNamespace(id=tg_user["id"], username=tg_user.get("username"),
+                                    first_name=tg_user.get("first_name", "")))
+    return {"id":tg_user["id"],"first_name":tg_user.get("first_name",""),
+            "is_owner":bool(OWNER_ID and tg_user["id"] == OWNER_ID)}
+
+
+@app.get("/api/miniapp/catalog")
+async def miniapp_catalog(_: dict = Depends(miniapp_user)):
+    async with Session() as session:
+        items = (await session.scalars(select(GiftItem).where(GiftItem.active.is_(True),GiftItem.stock>0).order_by(GiftItem.id))).all()
+    return {"items":[{"id":g.id,"title":g.title,"description":g.description,"price_stars":g.price_stars,
+                      "stock":g.stock,"image_url":g.image_url} for g in items]}
+
+
+@app.post("/api/miniapp/request")
+async def miniapp_request(payload: MiniAppRequestPayload, tg_user: dict = Depends(miniapp_user)):
+    user = await save_user(SimpleNamespace(id=tg_user["id"],username=tg_user.get("username"),first_name=tg_user.get("first_name","")))
+    async with Session() as session:
+        item = await session.get(GiftItem,payload.gift_id)
+        if not item or not item.active or item.stock<=0:
+            raise HTTPException(status_code=409,detail="Подарок сейчас недоступен.")
+        session.add(GiftRequest(telegram_id=user.telegram_id,gift_id=item.id))
+        try: await session.commit()
+        except IntegrityError:
+            await session.rollback()
+            raise HTTPException(status_code=409,detail="Ты уже отправлял заявку на этот подарок.")
+    return {"ok":True}
+
+
+@app.get("/api/miniapp/admin")
+async def miniapp_admin(tg_user: dict = Depends(miniapp_user)):
+    require_miniapp_owner(tg_user)
+    async with Session() as session:
+        gifts=(await session.scalars(select(GiftItem).order_by(GiftItem.id.desc()))).all()
+        requests=(await session.execute(select(GiftRequest,GiftItem).join(GiftItem,GiftItem.id==GiftRequest.gift_id).order_by(GiftRequest.created_at.desc()).limit(100))).all()
+    return {"gifts":[{"id":g.id,"title":g.title,"description":g.description,"price_stars":g.price_stars,"stock":g.stock,"image_url":g.image_url,"active":g.active} for g in gifts],
+            "requests":[{"id":r.id,"telegram_id":r.telegram_id,"title":g.title,"status":r.status} for r,g in requests]}
+
+
+@app.post("/api/miniapp/admin/gifts")
+async def miniapp_admin_save_gift(payload: MiniAppGiftPayload,tg_user: dict = Depends(miniapp_user)):
+    require_miniapp_owner(tg_user)
+    title=payload.title.strip(); image_url=payload.image_url.strip()
+    if not title or len(title)>120 or len(payload.description)>500 or len(image_url)>1000 or payload.price_stars<1 or payload.stock<0 or payload.stock>10000:
+        raise HTTPException(status_code=400,detail="Проверь поля товара.")
+    if image_url and not image_url.startswith(("https://","http://")):
+        raise HTTPException(status_code=400,detail="Некорректная ссылка изображения.")
+    async with Session() as session:
+        if payload.id:
+            gift=await session.get(GiftItem,payload.id)
+            if not gift: raise HTTPException(status_code=404,detail="Товар не найден.")
+            gift.title=title;gift.description=payload.description.strip();gift.price_stars=payload.price_stars
+            gift.stock=payload.stock;gift.image_url=image_url;gift.active=payload.active
+        else:
+            session.add(GiftItem(title=title,description=payload.description.strip(),price_stars=payload.price_stars,stock=payload.stock,image_url=image_url,active=payload.active))
+        await session.commit()
+    return {"ok":True}
+
+
+@app.post("/api/miniapp/admin/requests/{request_id}")
+async def miniapp_admin_update_request(request_id:int,payload:MiniAppStatusPayload,tg_user:dict=Depends(miniapp_user)):
+    require_miniapp_owner(tg_user)
+    if payload.status not in {"approved","rejected","delivered"}:
+        raise HTTPException(status_code=400,detail="Недопустимый статус.")
+    await update_request(request_id,payload.status)
+    return {"ok":True}
 
 
 security = HTTPBasic()
