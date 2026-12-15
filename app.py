@@ -8,6 +8,8 @@ from datetime import datetime, timezone
 from html import escape
 
 from aiogram import Bot, Dispatcher, F, Router
+from aiogram.client.default import DefaultBotProperties
+from aiogram.enums import ParseMode
 from aiogram.filters import CommandStart
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 from fastapi import Depends, FastAPI, Form, HTTPException, status
@@ -309,7 +311,7 @@ async def lifespan(app: FastAPI):
     if ALLOW_EPHEMERAL_DB and not os.getenv("DATABASE_URL"):
         log.warning("TEMPORARY MODE: using ephemeral SQLite storage; data may be lost on redeploy or restart")
     if BOT_TOKEN and DATA_READY:
-        bot = Bot(BOT_TOKEN)
+        bot = Bot(BOT_TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
         polling_task = asyncio.create_task(dp.start_polling(bot, handle_signals=False))
         log.info("Telegram polling started")
     else:
