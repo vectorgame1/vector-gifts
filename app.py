@@ -152,11 +152,17 @@ def reply_main_keyboard(lang: str, telegram_id: int | None = None) -> ReplyKeybo
         "🆘 Помощь" if lang == "ru" else "🆘 Help",
     ]
     keyboard = [[KeyboardButton(text=label)] for label in labels]
-    keyboard.append([KeyboardButton(text="🛍 Открыть VECTOR GIFTS", web_app=WebAppInfo(url=MINIAPP_URL))])
     if OWNER_ID and telegram_id == OWNER_ID:
-        keyboard.append([KeyboardButton(text="⚙️ Админ-панель", web_app=WebAppInfo(url=MINIAPP_URL))])
+        keyboard.append([KeyboardButton(text="⚙️ Админ-панель")])
     return ReplyKeyboardMarkup(keyboard=keyboard, resize_keyboard=True, is_persistent=True,
                                input_field_placeholder="Выбери раздел" if lang == "ru" else "Choose a section")
+
+
+def miniapp_launch_keyboard(telegram_id: int) -> InlineKeyboardMarkup:
+    rows = [[InlineKeyboardButton(text="🛍 Открыть VECTOR GIFTS", web_app=WebAppInfo(url=MINIAPP_URL))]]
+    if OWNER_ID and telegram_id == OWNER_ID:
+        rows.append([InlineKeyboardButton(text="⚙️ Админ-панель", web_app=WebAppInfo(url=MINIAPP_URL))])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 def main_keyboard(lang: str) -> InlineKeyboardMarkup:
@@ -190,6 +196,10 @@ async def save_user(tg_user, language: str | None = None) -> User:
 async def start(message: Message):
     user = await save_user(message.from_user)
     await message.answer(tr(user.language, "welcome"), reply_markup=reply_main_keyboard(user.language, user.telegram_id))
+    await message.answer(
+        "Открой магазин в отдельном окне:" if user.language == "ru" else "Open the shop in a separate window:",
+        reply_markup=miniapp_launch_keyboard(user.telegram_id)
+    )
 
 
 @router.message(F.text)
@@ -241,6 +251,11 @@ async def reply_menu_router(message: Message):
         lang = "ru" if text_value == "🇷🇺 Русский" else "en"
         await save_user(message.from_user, lang)
         await message.answer(tr(lang, "set"), reply_markup=reply_main_keyboard(lang, message.from_user.id))
+    elif text_value == "⚙️ Админ-панель":
+        if OWNER_ID and message.from_user.id == OWNER_ID:
+            await message.answer("Панель управления VECTOR GIFTS:", reply_markup=miniapp_launch_keyboard(user.telegram_id))
+        else:
+            await message.answer("Доступ запрещён.")
     elif text_value in help_labels:
         await message.answer(
             "Выбери раздел в меню снизу. Заявки на подарки бесплатные и проверяются администратором."
