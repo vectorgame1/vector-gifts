@@ -512,6 +512,60 @@ function init(){if(!initData){statusEl.textContent="Открой Mini App чер
 </script></body></html>"""
 
 
+
+security = HTTPBasic()
+
+
+def require_admin(credentials: HTTPBasicCredentials = Depends(security)):
+    valid_user = hmac.compare_digest(credentials.username.encode(), b"vector")
+    valid_pass = bool(ADMIN_PASSWORD) and hmac.compare_digest(credentials.password.encode(), ADMIN_PASSWORD.encode())
+    if not (valid_user and valid_pass):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required",
+                            headers={"WWW-Authenticate": "Basic"})
+    return credentials.username
+
+
+def csrf_token() -> str:
+    minute = str(int(datetime.now(timezone.utc).timestamp()) // 60)
+    return hmac.new(ADMIN_PASSWORD.encode(), minute.encode(), hashlib.sha256).hexdigest()
+
+
+def csrf_valid(token: str) -> bool:
+    current = int(datetime.now(timezone.utc).timestamp()) // 60
+    return any(hmac.compare_digest(token, hmac.new(ADMIN_PASSWORD.encode(), str(m).encode(), hashlib.sha256).hexdigest())
+               for m in (current, current - 1))
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    global bot
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+        columns = await conn.run_sync(lambda sync_conn: [c["name"] for c in inspect(sync_conn).get_columns("gift_items")])
+        if "price_stars" not in columns:
+            await conn.execute(text("ALTER TABLE gift_items ADD COLUMN price_stars INTEGER NOT NULL DEFAULT 13"))
+        if "image_url" not in columns:
+            await conn.execute(text("ALTER TABLE gift_items ADD COLUMN image_url VARCHAR(1000) NOT NULL DEFAULT ''"))
+    polling_task = None
+    if ALLOW_EPHEMERAL_DB and not os.getenv("DATABASE_URL"):
+        log.warning("TEMPORARY MODE: using ephemeral SQLite storage; data may be lost on redeploy or restart")
+    if BOT_TOKEN and DATA_READY:
+        bot = Bot(BOT_TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
+        polling_task = asyncio.create_task(dp.start_polling(bot, handle_signals=False))
+        log.info("Telegram polling started")
+    else:
+        log.warning("BOT_TOKEN or persistent DATABASE_URL is missing; Telegram bot polling is disabled")
+    yield
+    if polling_task:
+        await dp.stop_polling()
+        await polling_task
+    if bot:
+        await bot.session.close()
+    await engine.dispose()
+
+
+app = FastAPI(title="VECTOR GIFTS", lifespan=lifespan)
+
 @app.get("/miniapp", response_class=HTMLResponse)
 async def miniapp():
     return HTMLResponse(MINIAPP_HTML)
@@ -587,58 +641,7 @@ async def miniapp_admin_update_request(request_id:int,payload:MiniAppStatusPaylo
     return {"ok":True}
 
 
-security = HTTPBasic()
 
-
-def require_admin(credentials: HTTPBasicCredentials = Depends(security)):
-    valid_user = hmac.compare_digest(credentials.username.encode(), b"vector")
-    valid_pass = bool(ADMIN_PASSWORD) and hmac.compare_digest(credentials.password.encode(), ADMIN_PASSWORD.encode())
-    if not (valid_user and valid_pass):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required",
-                            headers={"WWW-Authenticate": "Basic"})
-    return credentials.username
-
-
-def csrf_token() -> str:
-    minute = str(int(datetime.now(timezone.utc).timestamp()) // 60)
-    return hmac.new(ADMIN_PASSWORD.encode(), minute.encode(), hashlib.sha256).hexdigest()
-
-
-def csrf_valid(token: str) -> bool:
-    current = int(datetime.now(timezone.utc).timestamp()) // 60
-    return any(hmac.compare_digest(token, hmac.new(ADMIN_PASSWORD.encode(), str(m).encode(), hashlib.sha256).hexdigest())
-               for m in (current, current - 1))
-
-
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    global bot
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
-        columns = await conn.run_sync(lambda sync_conn: [c["name"] for c in inspect(sync_conn).get_columns("gift_items")])
-        if "price_stars" not in columns:
-            await conn.execute(text("ALTER TABLE gift_items ADD COLUMN price_stars INTEGER NOT NULL DEFAULT 13"))
-        if "image_url" not in columns:
-            await conn.execute(text("ALTER TABLE gift_items ADD COLUMN image_url VARCHAR(1000) NOT NULL DEFAULT ''"))
-    polling_task = None
-    if ALLOW_EPHEMERAL_DB and not os.getenv("DATABASE_URL"):
-        log.warning("TEMPORARY MODE: using ephemeral SQLite storage; data may be lost on redeploy or restart")
-    if BOT_TOKEN and DATA_READY:
-        bot = Bot(BOT_TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
-        polling_task = asyncio.create_task(dp.start_polling(bot, handle_signals=False))
-        log.info("Telegram polling started")
-    else:
-        log.warning("BOT_TOKEN or persistent DATABASE_URL is missing; Telegram bot polling is disabled")
-    yield
-    if polling_task:
-        await dp.stop_polling()
-        await polling_task
-    if bot:
-        await bot.session.close()
-    await engine.dispose()
-
-
-app = FastAPI(title="VECTOR GIFTS", lifespan=lifespan)
 
 
 @app.get("/health")
