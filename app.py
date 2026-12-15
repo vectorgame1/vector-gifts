@@ -112,6 +112,29 @@ class GiveawayDelivery(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 
+class CaseProfile(Base):
+    __tablename__ = "case_profiles"
+    telegram_id: Mapped[int] = mapped_column(ForeignKey("users.telegram_id"), primary_key=True)
+    points: Mapped[int] = mapped_column(Integer, default=0)
+    last_case_day: Mapped[str] = mapped_column(String(10), default="")
+
+
+class ReferralAttribution(Base):
+    __tablename__ = "referral_attributions"
+    referred_id: Mapped[int] = mapped_column(ForeignKey("users.telegram_id"), primary_key=True)
+    referrer_id: Mapped[int] = mapped_column(ForeignKey("users.telegram_id"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class CaseHistory(Base):
+    __tablename__ = "case_history"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    telegram_id: Mapped[int] = mapped_column(ForeignKey("users.telegram_id"), index=True)
+    prize: Mapped[str] = mapped_column(String(80))
+    points_delta: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
 router = Router()
 bot: Bot | None = None
 dp = Dispatcher()
@@ -205,19 +228,116 @@ async def save_user(tg_user, language: str | None = None) -> User:
 @router.message(CommandStart())
 async def start(message: Message):
     user = await save_user(message.from_user)
+    payload = (message.text or "").split(maxsplit=1)
+    if len(payload) == 2 and payload[1].startswith("ref_"):
+        try:
+            referrer_id = int(payload[1][4:])
+            if referrer_id != user.telegram_id:
+                async with Session() as session:
+                    existing = await session.get(ReferralAttribution, user.telegram_id)
+                    referrer = await session.get(User, referrer_id)
+                    if existing is None and referrer is not None:
+                        session.add(ReferralAttribution(referred_id=user.telegram_id, referrer_id=referrer_id))
+                        profile = await session.get(CaseProfile, referrer_id)
+                        if profile is None:
+                            profile = CaseProfile(telegram_id=referrer_id, points=1)
+                            session.add(profile)
+                        else:
+                            profile.points += 1
+                        session.add(CaseHistory(telegram_id=referrer_id, prize="Бонус за приглашённого", points_delta=1))
+                        await session.commit()
+        except (ValueError, TypeError):
+            pass
     welcome = (
-        "🎁 <b>VECTOR GIFTS — автоматическая выдача подарков</b>\n\n"
-        "Бот отслеживает итоги публичного розыгрыша в подключённом канале и отправляет выбранный Telegram Gift каждому победителю.\n\n"
-        "Для владельца: /gifts — список подарков, /setchannel @канал — подключить канал, "
-        "/setgift ID — выбрать подарок, /autogift on — включить выдачу.\n\n"
-        "Важно: бот должен быть администратором канала, итоги должны быть публичными, а на балансе бота должны быть Stars для отправки подарков."
-        if user.language == "ru" else
-        "🎁 <b>VECTOR GIFTS — automatic gift delivery</b>\n\n"
-        "The bot watches public giveaway results in a connected channel and sends the selected Telegram Gift to each winner.\n\n"
-        "Owner commands: /gifts, /setchannel @channel, /setgift ID, /autogift on.\n\n"
-        "The bot must be a channel admin, winners must be public, and the bot needs enough Stars to send gifts."
+        "🎁 <b>VECTOR GIFTS</b>\n\n"
+        "Открывай бесплатный кейс раз в день, приглашай друзей и собирай виртуальные очки.\n\n"
+        "Команды: /case — открыть кейс, /balance — баланс, /ref — реферальная ссылка.\n"
+        "Подписка обязательна: @rangol_m и @vector_gifts."
     )
     await message.answer(welcome, reply_markup=reply_main_keyboard(user.language, user.telegram_id))
+
+
+async def check_required_subscriptions(user_id: int) -> bool:
+    if not bot:
+        return False
+    for channel in ("@rangol_m", "@vector_gifts"):
+        try:
+            member = await bot.get_chat_member(channel, user_id)
+            if member.status in {"left", "kicked"}:
+                return False
+        except Exception:
+            return False
+    return True
+
+
+@router.message(Command("case"))
+async def open_free_case(message: Message):
+    if not await check_required_subscriptions(message.from_user.id):
+        keyboard = InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="Подписаться на @rangol_m", url="https://t.me/rangol_m")],
+            [InlineKeyboardButton(text="Подписаться на @vector_gifts", url="https://t.me/vector_gifts")],
+            [InlineKeyboardButton(text="Проверить подписку", callback_data="check_case_subs")]
+        ])
+        await message.answer("Чтобы открыть бесплатный кейс, подпишись на оба канала:", reply_markup=keyboard)
+        return
+    today = datetime.now(timezone.utc).date().isoformat()
+    async with Session() as session:
+        profile = await session.get(CaseProfile, message.from_user.id)
+        if profile is None:
+            profile = CaseProfile(telegram_id=message.from_user.id, points=0, last_case_day="")
+            session.add(profile)
+        if profile.last_case_day == today:
+            await message.answer("Ты уже открывал бесплатный кейс сегодня. Попробуй завтра.")
+            return
+        roll = __import__("random").random() * 100
+        if roll < 79:
+            prize, points = "Ничего", 0
+        elif roll < 98:
+            prize, points = "+1 виртуальное очко", 1
+        elif roll < 99:
+            prize, points = "+5 виртуальных очков", 5
+        elif roll < 99.333333:
+            prize, points = "Коллекционная карточка «Мишка»", 0
+        elif roll < 99.666666:
+            prize, points = "Коллекционная карточка «Ракета»", 0
+        else:
+            prize, points = "Коллекционная карточка «Алмаз»", 0
+        profile.last_case_day = today
+        profile.points += points
+        session.add(CaseHistory(telegram_id=message.from_user.id, prize=prize, points_delta=points))
+        await session.commit()
+        total = profile.points
+    await message.answer(f"🎁 Выпало: <b>{prize}</b>\nБаланс виртуальных очков: <b>{total}</b>\n\nКейс бесплатный, повторное открытие — завтра.")
+
+
+@router.callback_query(F.data == "check_case_subs")
+async def recheck_case_subscriptions(callback: CallbackQuery):
+    if await check_required_subscriptions(callback.from_user.id):
+        await callback.answer("Подписка подтверждена!", show_alert=True)
+        await callback.message.answer("Готово! Теперь отправь /case.")
+    else:
+        await callback.answer("Подписка пока не найдена в обоих каналах.", show_alert=True)
+
+
+@router.message(Command("balance"))
+async def show_case_balance(message: Message):
+    async with Session() as session:
+        profile = await session.get(CaseProfile, message.from_user.id)
+        points = profile.points if profile else 0
+        invited = await session.scalar(select(func.count(ReferralAttribution.referred_id)).where(ReferralAttribution.referrer_id == message.from_user.id)) or 0
+    await message.answer(f"⭐ Виртуальные очки: <b>{points}</b>\n👥 Приглашено друзей: <b>{invited}</b>\nОчки не являются Telegram Stars и не обмениваются на подарки или деньги.")
+
+
+@router.message(Command("ref"))
+async def show_referral_link(message: Message):
+    me = await bot.get_me() if bot else None
+    if not me:
+        await message.answer("Бот временно недоступен.")
+        return
+    link = f"https://t.me/{me.username}?start=ref_{message.from_user.id}"
+    async with Session() as session:
+        invited = await session.scalar(select(func.count(ReferralAttribution.referred_id)).where(ReferralAttribution.referrer_id == message.from_user.id)) or 0
+    await message.answer(f"Твоя ссылка для приглашений:\n{link}\n\nПриглашено друзей: {invited}\nЗа нового пользователя начисляется 1 виртуальное очко.")
 
 
 async def get_bot_setting(key: str, default: str = "") -> str:
