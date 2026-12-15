@@ -303,12 +303,12 @@ async def lifespan(app: FastAPI):
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
     polling_task = None
-    if BOT_TOKEN:
+    if BOT_TOKEN and DATA_READY:
         bot = Bot(BOT_TOKEN)
         polling_task = asyncio.create_task(dp.start_polling(bot, handle_signals=False))
         log.info("Telegram polling started")
     else:
-        log.warning("BOT_TOKEN is not set; Telegram bot polling is disabled")
+        log.warning("BOT_TOKEN or persistent DATABASE_URL is missing; Telegram bot polling is disabled")
     yield
     if polling_task:
         await dp.stop_polling()
@@ -323,7 +323,7 @@ app = FastAPI(title="VECTOR GIFTS", lifespan=lifespan)
 
 @app.get("/health")
 async def health():
-    return {"ok": True, "service": "vector-gifts", "bot_configured": bool(BOT_TOKEN), "data_ready": DATA_READY}
+    return {"ok": True, "service": "vector-gifts", "bot_running": bool(bot), "data_ready": DATA_READY}
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -335,6 +335,8 @@ async def landing():
 
 @app.get("/admin", response_class=HTMLResponse)
 async def admin_dashboard(_: str = Depends(require_admin)):
+    if not DATA_READY:
+        raise HTTPException(status_code=503, detail="Configure a persistent DATABASE_URL before using the admin panel.")
     async with Session() as session:
         users = await session.scalar(select(func.count(User.telegram_id))) or 0
         gifts = (await session.scalars(select(GiftItem).order_by(GiftItem.id.desc()))).all()
@@ -366,6 +368,8 @@ async def add_gift(title: str = Form(...), description: str = Form(""), stock: i
                    csrf: str = Form(...), _: str = Depends(require_admin)):
     if not csrf_valid(csrf):
         raise HTTPException(status_code=403, detail="Form expired. Reload the admin page.")
+    if not DATA_READY:
+        raise HTTPException(status_code=503, detail="Configure a persistent DATABASE_URL first.")
     title = title.strip()
     if not title or len(title) > 120 or stock < 0 or stock > 10000:
         raise HTTPException(status_code=400, detail="Invalid gift details")
