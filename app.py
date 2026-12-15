@@ -14,7 +14,7 @@ from html import escape
 from aiogram import Bot, Dispatcher, F, Router
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
-from aiogram.filters import CommandStart
+from aiogram.filters import Command, CommandStart
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, KeyboardButton, Message, ReplyKeyboardMarkup, WebAppInfo
 from fastapi import Depends, FastAPI, Form, Header, HTTPException, status
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -93,6 +93,25 @@ class DailyBoxClaim(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 
+class BotSetting(Base):
+    __tablename__ = "bot_settings"
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    value: Mapped[str] = mapped_column(String(500), default="")
+
+
+class GiveawayDelivery(Base):
+    __tablename__ = "giveaway_deliveries"
+    __table_args__ = (UniqueConstraint("chat_id", "giveaway_message_id", "winner_id", name="uq_giveaway_winner_delivery"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    chat_id: Mapped[int] = mapped_column(Integer, index=True)
+    giveaway_message_id: Mapped[int] = mapped_column(Integer)
+    winner_id: Mapped[int] = mapped_column(Integer, index=True)
+    gift_id: Mapped[str] = mapped_column(String(128))
+    status: Mapped[str] = mapped_column(String(20), default="pending")
+    error: Mapped[str] = mapped_column(String(500), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
 router = Router()
 bot: Bot | None = None
 dp = Dispatcher()
@@ -100,7 +119,7 @@ dp.include_router(router)
 
 TEXT = {
     "ru": {
-        "welcome": "Добро пожаловать в <b>VECTOR GIFTS</b> — каталог подарков и коллекций.",
+        "welcome": "🎁 <b>VECTOR GIFTS</b> — автоматическая выдача подарков победителям розыгрышей.",
         "menu": "Выбери раздел:",
         "catalog": "🎁 <b>Каталог подарков</b>\nВыбери доступный подарок. Заявки бесплатные и обрабатываются администратором в порядке поступления.",
         "empty": "Сейчас каталог пуст. Загляни позже!",
@@ -140,22 +159,13 @@ def tr(lang: str, key: str) -> str:
 
 
 def reply_main_keyboard(lang: str, telegram_id: int | None = None) -> ReplyKeyboardMarkup:
-    labels = [
-        "🎁 Отправить подарок" if lang == "ru" else "🎁 Send a gift",
-        "🎁 Получить подарок" if lang == "ru" else "🎁 Get a gift",
-        "🎁 Ежедневный подарок" if lang == "ru" else "🎁 Daily Gift",
-        "🎮 Игры" if lang == "ru" else "🎮 Games",
-        "⭐ Заработать звёзды" if lang == "ru" else "⭐ Earn Stars",
-        "👤 Профиль / Баланс" if lang == "ru" else "👤 Profile / Balance",
-        "📣 Наш канал с розыгрышами" if lang == "ru" else "📣 Our channel",
-        "🌐 Язык / Language",
-        "🆘 Помощь" if lang == "ru" else "🆘 Help",
-    ]
-    keyboard = [[KeyboardButton(text=label)] for label in labels]
+    labels = ["📊 Статус выдачи" if lang == "ru" else "📊 Giveaway status",
+              "ℹ️ Помощь" if lang == "ru" else "ℹ️ Help"]
+    keyboard = [[KeyboardButton(text=labels[0]), KeyboardButton(text=labels[1])]]
     if OWNER_ID and telegram_id == OWNER_ID:
-        keyboard.append([KeyboardButton(text="⚙️ Админ-панель")])
+        keyboard.append([KeyboardButton(text="🎁 Доступные подарки"), KeyboardButton(text="⚙️ Настройки выдачи")])
     return ReplyKeyboardMarkup(keyboard=keyboard, resize_keyboard=True, is_persistent=True,
-                               input_field_placeholder="Выбери раздел" if lang == "ru" else "Choose a section")
+                               input_field_placeholder="VECTOR GIFTS · авто-выдача" if lang == "ru" else "VECTOR GIFTS · auto delivery")
 
 
 def miniapp_launch_keyboard(telegram_id: int) -> InlineKeyboardMarkup:
@@ -195,11 +205,212 @@ async def save_user(tg_user, language: str | None = None) -> User:
 @router.message(CommandStart())
 async def start(message: Message):
     user = await save_user(message.from_user)
-    await message.answer(tr(user.language, "welcome"), reply_markup=reply_main_keyboard(user.language, user.telegram_id))
-    await message.answer(
-        "Открой магазин в отдельном окне:" if user.language == "ru" else "Open the shop in a separate window:",
-        reply_markup=miniapp_launch_keyboard(user.telegram_id)
+    welcome = (
+        "🎁 <b>VECTOR GIFTS — автоматическая выдача подарков</b>\n\n"
+        "Бот отслеживает итоги публичного розыгрыша в подключённом канале и отправляет выбранный Telegram Gift каждому победителю.\n\n"
+        "Для владельца: /gifts — список подарков, /setchannel @канал — подключить канал, "
+        "/setgift ID — выбрать подарок, /autogift on — включить выдачу.\n\n"
+        "Важно: бот должен быть администратором канала, итоги должны быть публичными, а на балансе бота должны быть Stars для отправки подарков."
+        if user.language == "ru" else
+        "🎁 <b>VECTOR GIFTS — automatic gift delivery</b>\n\n"
+        "The bot watches public giveaway results in a connected channel and sends the selected Telegram Gift to each winner.\n\n"
+        "Owner commands: /gifts, /setchannel @channel, /setgift ID, /autogift on.\n\n"
+        "The bot must be a channel admin, winners must be public, and the bot needs enough Stars to send gifts."
     )
+    await message.answer(welcome, reply_markup=reply_main_keyboard(user.language, user.telegram_id))
+
+
+async def get_bot_setting(key: str, default: str = "") -> str:
+    async with Session() as session:
+        setting = await session.get(BotSetting, key)
+        return setting.value if setting else default
+
+
+async def set_bot_setting(key: str, value: str) -> None:
+    async with Session() as session:
+        setting = await session.get(BotSetting, key)
+        if setting is None:
+            session.add(BotSetting(key=key, value=value))
+        else:
+            setting.value = value
+        await session.commit()
+
+
+def is_owner(message: Message) -> bool:
+    return bool(OWNER_ID and message.from_user and message.from_user.id == OWNER_ID)
+
+
+@router.message(Command("gifts"))
+async def list_available_gifts(message: Message):
+    if not is_owner(message):
+        await message.answer("Эта команда доступна только владельцу.")
+        return
+    if not bot:
+        await message.answer("Бот ещё не подключён к Telegram.")
+        return
+    try:
+        available = await bot.get_available_gifts()
+        if not available.gifts:
+            await message.answer("Telegram сейчас не вернул доступные подарки.")
+            return
+        lines = ["<b>Доступные Telegram Gifts</b>"]
+        for gift in available.gifts:
+            remaining = getattr(gift, "personal_remaining_count", None)
+            suffix = f" · осталось у бота: {remaining}" if remaining is not None else ""
+            lines.append(f"• <code>{escape(gift.id)}</code> — {gift.star_count} ⭐{suffix}")
+        lines.append("\nВыбери ID и отправь: <code>/setgift ID</code>")
+        await message.answer("\n".join(lines))
+    except Exception as exc:
+        log.exception("Could not list Telegram gifts")
+        await message.answer(f"Не удалось получить список подарков: {escape(str(exc)[:250])}")
+
+
+@router.message(Command("setchannel"))
+async def configure_giveaway_channel(message: Message):
+    if not is_owner(message):
+        await message.answer("Эта команда доступна только владельцу.")
+        return
+    if not bot:
+        await message.answer("Бот ещё не подключён к Telegram.")
+        return
+    parts = (message.text or "").split(maxsplit=1)
+    if len(parts) != 2:
+        await message.answer("Использование: <code>/setchannel @имя_канала</code>")
+        return
+    try:
+        chat = await bot.get_chat(parts[1].strip())
+        member = await bot.get_chat_member(chat.id, bot.id)
+        if member.status not in {"administrator", "creator"}:
+            await message.answer("Сначала добавь бота администратором канала, затем повтори команду.")
+            return
+        await set_bot_setting("giveaway_channel_id", str(chat.id))
+        await message.answer(f"✅ Канал подключён: <b>{escape(chat.title or str(chat.id))}</b>\nID: <code>{chat.id}</code>")
+    except Exception as exc:
+        log.exception("Could not configure giveaway channel")
+        await message.answer(f"Не удалось подключить канал: {escape(str(exc)[:250])}")
+
+
+@router.message(Command("setgift"))
+async def configure_giveaway_gift(message: Message):
+    if not is_owner(message):
+        await message.answer("Эта команда доступна только владельцу.")
+        return
+    if not bot:
+        await message.answer("Бот ещё не подключён к Telegram.")
+        return
+    parts = (message.text or "").split(maxsplit=1)
+    if len(parts) != 2:
+        await message.answer("Использование: <code>/setgift ID</code>. Список: /gifts")
+        return
+    gift_id = parts[1].strip()
+    try:
+        available = await bot.get_available_gifts()
+        selected = next((gift for gift in available.gifts if gift.id == gift_id), None)
+        if selected is None:
+            await message.answer("Такого ID нет в текущем списке Telegram. Проверь командой /gifts.")
+            return
+        await set_bot_setting("giveaway_gift_id", gift_id)
+        await message.answer(f"✅ Подарок выбран: <code>{escape(gift_id)}</code> · {selected.star_count} ⭐ за отправку.")
+    except Exception as exc:
+        log.exception("Could not configure giveaway gift")
+        await message.answer(f"Не удалось выбрать подарок: {escape(str(exc)[:250])}")
+
+
+@router.message(Command("autogift"))
+async def toggle_auto_gifts(message: Message):
+    if not is_owner(message):
+        await message.answer("Эта команда доступна только владельцу.")
+        return
+    parts = (message.text or "").split(maxsplit=1)
+    if len(parts) != 2 or parts[1].lower() not in {"on", "off"}:
+        await message.answer("Использование: <code>/autogift on</code> или <code>/autogift off</code>")
+        return
+    if parts[1].lower() == "on":
+        channel_id = await get_bot_setting("giveaway_channel_id")
+        gift_id = await get_bot_setting("giveaway_gift_id")
+        if not channel_id or not gift_id:
+            await message.answer("Сначала настрой канал и подарок: /setchannel @канал, затем /setgift ID.")
+            return
+        await set_bot_setting("giveaway_auto_enabled", "true")
+        await message.answer("🟢 Автовыдача включена. После публичного завершения розыгрыша бот отправит выбранный подарок всем победителям.")
+    else:
+        await set_bot_setting("giveaway_auto_enabled", "false")
+        await message.answer("⏸ Автовыдача выключена.")
+
+
+@router.message(F.giveaway_winners)
+async def process_giveaway_winners(message: Message):
+    if not DATA_READY or not bot or not message.giveaway_winners:
+        return
+    if await get_bot_setting("giveaway_auto_enabled", "false") != "true":
+        return
+    channel_id = await get_bot_setting("giveaway_channel_id")
+    gift_id = await get_bot_setting("giveaway_gift_id")
+    if not channel_id or str(message.chat.id) != channel_id or not gift_id:
+        return
+
+    result = message.giveaway_winners
+    winners = result.winners or []
+    if not winners:
+        if OWNER_ID:
+            await bot.send_message(OWNER_ID, "⚠️ Telegram прислал итоги розыгрыша без публичного списка победителей. Подарки не отправлены.")
+        return
+
+    sent = 0
+    failed = 0
+    for winner in winners:
+        async with Session() as session:
+            delivery = await session.scalar(select(GiveawayDelivery).where(
+                GiveawayDelivery.chat_id == message.chat.id,
+                GiveawayDelivery.giveaway_message_id == result.giveaway_message_id,
+                GiveawayDelivery.winner_id == winner.id
+            ))
+            if delivery and delivery.status == "sent":
+                continue
+            if delivery is None:
+                delivery = GiveawayDelivery(
+                    chat_id=message.chat.id,
+                    giveaway_message_id=result.giveaway_message_id,
+                    winner_id=winner.id,
+                    gift_id=gift_id,
+                    status="pending"
+                )
+                session.add(delivery)
+            else:
+                delivery.status = "pending"
+                delivery.error = ""
+                delivery.gift_id = gift_id
+            await session.commit()
+            delivery_id = delivery.id
+
+        try:
+            await bot.send_gift(
+                user_id=winner.id,
+                gift_id=gift_id,
+                text="🎉 Поздравляем! Это подарок за победу в розыгрыше VECTOR GIFTS."
+            )
+            async with Session() as session:
+                delivery = await session.get(GiveawayDelivery, delivery_id)
+                if delivery:
+                    delivery.status = "sent"
+                    delivery.error = ""
+                    await session.commit()
+            sent += 1
+        except Exception as exc:
+            log.exception("Automatic gift delivery failed for winner %s", winner.id)
+            async with Session() as session:
+                delivery = await session.get(GiveawayDelivery, delivery_id)
+                if delivery:
+                    delivery.status = "failed"
+                    delivery.error = str(exc)[:500]
+                    await session.commit()
+            failed += 1
+
+    if OWNER_ID:
+        await bot.send_message(
+            OWNER_ID,
+            f"🎁 Итоги розыгрыша обработаны.\nОтправлено: <b>{sent}</b>\nОшибок: <b>{failed}</b>\nВсего победителей: <b>{len(winners)}</b>"
+        )
 
 
 @router.message(F.text)
@@ -208,119 +419,39 @@ async def reply_menu_router(message: Message):
         return
     text_value = message.text.strip()
     user = await save_user(message.from_user)
-    ru = user.language == "ru"
-
-    catalog_labels = {"🎁 Отправить подарок", "🎁 Получить подарок", "🎁 Send a gift", "🎁 Get a gift"}
-    profile_labels = {"👤 Профиль / Баланс", "👤 Profile / Balance"}
-    language_labels = {"🌐 Язык / Language"}
-    help_labels = {"🆘 Помощь", "🆘 Help"}
-    daily_labels = {"🎁 Ежедневный бокс", "🎁 Daily Box"}
-    game_labels = {"🎮 Игры", "🎮 Games"}
-    stars_labels = {"⭐ Заработать звёзды", "⭐ Earn Stars"}
-    channel_labels = {"📣 Наш канал с розыгрышами", "📣 Our channel"}
-
-    if text_value in catalog_labels:
-        items = []
-        if DATA_READY:
-            async with Session() as session:
-                items = (await session.scalars(
-                    select(GiftItem).where(GiftItem.active.is_(True), GiftItem.stock > 0).order_by(GiftItem.id)
-                )).all()
-        if not items:
-            await message.answer(tr(user.language, "empty"), reply_markup=reply_main_keyboard(user.language, user.telegram_id))
-            return
-        rows = [[InlineKeyboardButton(text=f"🎁 {item.title} · {item.price_stars} ⭐", callback_data=f"gift_{item.id}")] for item in items]
-        await message.answer(tr(user.language, "catalog"), reply_markup=reply_main_keyboard(user.language, user.telegram_id))
-        await message.answer("Выбери подарок:" if ru else "Choose a gift:", reply_markup=InlineKeyboardMarkup(inline_keyboard=rows))
-    elif text_value in profile_labels:
-        async with Session() as session:
-            count = await session.scalar(select(func.count(GiftRequest.id)).where(GiftRequest.telegram_id == user.telegram_id)) or 0
-        lang = "Русский" if ru else "English"
+    if text_value in {"📊 Статус выдачи", "📊 Giveaway status"}:
+        channel_id = await get_bot_setting("giveaway_channel_id", "не подключён")
+        gift_id = await get_bot_setting("giveaway_gift_id", "не выбран")
+        enabled = await get_bot_setting("giveaway_auto_enabled", "false") == "true"
+        status_text = (
+            "📊 <b>Статус VECTOR GIFTS</b>\n"
+            f"Канал: <code>{escape(channel_id)}</code>\n"
+            f"Подарок: <code>{escape(gift_id)}</code>\n"
+            f"Автовыдача: {'🟢 включена' if enabled else '⚪ выключена'}"
+        )
+        await message.answer(status_text, reply_markup=reply_main_keyboard(user.language, user.telegram_id))
+    elif text_value in {"ℹ️ Помощь", "ℹ️ Help"}:
         await message.answer(
-            tr(user.language, "profile").format(id=user.telegram_id, lang=lang, count=count),
+            "Бот автоматически выдаёт выбранный Telegram Gift победителям публичного розыгрыша в подключённом канале.\n\n"
+            "Владелец: /gifts → /setchannel @канал → /setgift ID → /autogift on.\n"
+            "Бот должен быть администратором канала. Список победителей должен быть публичным."
+            if user.language == "ru" else
+            "The bot automatically sends the selected Telegram Gift to winners of a public giveaway in the connected channel.\n\n"
+            "Owner: /gifts → /setchannel @channel → /setgift ID → /autogift on.\n"
+            "The bot must be a channel admin and winners must be public.",
             reply_markup=reply_main_keyboard(user.language, user.telegram_id)
         )
-    elif text_value in language_labels:
-        keyboard = ReplyKeyboardMarkup(
-            keyboard=[[KeyboardButton(text="🇷🇺 Русский"), KeyboardButton(text="🇬🇧 English")],
-                      [KeyboardButton(text="🌐 Язык / Language")]],
-            resize_keyboard=True, is_persistent=True
-        )
-        await message.answer(tr(user.language, "language"), reply_markup=keyboard)
-    elif text_value in {"🇷🇺 Русский", "🇬🇧 English"}:
-        lang = "ru" if text_value == "🇷🇺 Русский" else "en"
-        await save_user(message.from_user, lang)
-        await message.answer(tr(lang, "set"), reply_markup=reply_main_keyboard(lang, message.from_user.id))
-    elif text_value == "⚙️ Админ-панель":
-        if OWNER_ID and message.from_user.id == OWNER_ID:
-            await message.answer("Панель управления VECTOR GIFTS:", reply_markup=miniapp_launch_keyboard(user.telegram_id))
-        else:
-            await message.answer("Доступ запрещён.")
-    elif text_value in help_labels:
+    elif text_value == "🎁 Доступные подарки" and is_owner(message):
+        await list_available_gifts(message)
+    elif text_value == "⚙️ Настройки выдачи" and is_owner(message):
         await message.answer(
-            "Выбери раздел в меню снизу. Заявки на подарки бесплатные и проверяются администратором."
-            if ru else "Choose a section from the menu below. Gift requests are free and reviewed by an admin.",
-            reply_markup=reply_main_keyboard(user.language, user.telegram_id)
-        )
-    elif text_value in daily_labels:
-        if not DATA_READY:
-            await message.answer(tr(user.language, "not_ready"), reply_markup=reply_main_keyboard(user.language, user.telegram_id))
-            return
-        day_key = datetime.now(timezone.utc).date().isoformat()
-        async with Session() as session:
-            previous = await session.scalar(
-                select(DailyBoxClaim).where(
-                    DailyBoxClaim.telegram_id == user.telegram_id,
-                    DailyBoxClaim.day_key == day_key
-                )
-            )
-            if previous:
-                item = await session.get(GiftItem, previous.gift_id)
-                result = (
-                    f"🎁 Сегодня твой бокс уже открыт: <b>{escape(item.title) if item else 'подарок'}</b>."
-                    if ru else f"🎁 You already opened today's box: <b>{escape(item.title) if item else 'gift'}</b>."
-                )
-            else:
-                items = (await session.scalars(
-                    select(GiftItem).where(GiftItem.active.is_(True), GiftItem.stock > 0)
-                )).all()
-                if not items:
-                    result = "🎁 В боксе пока нет подарков. Загляни позже." if ru else "🎁 The box is empty for now. Check back later."
-                else:
-                    item = items[0]
-                    session.add(DailyBoxClaim(telegram_id=user.telegram_id, day_key=day_key, gift_id=item.id))
-                    existing = await session.scalar(
-                        select(GiftRequest).where(
-                            GiftRequest.telegram_id == user.telegram_id,
-                            GiftRequest.gift_id == item.id
-                        )
-                    )
-                    if not existing:
-                        session.add(GiftRequest(telegram_id=user.telegram_id, gift_id=item.id))
-                    try:
-                        await session.commit()
-                        result = (
-                            f"🎉 В ежедневном боксе: <b>{escape(item.title)}</b>! Заявка отправлена администратору."
-                            if ru else f"🎉 Your daily gift is: <b>{escape(item.title)}</b>! A request was sent to the admin."
-                        )
-                    except IntegrityError:
-                        await session.rollback()
-                        result = "Не удалось открыть бокс. Попробуй ещё раз." if ru else "Could not open the box. Please try again."
-        await message.answer(result, reply_markup=reply_main_keyboard(user.language, user.telegram_id))
-    elif text_value in game_labels:
-        await message.answer(
-            "🎮 Раздел игр скоро появится." if ru else "🎮 Games are coming soon.",
-            reply_markup=reply_main_keyboard(user.language, user.telegram_id)
-        )
-    elif text_value in stars_labels:
-        await message.answer(
-            "⭐ Этот раздел пока недоступен." if ru else "⭐ This section is not available yet.",
-            reply_markup=reply_main_keyboard(user.language, user.telegram_id)
-        )
-    elif text_value in channel_labels:
-        await message.answer(
-            "📣 Ссылка на канал будет добавлена администратором."
-            if ru else "The channel link will be added by the admin.",
+            "⚙️ <b>Настройка авто-выдачи</b>\n"
+            "1. Добавь бота администратором в канал.\n"
+            "2. /gifts — выбери ID подарка.\n"
+            "3. /setchannel @имя_канала\n"
+            "4. /setgift ID\n"
+            "5. /autogift on — включить автоматическую выдачу.\n\n"
+            "Для остановки: /autogift off.",
             reply_markup=reply_main_keyboard(user.language, user.telegram_id)
         )
 
@@ -733,7 +864,7 @@ async def landing():
     link = f"https://t.me/{escape(BOT_USERNAME)}"
     return HTMLResponse(f"""<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VECTOR GIFTS</title><style>
 *{{box-sizing:border-box}}body{{margin:0;background:#08090b;color:#f2f3f4;font-family:Inter,Arial,sans-serif}}main{{max-width:1180px;margin:auto;padding:28px}}header{{display:flex;justify-content:space-between;align-items:center;margin:10px 0 30px;padding-bottom:22px;border-bottom:1px solid #292c30}}.brand{{font-weight:900;letter-spacing:.24em;font-size:14px}}.muted{{color:#9298a0;font-size:13px}}.stats{{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:13px}}.card{{background:linear-gradient(145deg,#17191c,#101113);border:1px solid #2d3034;border-radius:18px;padding:22px;margin-bottom:16px;box-shadow:0 12px 35px #0002}}.num{{font-size:34px;font-weight:800;margin-top:9px;letter-spacing:-.04em}}h2{{font-size:16px;letter-spacing:.01em;margin:0 0 18px}}table{{width:100%;border-collapse:collapse;font-size:14px;min-width:560px}}th,td{{padding:13px 10px;text-align:left;border-bottom:1px solid #292c30;vertical-align:middle}}th{{color:#a1a6ad;font-size:11px;text-transform:uppercase;letter-spacing:.1em}}td{{color:#e0e2e5}}tr:last-child td{{border-bottom:0}}input,textarea{{padding:13px 14px;background:#0c0e10;color:#f5f5f5;border:1px solid #383c42;border-radius:10px;width:100%;margin:8px 0 15px;font:inherit;outline:none}}input:focus,textarea:focus{{border-color:#aeb4bd;box-shadow:0 0 0 3px #ffffff10}}label{{color:#b8bdc4;font-size:13px}}button{{background:#e5e7e9;color:#111316;border:0;border-radius:9px;padding:10px 14px;cursor:pointer;margin:2px;font-weight:700;transition:.18s}}button:hover{{background:#fff;transform:translateY(-1px)}}button.light{{background:#292d32;color:#e4e6e9}}button.light:hover{{background:#3a3f46}}.scroll{{overflow:auto;border:1px solid #292c30;border-radius:12px}}.card .muted{{letter-spacing:.03em}}.card>form{{max-width:650px}}.card>form button{{margin-top:2px}}p.muted{{padding:10px 2px 25px;line-height:1.7}}@media(max-width:600px){{main{{padding:17px}}header{{gap:14px}}.card{{padding:17px}}}}
-</style></head><body><main class="wrap"><nav><div class="logo">VECTOR</div><a class="pill" href="{link}">Telegram ↗</a></nav><section class="hero"><div class="eyebrow">VECTOR / GIFTS</div><h1>Gifts.<br>Made special.</h1><p>Каталог подарков и коллекций с бесплатными заявками и ручным подтверждением наличия. A clean gift catalog with free requests and manual stock approval.</p><a class="cta" href="{link}">Открыть Telegram ↗</a></section><section class="grid"><article class="tile"><span>🎁</span><b>Gift Catalog</b><p>Просмотр доступных позиций и бесплатная заявка.</p></article><article class="tile"><span>📦</span><b>My Requests</b><p>Статус каждой заявки в Telegram.</p></article><article class="tile"><span>🛡️</span><b>Admin Review</b><p>Ручная проверка наличия и подтверждение.</p></article></section><footer>VECTOR GIFTS · No paid openings, wagers, or random prize draws.</footer></main></body></html>""")
+</style></head><body><main class="wrap"><nav><div class="logo">VECTOR</div><a class="pill" href="{link}">Telegram ↗</a></nav><section class="hero"><div class="eyebrow">VECTOR / GIFTS</div><h1>Gifts.<br>Made special.</h1><p>Автоматическая выдача Telegram Gifts победителям публичных розыгрышей.</p><a class="cta" href="{link}">Открыть Telegram ↗</a></section><section class="grid"><article class="tile"><span>🎁</span><b>Gift Catalog</b><p>Просмотр доступных позиций и бесплатная заявка.</p></article><article class="tile"><span>📦</span><b>My Requests</b><p>Статус каждой заявки в Telegram.</p></article><article class="tile"><span>🛡️</span><b>Admin Review</b><p>Ручная проверка наличия и подтверждение.</p></article></section><footer>VECTOR GIFTS · No paid openings, wagers, or random prize draws.</footer></main></body></html>""")
 
 
 @app.get("/admin", response_class=HTMLResponse)
