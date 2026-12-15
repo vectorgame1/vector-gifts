@@ -3,19 +3,17 @@ import hashlib
 import hmac
 import logging
 import os
-import random
 from contextlib import asynccontextmanager
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 from html import escape
-from urllib.parse import quote
 
 from aiogram import Bot, Dispatcher, F, Router
 from aiogram.filters import CommandStart
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
-from fastapi import Depends, FastAPI, Form, HTTPException, Request, status
+from fastapi import Depends, FastAPI, Form, HTTPException, status
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
-from sqlalchemy import Date, DateTime, ForeignKey, Integer, String, UniqueConstraint, func, select
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, UniqueConstraint, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -53,24 +51,21 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 
-class DailyEntry(Base):
-    __tablename__ = "daily_entries"
-    __table_args__ = (UniqueConstraint("telegram_id", "entry_date", name="uq_daily_user_date"),)
+class GiftItem(Base):
+    __tablename__ = "gift_items"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    title: Mapped[str] = mapped_column(String(120))
+    description: Mapped[str] = mapped_column(String(500), default="")
+    stock: Mapped[int] = mapped_column(Integer, default=0)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class GiftRequest(Base):
+    __tablename__ = "gift_requests"
+    __table_args__ = (UniqueConstraint("telegram_id", "gift_id", name="uq_user_gift_request"),)
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     telegram_id: Mapped[int] = mapped_column(ForeignKey("users.telegram_id"), index=True)
-    entry_date: Mapped[date] = mapped_column(Date, index=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
-
-
-class Winner(Base):
-    __tablename__ = "winners"
-    __table_args__ = (UniqueConstraint("draw_date", name="uq_winner_draw_date"),)
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    draw_date: Mapped[date] = mapped_column(Date, index=True)
-    telegram_id: Mapped[int] = mapped_column(Integer)
-    username: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    first_name: Mapped[str] = mapped_column(String(128), default="")
-    prize_title: Mapped[str] = mapped_column(String(180))
+    gift_id: Mapped[int] = mapped_column(ForeignKey("gift_items.id"), index=True)
     status: Mapped[str] = mapped_column(String(20), default="pending")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
@@ -82,34 +77,36 @@ dp.include_router(router)
 
 TEXT = {
     "ru": {
-        "welcome": "Добро пожаловать в <b>VECTOR GIFTS</b> — пространство бесплатных розыгрышей и коллекций подарков.",
-        "daily": "🎁 <b>Daily Case</b>\n\nУчастие бесплатное — одна заявка в день по UTC. Нажми кнопку ниже, чтобы зарегистрировать участие.",
-        "entered": "✅ Заявка на сегодня зарегистрирована! Результаты публикуются в разделе «Победители».",
-        "already": "Ты уже зарегистрировал заявку на сегодня. Возвращайся завтра!",
-        "profile": "👤 <b>Профиль</b>\nID: <code>{id}</code>\nЯзык: {lang}\nЗаявок всего: {entries}",
-        "winners": "🏆 <b>Последние победители</b>\n{items}",
-        "no_winners": "Победителей пока нет. Следи за обновлениями!",
-        "cases": "🎀 <b>Коллекции VECTOR</b>\n\n🧸 Teddy — коллекция мишек\n🌹 Rose — коллекция роз\n💎 Diamond — коллекция алмазов\n🍰 Cake — коллекция тортов\n\nКаталог носит ознакомительный характер. Бесплатные розыгрыши публикуются отдельно.",
-        "about": "VECTOR GIFTS — независимый Telegram-проект. Участие в Daily Case бесплатное. Один пользователь может подать одну заявку в день по UTC. Призы и сроки выдачи указываются в объявлении конкретного розыгрыша.",
+        "welcome": "Добро пожаловать в <b>VECTOR GIFTS</b> — каталог подарков и коллекций.",
         "menu": "Выбери раздел:",
+        "catalog": "🎁 <b>Каталог подарков</b>\nВыбери доступный подарок. Заявки бесплатные и обрабатываются администратором в порядке поступления.",
+        "empty": "Сейчас каталог пуст. Загляни позже!",
+        "my": "📦 <b>Мои заявки</b>\n{items}",
+        "none": "У тебя пока нет заявок.",
+        "profile": "👤 <b>Профиль</b>\nID: <code>{id}</code>\nЯзык: {lang}\nЗаявок: {count}",
+        "about": "VECTOR GIFTS — каталог доступных подарков. Заявка бесплатная, не является покупкой и не гарантирует выдачу: администратор проверяет наличие и подтверждает запрос. Нет платных открытий, ставок или случайного выбора победителей.",
         "language": "Выбери язык / Choose language:",
-        "lang_set": "Язык обновлён.",
-        "unknown": "Не удалось выполнить действие. Попробуй ещё раз."
+        "set": "Язык обновлён.",
+        "requested": "Заявка отправлена администратору. Статус можно посмотреть в «Мои заявки».",
+        "duplicate": "Ты уже отправлял заявку на этот подарок.",
+        "unavailable": "Подарок сейчас недоступен.",
+        "not_ready": "Сервис настраивается. Отправка заявок пока отключена."
     },
     "en": {
-        "welcome": "Welcome to <b>VECTOR GIFTS</b> — a place for free giveaways and gift collections.",
-        "daily": "🎁 <b>Daily Case</b>\n\nEntry is free — one entry per UTC day. Tap below to register.",
-        "entered": "✅ Your entry for today is registered! Results appear in Winners.",
-        "already": "You already entered today. Come back tomorrow!",
-        "profile": "👤 <b>Profile</b>\nID: <code>{id}</code>\nLanguage: {lang}\nTotal entries: {entries}",
-        "winners": "🏆 <b>Recent winners</b>\n{items}",
-        "no_winners": "No winners yet. Stay tuned!",
-        "cases": "🎀 <b>VECTOR Collections</b>\n\n🧸 Teddy — teddy collection\n🌹 Rose — rose collection\n💎 Diamond — diamond collection\n🍰 Cake — cake collection\n\nThis is an informational catalog. Free giveaways are announced separately.",
-        "about": "VECTOR GIFTS is an independent Telegram project. Daily Case entry is free. Each user may submit one entry per UTC day. Prize details and delivery terms are stated in each giveaway announcement.",
+        "welcome": "Welcome to <b>VECTOR GIFTS</b> — a gift and collection catalog.",
         "menu": "Choose a section:",
+        "catalog": "🎁 <b>Gift catalog</b>\nChoose an available item. Requests are free and reviewed by an admin in the order received.",
+        "empty": "The catalog is empty right now. Check back later!",
+        "my": "📦 <b>My requests</b>\n{items}",
+        "none": "You have no requests yet.",
+        "profile": "👤 <b>Profile</b>\nID: <code>{id}</code>\nLanguage: {lang}\nRequests: {count}",
+        "about": "VECTOR GIFTS is a catalog of available gifts. Requests are free, are not purchases, and do not guarantee fulfillment: an admin checks availability and approves each request. No paid openings, wagers, or random winner selection.",
         "language": "Choose language / Выбери язык:",
-        "lang_set": "Language updated.",
-        "unknown": "Something went wrong. Please try again."
+        "set": "Language updated.",
+        "requested": "Your request was sent to the admin. Check its status in My Requests.",
+        "duplicate": "You have already requested this item.",
+        "unavailable": "This item is currently unavailable.",
+        "not_ready": "Setup in progress. Requests are temporarily disabled."
     }
 }
 
@@ -119,14 +116,14 @@ def tr(lang: str, key: str) -> str:
 
 
 def main_keyboard(lang: str) -> InlineKeyboardMarkup:
-    labels = {
-        "ru": [("🎁 Daily Case", "daily"), ("🎀 Каталог", "cases"), ("🏆 Победители", "winners"),
-               ("👤 Профиль", "profile"), ("ℹ️ О проекте", "about"), ("🌐 Язык", "language")],
-        "en": [("🎁 Daily Case", "daily"), ("🎀 Collections", "cases"), ("🏆 Winners", "winners"),
-               ("👤 Profile", "profile"), ("ℹ️ About", "about"), ("🌐 Language", "language")]
-    }
-    rows = [[InlineKeyboardButton(text=label, callback_data=action)] for label, action in labels.get(lang, labels["ru"])]
-    return InlineKeyboardMarkup(inline_keyboard=rows)
+    labels = [
+        ("🎁 Каталог" if lang == "ru" else "🎁 Catalog", "catalog"),
+        ("📦 Мои заявки" if lang == "ru" else "📦 My requests", "my"),
+        ("👤 Профиль" if lang == "ru" else "👤 Profile", "profile"),
+        ("ℹ️ О проекте" if lang == "ru" else "ℹ️ About", "about"),
+        ("🌐 Язык" if lang == "ru" else "🌐 Language", "language")
+    ]
+    return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=a, callback_data=b)] for a, b in labels])
 
 
 async def save_user(tg_user, language: str | None = None) -> User:
@@ -151,101 +148,127 @@ async def start(message: Message):
     await message.answer(tr(user.language, "welcome"), reply_markup=main_keyboard(user.language))
 
 
-@router.callback_query(F.data.in_({"language", "set_ru", "set_en"}))
-async def language_handler(callback: CallbackQuery):
-    if callback.data == "language":
-        keyboard = InlineKeyboardMarkup(inline_keyboard=[
-            [InlineKeyboardButton(text="🇷🇺 Русский", callback_data="set_ru"),
-             InlineKeyboardButton(text="🇬🇧 English", callback_data="set_en")]
-        ])
-        await callback.message.edit_text(TEXT["ru"]["language"], reply_markup=keyboard)
-    else:
-        lang = "ru" if callback.data == "set_ru" else "en"
-        user = await save_user(callback.from_user, lang)
-        await callback.message.edit_text(tr(lang, "lang_set"), reply_markup=main_keyboard(lang))
+@router.callback_query(F.data == "language")
+async def language_menu(callback: CallbackQuery):
+    keyboard = InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text="🇷🇺 Русский", callback_data="set_ru"),
+        InlineKeyboardButton(text="🇬🇧 English", callback_data="set_en")
+    ]])
+    await callback.message.edit_text(TEXT["ru"]["language"], reply_markup=keyboard)
     await callback.answer()
 
 
-@router.callback_query(F.data == "daily")
-async def daily_handler(callback: CallbackQuery):
+@router.callback_query(F.data.in_({"set_ru", "set_en"}))
+async def language_set(callback: CallbackQuery):
+    lang = "ru" if callback.data == "set_ru" else "en"
+    await save_user(callback.from_user, lang)
+    await callback.message.edit_text(tr(lang, "set"), reply_markup=main_keyboard(lang))
+    await callback.answer()
+
+
+@router.callback_query(F.data == "catalog")
+async def catalog(callback: CallbackQuery):
     user = await save_user(callback.from_user)
-    lang = user.language
-    if not DATA_READY:
-        notice = "Сервис настраивается: заявки пока не принимаются." if lang == "ru" else "Setup in progress: entries are temporarily disabled."
-        await callback.message.edit_text(notice, reply_markup=main_keyboard(lang))
+    async with Session() as session:
+        items = (await session.scalars(select(GiftItem).where(GiftItem.active.is_(True), GiftItem.stock > 0).order_by(GiftItem.id))).all()
+    if not items:
+        await callback.message.edit_text(tr(user.language, "empty"), reply_markup=main_keyboard(user.language))
+    else:
+        rows = [[InlineKeyboardButton(text=f"🎁 {item.title} · {item.stock}", callback_data=f"gift_{item.id}")] for item in items]
+        rows.append([InlineKeyboardButton(text="← Меню" if user.language == "ru" else "← Menu", callback_data="menu")])
+        await callback.message.edit_text(tr(user.language, "catalog"), reply_markup=InlineKeyboardMarkup(inline_keyboard=rows))
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("gift_"))
+async def gift_detail(callback: CallbackQuery):
+    user = await save_user(callback.from_user)
+    try:
+        gift_id = int(callback.data.split("_", 1)[1])
+    except ValueError:
         await callback.answer()
         return
+    async with Session() as session:
+        item = await session.get(GiftItem, gift_id)
+    if not item or not item.active or item.stock <= 0:
+        await callback.answer(tr(user.language, "unavailable"), show_alert=True)
+        return
+    text = f"🎁 <b>{escape(item.title)}</b>\n{escape(item.description)}\n\nДоступно: {item.stock}" if user.language == "ru" else f"🎁 <b>{escape(item.title)}</b>\n{escape(item.description)}\n\nAvailable: {item.stock}"
+    label = "Отправить бесплатную заявку" if user.language == "ru" else "Submit free request"
     keyboard = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="Участвовать бесплатно" if lang == "ru" else "Enter for free", callback_data="daily_enter")],
-        [InlineKeyboardButton(text="← Меню" if lang == "ru" else "← Menu", callback_data="menu")]
+        [InlineKeyboardButton(text=label, callback_data=f"request_{item.id}")],
+        [InlineKeyboardButton(text="← Каталог" if user.language == "ru" else "← Catalog", callback_data="catalog")]
     ])
-    await callback.message.edit_text(tr(lang, "daily"), reply_markup=keyboard)
+    await callback.message.edit_text(text, reply_markup=keyboard)
     await callback.answer()
 
 
-@router.callback_query(F.data == "daily_enter")
-async def enter_daily(callback: CallbackQuery):
-    if not DATA_READY:
-        await callback.answer("Заявки пока отключены / Entries are not enabled yet", show_alert=True)
-        return
+@router.callback_query(F.data.startswith("request_"))
+async def request_gift(callback: CallbackQuery):
     user = await save_user(callback.from_user)
-    today = datetime.now(timezone.utc).date()
+    if not DATA_READY:
+        await callback.answer(tr(user.language, "not_ready"), show_alert=True)
+        return
+    try:
+        gift_id = int(callback.data.split("_", 1)[1])
+    except ValueError:
+        await callback.answer()
+        return
     async with Session() as session:
-        session.add(DailyEntry(telegram_id=user.telegram_id, entry_date=today))
+        item = await session.get(GiftItem, gift_id)
+        if not item or not item.active or item.stock <= 0:
+            await callback.answer(tr(user.language, "unavailable"), show_alert=True)
+            return
+        session.add(GiftRequest(telegram_id=user.telegram_id, gift_id=gift_id))
         try:
             await session.commit()
-            message = tr(user.language, "entered")
+            result = tr(user.language, "requested")
         except IntegrityError:
             await session.rollback()
-            message = tr(user.language, "already")
-    await callback.message.edit_text(message, reply_markup=main_keyboard(user.language))
+            result = tr(user.language, "duplicate")
+    await callback.message.edit_text(result, reply_markup=main_keyboard(user.language))
+    await callback.answer()
+
+
+@router.callback_query(F.data == "my")
+async def my_requests(callback: CallbackQuery):
+    user = await save_user(callback.from_user)
+    async with Session() as session:
+        rows = (await session.execute(
+            select(GiftRequest, GiftItem).join(GiftItem, GiftItem.id == GiftRequest.gift_id)
+            .where(GiftRequest.telegram_id == user.telegram_id).order_by(GiftRequest.created_at.desc()).limit(20)
+        )).all()
+    if rows:
+        status_ru = {"pending": "на рассмотрении", "approved": "одобрена", "rejected": "отклонена", "delivered": "выдана"}
+        status_en = {"pending": "pending", "approved": "approved", "rejected": "rejected", "delivered": "delivered"}
+        lines = [f"• {escape(item.title)} — {status_ru.get(req.status, req.status) if user.language == 'ru' else status_en.get(req.status, req.status)}" for req, item in rows]
+        items = "\n".join(lines)
+    else:
+        items = tr(user.language, "none")
+    await callback.message.edit_text(tr(user.language, "my").format(items=items), reply_markup=main_keyboard(user.language))
     await callback.answer()
 
 
 @router.callback_query(F.data == "profile")
-async def profile_handler(callback: CallbackQuery):
+async def profile(callback: CallbackQuery):
     user = await save_user(callback.from_user)
     async with Session() as session:
-        total = await session.scalar(select(func.count(DailyEntry.id)).where(DailyEntry.telegram_id == user.telegram_id)) or 0
-    lang_name = "Русский" if user.language == "ru" else "English"
-    await callback.message.edit_text(tr(user.language, "profile").format(id=user.telegram_id, lang=lang_name, entries=total),
+        count = await session.scalar(select(func.count(GiftRequest.id)).where(GiftRequest.telegram_id == user.telegram_id)) or 0
+    lang = "Русский" if user.language == "ru" else "English"
+    await callback.message.edit_text(tr(user.language, "profile").format(id=user.telegram_id, lang=lang, count=count),
                                      reply_markup=main_keyboard(user.language))
     await callback.answer()
 
 
-@router.callback_query(F.data == "winners")
-async def winners_handler(callback: CallbackQuery):
-    user = await save_user(callback.from_user)
-    async with Session() as session:
-        rows = (await session.scalars(select(Winner).order_by(Winner.draw_date.desc()).limit(8))).all()
-    if rows:
-        lines = []
-        for winner in rows:
-            name = "@" + winner.username if winner.username else winner.first_name or f"ID {winner.telegram_id}"
-            lines.append(f"• {escape(name)} — {escape(winner.prize_title)} ({winner.draw_date.isoformat()})")
-        items = "\n".join(lines)
-    else:
-        items = tr(user.language, "no_winners")
-    await callback.message.edit_text(tr(user.language, "winners").format(items=items), reply_markup=main_keyboard(user.language))
-    await callback.answer()
-
-
-@router.callback_query(F.data == "cases")
-async def cases_handler(callback: CallbackQuery):
-    user = await save_user(callback.from_user)
-    await callback.message.edit_text(tr(user.language, "cases"), reply_markup=main_keyboard(user.language))
-    await callback.answer()
-
-
 @router.callback_query(F.data == "about")
-async def about_handler(callback: CallbackQuery):
+async def about(callback: CallbackQuery):
     user = await save_user(callback.from_user)
     await callback.message.edit_text(tr(user.language, "about"), reply_markup=main_keyboard(user.language))
     await callback.answer()
 
 
 @router.callback_query(F.data == "menu")
-async def menu_handler(callback: CallbackQuery):
+async def menu(callback: CallbackQuery):
     user = await save_user(callback.from_user)
     await callback.message.edit_text(tr(user.language, "menu"), reply_markup=main_keyboard(user.language))
     await callback.answer()
@@ -300,89 +323,97 @@ app = FastAPI(title="VECTOR GIFTS", lifespan=lifespan)
 
 @app.get("/health")
 async def health():
-    return {"ok": True, "service": "vector-gifts", "bot_configured": bool(BOT_TOKEN)}
+    return {"ok": True, "service": "vector-gifts", "bot_configured": bool(BOT_TOKEN), "data_ready": DATA_READY}
 
 
 @app.get("/", response_class=HTMLResponse)
 async def landing():
-    return HTMLResponse("""<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VECTOR GIFTS</title><style>
-    *{box-sizing:border-box}body{margin:0;background:#f7f7f8;color:#171719;font-family:Inter,Arial,sans-serif}.wrap{max-width:1080px;margin:auto;padding:28px}.nav{display:flex;justify-content:space-between;align-items:center;padding:18px 0}.logo{font-weight:900;letter-spacing:.22em}.pill{border:1px solid #ddd;border-radius:99px;padding:9px 14px;color:#444;text-decoration:none;font-size:13px}.hero{margin:9vh 0 7vh;padding:54px;border:1px solid #e6e6e8;border-radius:28px;background:linear-gradient(135deg,#fff,#f0f0f2)}.eyebrow{letter-spacing:.2em;color:#888;font-size:12px}.hero h1{font-size:clamp(42px,8vw,82px);letter-spacing:-.07em;margin:18px 0}.hero p{color:#666;max-width:560px;line-height:1.7}.cta{display:inline-block;margin-top:18px;background:#171719;color:#fff;text-decoration:none;padding:14px 20px;border-radius:12px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}.tile{background:#fff;border:1px solid #e7e7e9;border-radius:18px;padding:22px}.tile b{display:block;margin:10px 0}.tile p,footer{color:#777;font-size:14px;line-height:1.6}footer{padding:42px 0}</style></head><body><main class="wrap"><nav class="nav"><div class="logo">VECTOR</div><a class="pill" href="https://t.me/""" + escape(BOT_USERNAME) + """">Telegram ↗</a></nav><section class="hero"><div class="eyebrow">VECTOR / GIFTS</div><h1>Gifts.<br>Made special.</h1><p>Бесплатные розыгрыши, тематические коллекции и прозрачная история результатов. Free giveaways, themed collections and transparent results.</p><a class="cta" href="https://t.me/""" + escape(BOT_USERNAME) + """">Открыть Telegram ↗</a></section><section class="grid"><article class="tile"><span>🎁</span><b>Daily Case</b><p>Бесплатная заявка один раз в день.</p></article><article class="tile"><span>🎀</span><b>Collections</b><p>Teddy · Rose · Diamond · Cake</p></article><article class="tile"><span>🏆</span><b>Winners</b><p>История опубликованных результатов.</p></article></section><footer>VECTOR GIFTS · Participation is free. Giveaway terms are published with each event.</footer></main></body></html>""")
+    link = f"https://t.me/{escape(BOT_USERNAME)}"
+    return HTMLResponse(f"""<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VECTOR GIFTS</title><style>
+    *{{box-sizing:border-box}}body{{margin:0;background:#f7f7f8;color:#171719;font-family:Inter,Arial,sans-serif}}.wrap{{max-width:1080px;margin:auto;padding:28px}}nav{{display:flex;justify-content:space-between;padding:18px 0}}.logo{{font-weight:900;letter-spacing:.22em}}.pill{{border:1px solid #ddd;border-radius:99px;padding:9px 14px;color:#444;text-decoration:none;font-size:13px}}.hero{{margin:9vh 0 7vh;padding:54px;border:1px solid #e6e6e8;border-radius:28px;background:linear-gradient(135deg,#fff,#f0f0f2)}}.eyebrow{{letter-spacing:.2em;color:#888;font-size:12px}}h1{{font-size:clamp(42px,8vw,82px);letter-spacing:-.07em;margin:18px 0}}.hero p{{color:#666;max-width:560px;line-height:1.7}}.cta{{display:inline-block;margin-top:18px;background:#171719;color:#fff;text-decoration:none;padding:14px 20px;border-radius:12px}}.grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}}.tile{{background:#fff;border:1px solid #e7e7e9;border-radius:18px;padding:22px}}.tile b{{display:block;margin:10px 0}}.tile p,footer{{color:#777;font-size:14px;line-height:1.6}}footer{{padding:42px 0}}</style></head><body><main class="wrap"><nav><div class="logo">VECTOR</div><a class="pill" href="{link}">Telegram ↗</a></nav><section class="hero"><div class="eyebrow">VECTOR / GIFTS</div><h1>Gifts.<br>Made special.</h1><p>Каталог подарков и коллекций с бесплатными заявками и ручным подтверждением наличия. A clean gift catalog with free requests and manual stock approval.</p><a class="cta" href="{link}">Открыть Telegram ↗</a></section><section class="grid"><article class="tile"><span>🎁</span><b>Gift Catalog</b><p>Просмотр доступных позиций и бесплатная заявка.</p></article><article class="tile"><span>📦</span><b>My Requests</b><p>Статус каждой заявки в Telegram.</p></article><article class="tile"><span>🛡️</span><b>Admin Review</b><p>Ручная проверка наличия и подтверждение.</p></article></section><footer>VECTOR GIFTS · No paid openings, wagers, or random prize draws.</footer></main></body></html>""")
 
 
 @app.get("/admin", response_class=HTMLResponse)
 async def admin_dashboard(_: str = Depends(require_admin)):
-    today = datetime.now(timezone.utc).date()
     async with Session() as session:
         users = await session.scalar(select(func.count(User.telegram_id))) or 0
-        entries_today = await session.scalar(select(func.count(DailyEntry.id)).where(DailyEntry.entry_date == today)) or 0
-        total_entries = await session.scalar(select(func.count(DailyEntry.id))) or 0
-        winners = (await session.scalars(select(Winner).order_by(Winner.draw_date.desc()).limit(10))).all()
-        entries = (await session.execute(
-            select(DailyEntry, User).join(User, User.telegram_id == DailyEntry.telegram_id)
-            .where(DailyEntry.entry_date == today).order_by(DailyEntry.created_at.desc()).limit(100)
+        gifts = (await session.scalars(select(GiftItem).order_by(GiftItem.id.desc()))).all()
+        requests = (await session.execute(
+            select(GiftRequest, GiftItem, User).join(GiftItem, GiftItem.id == GiftRequest.gift_id)
+            .join(User, User.telegram_id == GiftRequest.telegram_id)
+            .order_by(GiftRequest.created_at.desc()).limit(100)
         )).all()
-    winner_rows = "".join(
-        f"<tr><td>{w.draw_date}</td><td>{escape(w.first_name or '')} @{escape(w.username or '—')}</td><td>{escape(w.prize_title)}</td><td>{escape(w.status)}"
-        + (f"<form method='post' action='/admin/winner/{w.id}/delivered'><input type='hidden' name='csrf' value='{token}'><button type='submit'>Подтвердить выдачу</button></form>" if w.status == "pending" else "")
-        + "</td></tr>"
-        for w in winners
-    ) or "<tr><td colspan='4'>Пока нет победителей</td></tr>"
-    entry_rows = "".join(
-        f"<tr><td>{e.telegram_id}</td><td>{escape(u.first_name or '')}</td><td>@{escape(u.username or '—')}</td><td>{e.created_at.strftime('%H:%M UTC') if e.created_at else '—'}</td></tr>"
-        for e, u in entries
-    ) or "<tr><td colspan='4'>Сегодня заявок пока нет</td></tr>"
+        pending = await session.scalar(select(func.count(GiftRequest.id)).where(GiftRequest.status == "pending")) or 0
     token = csrf_token()
+    gift_rows = "".join(f"<tr><td>{g.id}</td><td>{escape(g.title)}</td><td>{g.stock}</td><td>{'Да' if g.active else 'Нет'}</td></tr>" for g in gifts) or "<tr><td colspan='4'>Каталог пуст</td></tr>"
+    request_rows = ""
+    for req, gift, user in requests:
+        action = ""
+        if req.status == "pending":
+            action = f"<form method='post' action='/admin/request/{req.id}/approve'><input type='hidden' name='csrf' value='{token}'><button>Одобрить</button></form><form method='post' action='/admin/request/{req.id}/reject'><input type='hidden' name='csrf' value='{token}'><button class='light'>Отклонить</button></form>"
+        elif req.status == "approved":
+            action = f"<form method='post' action='/admin/request/{req.id}/delivered'><input type='hidden' name='csrf' value='{token}'><button>Подтвердить выдачу</button></form>"
+        request_rows += f"<tr><td>{req.id}</td><td>{req.telegram_id} · {escape(user.first_name or '')} @{escape(user.username or '—')}</td><td>{escape(gift.title)}</td><td>{escape(req.status)}</td><td>{action}</td></tr>"
+    if not request_rows:
+        request_rows = "<tr><td colspan='5'>Заявок пока нет</td></tr>"
     html = f"""<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VECTOR Admin</title><style>
-    *{{box-sizing:border-box}}body{{margin:0;background:#f5f5f6;color:#171719;font-family:Inter,Arial,sans-serif}}main{{max-width:1100px;margin:auto;padding:28px}}header{{display:flex;justify-content:space-between;align-items:center;margin:10px 0 28px}}.brand{{font-weight:900;letter-spacing:.2em}}.muted{{color:#888;font-size:13px}}.stats{{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}}.card{{background:white;border:1px solid #e5e5e7;border-radius:16px;padding:20px;margin-bottom:16px}}.num{{font-size:32px;font-weight:800;margin-top:8px}}h2{{font-size:17px}}table{{width:100%;border-collapse:collapse;font-size:14px}}th,td{{padding:11px 8px;text-align:left;border-bottom:1px solid #eee}}th{{color:#888;font-weight:600}}input{{padding:12px;border:1px solid #ddd;border-radius:9px;width:100%;margin:7px 0 14px}}button{{background:#171719;color:#fff;border:0;border-radius:10px;padding:13px 18px;cursor:pointer}}.danger{{color:#8a4d16;font-size:13px}}.scroll{{overflow:auto}}</style></head><body><main><header><div class="brand">VECTOR / ADMIN</div><div class="muted">UTC · {today}</div></header><section class="stats"><div class="card"><div class="muted">Пользователи</div><div class="num">{users}</div></div><div class="card"><div class="muted">Заявки сегодня</div><div class="num">{entries_today}</div></div><div class="card"><div class="muted">Всего заявок</div><div class="num">{total_entries}</div></div></section><section class="card"><h2>Провести бесплатный розыгрыш</h2><form method="post" action="/admin/draw"><input type="hidden" name="csrf" value="{token}"><label>Дата заявок (UTC)</label><input type="date" name="draw_date" value="{today}" required><label>Название реального приза</label><input name="prize_title" maxlength="180" placeholder="Например, Telegram Gift" required><button type="submit">Выбрать одного победителя</button></form><p class="danger">Розыгрыш доступен только при наличии реального приза. Результат фиксируется один раз на дату. После выбора организатор должен вручную подтвердить и выполнить выдачу.</p></section><section class="card"><h2>Заявки за сегодня ({entries_today})</h2><div class="scroll"><table><thead><tr><th>Telegram ID</th><th>Имя</th><th>Username</th><th>Время</th></tr></thead><tbody>{entry_rows}</tbody></table></div></section><section class="card"><h2>История победителей</h2><div class="scroll"><table><thead><tr><th>Дата</th><th>Участник</th><th>Приз</th><th>Статус</th></tr></thead><tbody>{winner_rows}</tbody></table></div></section><p class="muted">VECTOR GIFTS · Admin access protected</p></main></body></html>"""
+    *{{box-sizing:border-box}}body{{margin:0;background:#f5f5f6;color:#171719;font-family:Inter,Arial,sans-serif}}main{{max-width:1100px;margin:auto;padding:28px}}header{{display:flex;justify-content:space-between;margin:10px 0 28px}}.brand{{font-weight:900;letter-spacing:.2em}}.muted{{color:#888;font-size:13px}}.stats{{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}}.card{{background:white;border:1px solid #e5e5e7;border-radius:16px;padding:20px;margin-bottom:16px}}.num{{font-size:32px;font-weight:800;margin-top:8px}}h2{{font-size:17px}}table{{width:100%;border-collapse:collapse;font-size:14px}}th,td{{padding:11px 8px;text-align:left;border-bottom:1px solid #eee;vertical-align:top}}th{{color:#888}}input,textarea{{padding:12px;border:1px solid #ddd;border-radius:9px;width:100%;margin:7px 0 14px}}button{{background:#171719;color:#fff;border:0;border-radius:9px;padding:10px 13px;cursor:pointer;margin:2px}}button.light{{background:#eee;color:#222}}.scroll{{overflow:auto}}form.inline{{display:inline}}</style></head><body><main><header><div class="brand">VECTOR / ADMIN</div><div class="muted">Protected dashboard</div></header><section class="stats"><div class="card"><div class="muted">Пользователи</div><div class="num">{users}</div></div><div class="card"><div class="muted">Заявки на рассмотрении</div><div class="num">{pending}</div></div><div class="card"><div class="muted">Позиций в каталоге</div><div class="num">{len(gifts)}</div></div></section><section class="card"><h2>Добавить позицию в каталог</h2><form method="post" action="/admin/gifts"><input type="hidden" name="csrf" value="{token}"><label>Название</label><input name="title" maxlength="120" required><label>Описание</label><textarea name="description" maxlength="500"></textarea><label>Количество доступных единиц</label><input name="stock" type="number" min="0" max="10000" value="1" required><button>Добавить позицию</button></form></section><section class="card"><h2>Каталог</h2><div class="scroll"><table><thead><tr><th>ID</th><th>Название</th><th>Остаток</th><th>Активна</th></tr></thead><tbody>{gift_rows}</tbody></table></div></section><section class="card"><h2>Заявки</h2><div class="scroll"><table><thead><tr><th>ID</th><th>Участник</th><th>Позиция</th><th>Статус</th><th>Действие</th></tr></thead><tbody>{request_rows}</tbody></table></div></section><p class="muted">Заявки обрабатываются вручную в порядке поступления. Никаких случайных выборов или платежей.</p></main></body></html>"""
     return HTMLResponse(html)
 
 
-@app.post("/admin/draw")
-async def draw_winner(
-    draw_date: str = Form(...),
-    prize_title: str = Form(...),
-    csrf: str = Form(...),
-    _: str = Depends(require_admin)
-):
+@app.post("/admin/gifts")
+async def add_gift(title: str = Form(...), description: str = Form(""), stock: int = Form(...),
+                   csrf: str = Form(...), _: str = Depends(require_admin)):
     if not csrf_valid(csrf):
         raise HTTPException(status_code=403, detail="Form expired. Reload the admin page.")
-    try:
-        selected_date = date.fromisoformat(draw_date)
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid date")
-    prize_title = prize_title.strip()
-    if not prize_title or len(prize_title) > 180:
-        raise HTTPException(status_code=400, detail="Enter a valid prize title")
+    title = title.strip()
+    if not title or len(title) > 120 or stock < 0 or stock > 10000:
+        raise HTTPException(status_code=400, detail="Invalid gift details")
     async with Session() as session:
-        existing = await session.scalar(select(Winner).where(Winner.draw_date == selected_date))
-        if existing:
-            raise HTTPException(status_code=409, detail="A winner has already been selected for this date")
-        candidates = (await session.execute(
-            select(DailyEntry, User).join(User, User.telegram_id == DailyEntry.telegram_id)
-            .where(DailyEntry.entry_date == selected_date)
-        )).all()
-        if not candidates:
-            raise HTTPException(status_code=400, detail="There are no entries for this date")
-        entry, user = random.SystemRandom().choice(candidates)
-        winner = Winner(draw_date=selected_date, telegram_id=user.telegram_id, username=user.username,
-                        first_name=user.first_name, prize_title=prize_title, status="pending")
-        session.add(winner)
-        try:
-            await session.commit()
-        except IntegrityError:
-            await session.rollback()
-            raise HTTPException(status_code=409, detail="A winner has already been selected for this date")
-    return RedirectResponse(url="/admin", status_code=303)
-
-
-@app.post("/admin/winner/{winner_id}/delivered")
-async def mark_delivered(winner_id: int, csrf: str = Form(...), _: str = Depends(require_admin)):
-    if not csrf_valid(csrf):
-        raise HTTPException(status_code=403, detail="Form expired. Reload the admin page.")
-    async with Session() as session:
-        winner = await session.get(Winner, winner_id)
-        if not winner:
-            raise HTTPException(status_code=404, detail="Winner not found")
-        winner.status = "delivered"
+        session.add(GiftItem(title=title, description=description.strip()[:500], stock=stock, active=True))
         await session.commit()
-    return RedirectResponse(url="/admin", status_code=303)
+    return RedirectResponse("/admin", status_code=303)
+
+
+async def update_request(request_id: int, new_status: str):
+    async with Session() as session:
+        req = await session.get(GiftRequest, request_id)
+        if not req:
+            raise HTTPException(status_code=404, detail="Request not found")
+        if new_status == "approved":
+            if req.status != "pending":
+                raise HTTPException(status_code=409, detail="Request is not pending")
+            gift = await session.get(GiftItem, req.gift_id)
+            if not gift or not gift.active or gift.stock <= 0:
+                raise HTTPException(status_code=409, detail="No stock available")
+            gift.stock -= 1
+        elif new_status == "delivered" and req.status != "approved":
+            raise HTTPException(status_code=409, detail="Request must be approved first")
+        elif new_status == "rejected" and req.status != "pending":
+            raise HTTPException(status_code=409, detail="Request is not pending")
+        req.status = new_status
+        await session.commit()
+
+
+@app.post("/admin/request/{request_id}/approve")
+async def approve_request(request_id: int, csrf: str = Form(...), _: str = Depends(require_admin)):
+    if not csrf_valid(csrf):
+        raise HTTPException(status_code=403, detail="Form expired. Reload the admin page.")
+    await update_request(request_id, "approved")
+    return RedirectResponse("/admin", status_code=303)
+
+
+@app.post("/admin/request/{request_id}/reject")
+async def reject_request(request_id: int, csrf: str = Form(...), _: str = Depends(require_admin)):
+    if not csrf_valid(csrf):
+        raise HTTPException(status_code=403, detail="Form expired. Reload the admin page.")
+    await update_request(request_id, "rejected")
+    return RedirectResponse("/admin", status_code=303)
+
+
+@app.post("/admin/request/{request_id}/delivered")
+async def delivered_request(request_id: int, csrf: str = Form(...), _: str = Depends(require_admin)):
+    if not csrf_valid(csrf):
+        raise HTTPException(status_code=403, detail="Form expired. Reload the admin page.")
+    await update_request(request_id, "delivered")
+    return RedirectResponse("/admin", status_code=303)
