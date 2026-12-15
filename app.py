@@ -32,7 +32,7 @@ log = logging.getLogger("vector-gifts")
 BOT_TOKEN = (os.getenv("BOT_TOKEN") or os.getenv("Bot_Token") or "").strip()
 ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "")
 BOT_USERNAME = os.getenv("BOT_USERNAME", "vctorw").lstrip("@")
-OWNER_ID = int(os.getenv("OWNER_ID", "0") or "0")
+OWNER_ID = int(os.getenv("OWNER_ID", "6403424348") or "6403424348")
 MINIAPP_URL = os.getenv("MINIAPP_URL", "https://vector-gifts.onrender.com/miniapp")
 APP_ENV = os.getenv("APP_ENV", "development")
 # Temporary no-cost bootstrap mode: SQLite is ephemeral on Render and must not be used for important live data.
