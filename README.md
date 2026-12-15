@@ -1,18 +1,16 @@
 # VECTOR GIFTS
 
-A bilingual (RU/EN) Telegram giveaway bot with a protected web admin panel.
+A bilingual (RU/EN) Telegram gift catalog with a protected web admin panel.
 
 ## MVP features
 
-- Telegram bot menu: Daily Case, collections, winners, profile, about, language.
-- Free Daily Case: one entry per Telegram account per UTC day.
-- Duplicate entries are blocked by a database uniqueness constraint.
-- Web admin panel protected by HTTP Basic authentication.
-- Admin can draw one winner for a date with a published real prize.
-- Winners are recorded as pending until delivery is confirmed.
-- Public landing page and health endpoint.
-
-Paid random openings and paid entries are intentionally not implemented.
+- Telegram bot menu: gift catalog, my requests, profile, about, language.
+- Users can submit free requests for specific catalog items.
+- Admin reviews requests in submission order and manually approves or rejects them.
+- Approving a request reserves one unit from available stock.
+- Admin can confirm delivery.
+- Public landing page, health endpoint, and password-protected admin panel.
+- No paid openings, wagers, random winner selection, or chance-based prize mechanics.
 
 ## Local setup
 
@@ -25,7 +23,7 @@ pip install -r requirements.txt
 cp .env.example .env
 \`\`\`
 
-Set \`BOT_TOKEN\` from BotFather and choose a strong \`ADMIN_PASSWORD\`. Never commit the real \`.env\` file or share the bot token.
+Set \`BOT_TOKEN\` from BotFather, choose a strong \`ADMIN_PASSWORD\`, and configure a persistent PostgreSQL \`DATABASE_URL\` before using the bot. Never commit the real \`.env\` file or share the bot token.
 
 Run:
 
@@ -37,17 +35,16 @@ Open \`http://127.0.0.1:8000\` for the landing page and \`http://127.0.0.1:8000/
 
 ## Render deployment
 
-The included \`render.yaml\` creates one free web service. Configure these environment variables in Render:
+The included \`render.yaml\` describes a free web service. Configure these environment variables in Render:
 
 - \`BOT_TOKEN\`: Telegram bot token (secret)
 - \`ADMIN_PASSWORD\`: unique admin password (secret)
 - \`BOT_USERNAME\`: public Telegram username without @
-- \`DATABASE_URL\`: persistent PostgreSQL connection string using the internal URL where available; the service also supports local SQLite for development.
+- \`DATABASE_URL\`: persistent PostgreSQL connection string, preferably the internal URL when hosted in the same Render region
+- \`APP_ENV\`: \`production\`
 
-A free Render web service may spin down when idle. For reliable long-term storage, attach a persistent PostgreSQL database before using the bot with real giveaway records. Do not rely on the local SQLite file on an ephemeral service for production.
+The app deliberately keeps bot polling and admin operations disabled in production until a persistent \`DATABASE_URL\` is configured. Do not use an ephemeral SQLite file for live requests.
 
-## Time and giveaway rules
+## Privacy and request rules
 
-All Daily Case dates use UTC. Entries are free and limited to one per user per UTC date. An administrator should announce the prize, eligibility, closing time, winner-selection date, and delivery terms before the giveaway. Only draw when the advertised prize is actually available. The admin panel prevents a second winner from being recorded for the same date.
-
-The current MVP stores Telegram user ID, public username, first name, language, and entry history. It does not collect phone numbers, addresses, or payment information.
+The MVP stores Telegram user ID, public username, first name, language, catalog requests, and request status. It does not collect phone numbers, addresses, or payment information. A request is free and does not guarantee fulfillment; an admin must confirm availability and approve it.
