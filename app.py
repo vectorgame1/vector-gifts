@@ -182,13 +182,13 @@ def tr(lang: str, key: str) -> str:
 
 
 def reply_main_keyboard(lang: str, telegram_id: int | None = None) -> ReplyKeyboardMarkup:
-    labels = ["📊 Статус выдачи" if lang == "ru" else "📊 Giveaway status",
-              "ℹ️ Помощь" if lang == "ru" else "ℹ️ Help"]
-    keyboard = [[KeyboardButton(text=labels[0]), KeyboardButton(text=labels[1])]]
+    labels = ["🎁 Открыть кейс", "⭐ Баланс", "👥 Реферал"]
+    keyboard = [[KeyboardButton(text=labels[0]), KeyboardButton(text=labels[1])],
+                [KeyboardButton(text=labels[2])]]
     if OWNER_ID and telegram_id == OWNER_ID:
-        keyboard.append([KeyboardButton(text="🎁 Доступные подарки"), KeyboardButton(text="⚙️ Настройки выдачи")])
+        keyboard.append([KeyboardButton(text="🛠 Админ-панель")])
     return ReplyKeyboardMarkup(keyboard=keyboard, resize_keyboard=True, is_persistent=True,
-                               input_field_placeholder="VECTOR GIFTS · авто-выдача" if lang == "ru" else "VECTOR GIFTS · auto delivery")
+                               input_field_placeholder="VECTOR GIFTS")
 
 
 def miniapp_launch_keyboard(telegram_id: int) -> InlineKeyboardMarkup:
@@ -358,6 +358,90 @@ async def set_bot_setting(key: str, value: str) -> None:
 
 def is_owner(message: Message) -> bool:
     return bool(OWNER_ID and message.from_user and message.from_user.id == OWNER_ID)
+
+
+@router.message(Command("admin"))
+async def telegram_admin_panel(message: Message):
+    if not is_owner(message):
+        await message.answer("Эта панель доступна только владельцу бота.")
+        return
+    keyboard = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="🎁 Бесплатный кейс", callback_data="admin_case")],
+        [InlineKeyboardButton(text="📢 Подписки и каналы", callback_data="admin_subs")],
+        [InlineKeyboardButton(text="👥 Реферальная система", callback_data="admin_refs")],
+        [InlineKeyboardButton(text="🎉 Настройки автовыдачи", callback_data="admin_giveaway")],
+        [InlineKeyboardButton(text="📊 Общая статистика", callback_data="admin_stats")]
+    ])
+    await message.answer("🛠 <b>VECTOR GIFTS — админ-панель</b>\nВыбери раздел:", reply_markup=keyboard)
+
+
+@router.message(F.text == "🛠 Админ-панель")
+async def admin_panel_button(message: Message):
+    await telegram_admin_panel(message)
+
+
+@router.message(F.text == "🎁 Открыть кейс")
+async def case_menu_button(message: Message):
+    await open_free_case(message)
+
+
+@router.message(F.text == "⭐ Баланс")
+async def balance_menu_button(message: Message):
+    await show_case_balance(message)
+
+
+@router.message(F.text == "👥 Реферал")
+async def referral_menu_button(message: Message):
+    await show_referral_link(message)
+
+
+@router.callback_query(F.data.startswith("admin_"))
+async def admin_panel_sections(callback: CallbackQuery):
+    if not OWNER_ID or callback.from_user.id != OWNER_ID:
+        await callback.answer("Нет доступа.", show_alert=True)
+        return
+    section = callback.data.removeprefix("admin_")
+    if section == "case":
+        text = ("🎁 <b>Бесплатный кейс</b>\nОдин кейс в день. Подписка проверяется по @rangol_m и @vector_gifts.\n"
+                "Текущие вероятности и призы пока заданы в коде; менять их можно после добавления отдельных настроек.")
+    elif section == "subs":
+        text = ("📢 <b>Обязательные подписки</b>\n1. @rangol_m — https://t.me/rangol_m\n"
+                "2. @vector_gifts — https://t.me/vector_gifts\n"
+                "Бот должен быть администратором обоих каналов. Сейчас список каналов задан в коде.")
+    elif section == "refs":
+        async with Session() as session:
+            count = await session.scalar(select(func.count(ReferralAttribution.referred_id))) or 0
+        text = f"👥 <b>Реферальная система</b>\nЗа нового пользователя начисляется 1 виртуальное очко.\nВсего приглашений: <b>{count}</b>."
+    elif section == "giveaway":
+        enabled = await get_bot_setting("giveaway_auto_enabled", "false")
+        channel = await get_bot_setting("giveaway_channel_id", "не выбран")
+        gift = await get_bot_setting("giveaway_gift_id", "не выбран")
+        text = f"🎉 <b>Автовыдача публичных розыгрышей</b>\nСтатус: {'включена' if enabled == 'true' else 'выключена'}\nКанал ID: <code>{escape(channel)}</code>\nGift ID: <code>{escape(gift)}</code>\nКоманды: /setchannel, /gifts, /setgift, /autogift on|off."
+    else:
+        async with Session() as session:
+            users = await session.scalar(select(func.count(User.telegram_id))) or 0
+            invited = await session.scalar(select(func.count(ReferralAttribution.referred_id))) or 0
+            cases = await session.scalar(select(func.count(CaseHistory.id))) or 0
+        text = f"📊 <b>Статистика</b>\nПользователей: {users}\nПриглашений: {invited}\nОткрытий кейса: {cases}"
+    keyboard = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="⬅️ Админ-меню", callback_data="admin_home")]])
+    await callback.message.edit_text(text, reply_markup=keyboard)
+    await callback.answer()
+
+
+@router.callback_query(F.data == "admin_home")
+async def admin_panel_home(callback: CallbackQuery):
+    if not OWNER_ID or callback.from_user.id != OWNER_ID:
+        await callback.answer("Нет доступа.", show_alert=True)
+        return
+    keyboard = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="🎁 Бесплатный кейс", callback_data="admin_case")],
+        [InlineKeyboardButton(text="📢 Подписки и каналы", callback_data="admin_subs")],
+        [InlineKeyboardButton(text="👥 Реферальная система", callback_data="admin_refs")],
+        [InlineKeyboardButton(text="🎉 Настройки автовыдачи", callback_data="admin_giveaway")],
+        [InlineKeyboardButton(text="📊 Общая статистика", callback_data="admin_stats")]
+    ])
+    await callback.message.edit_text("🛠 <b>VECTOR GIFTS — админ-панель</b>\nВыбери раздел:", reply_markup=keyboard)
+    await callback.answer()
 
 
 @router.message(Command("gifts"))
