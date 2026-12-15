@@ -901,9 +901,25 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--cyan);outline-o
 .holiday-sparkle{display:inline-block;margin-left:5px;color:#d7f0dc;animation:holiday-glimmer 3s ease-in-out infinite}
 @keyframes holiday-glimmer{0%,100%{opacity:.35;transform:translateY(0)}50%{opacity:.9;transform:translateY(-2px)}}
 @media(prefers-reduced-motion:reduce){.holiday-banner:before,.holiday-banner:after,.holiday-sparkle{animation:none}}
+
+/* Subtle falling snow and festive lights */
+.snow-layer{position:fixed;inset:0;z-index:20;overflow:hidden;pointer-events:none;contain:strict}
+.snow-layer span{position:absolute;top:-35px;color:#e8f4ec;text-shadow:0 0 9px #c5f4d0aa;opacity:.62;animation:snow-fall linear infinite}
+.snow-layer span:nth-child(1){left:7%;font-size:12px;animation-duration:13s}
+.snow-layer span:nth-child(2){left:19%;font-size:8px;animation-duration:17s;animation-delay:-8s}
+.snow-layer span:nth-child(3){left:34%;font-size:15px;animation-duration:19s;animation-delay:-4s}
+.snow-layer span:nth-child(4){left:48%;font-size:9px;animation-duration:14s;animation-delay:-11s}
+.snow-layer span:nth-child(5){left:63%;font-size:13px;animation-duration:18s;animation-delay:-6s}
+.snow-layer span:nth-child(6){left:77%;font-size:8px;animation-duration:16s;animation-delay:-2s}
+.snow-layer span:nth-child(7){left:89%;font-size:14px;animation-duration:20s;animation-delay:-13s}
+.snow-layer span:nth-child(8){left:96%;font-size:9px;animation-duration:15s;animation-delay:-9s}
+@keyframes snow-fall{0%{transform:translate3d(0,-5vh,0) rotate(0);opacity:0}12%{opacity:.62}50%{transform:translate3d(18px,52vh,0) rotate(150deg)}88%{opacity:.5}100%{transform:translate3d(-12px,110vh,0) rotate(320deg);opacity:0}}
+.holiday-garland{height:8px;margin:-4px 3px 15px;border-radius:0 0 50% 50%;background:radial-gradient(circle at 5% 50%,#f1d58a 0 3px,transparent 4px),radial-gradient(circle at 18% 50%,#c9e6ce 0 3px,transparent 4px),radial-gradient(circle at 31% 50%,#f1d58a 0 3px,transparent 4px),radial-gradient(circle at 44% 50%,#c9e6ce 0 3px,transparent 4px),radial-gradient(circle at 57% 50%,#f1d58a 0 3px,transparent 4px),radial-gradient(circle at 70% 50%,#c9e6ce 0 3px,transparent 4px),radial-gradient(circle at 83% 50%,#f1d58a 0 3px,transparent 4px),radial-gradient(circle at 96% 50%,#c9e6ce 0 3px,transparent 4px);filter:drop-shadow(0 0 5px #b5d7bd55)}
+.hero .eyebrow:before{content:"❄  ";color:#d8eadb}
+@media(prefers-reduced-motion:reduce){.snow-layer{display:none}.holiday-garland{filter:none}}
 </style></head>
-<body><main>
-<header><div class="brand">VECTOR <span>/ GIFTS</span></div><div class="avatar" id="avatar">V</div></header>
+<body><div class="snow-layer" aria-hidden="true"><span>❄</span><span>✦</span><span>❄</span><span>✧</span><span>❄</span><span>✦</span><span>❄</span><span>✧</span></div><main>
+<header><div class="brand">VECTOR <span>/ GIFTS</span></div><div class="avatar" id="avatar">V</div></header><div class="holiday-garland" aria-hidden="true"></div>
 <div class="holiday-banner"><div class="holiday-copy"><div class="holiday-title">НОВОГОДНЕЕ НАСТРОЕНИЕ <span class="holiday-sparkle">✦</span></div><span class="holiday-sub">Пусть каждый день приносит маленькое чудо</span></div><div class="holiday-trees" aria-hidden="true"><span>🎄</span><span>🎄</span><span>🎄</span></div></div>
 <section class="hero"><div class="eyebrow">CURATED GIFT COLLECTION</div><h1>Подарки,<br>которые впечатляют.</h1><p>Коллекция особенных подарков в одном месте. Выбирай, изучай и отправляй заявку прямо в Telegram.</p><button class="primary" onclick="showView('catalog')">Открыть каталог&nbsp; ↗</button></section>
 <div id="status">Подключаем Telegram…</div>
