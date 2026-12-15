@@ -3,6 +3,7 @@ import hashlib
 import hmac
 import logging
 import os
+import random
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from html import escape
@@ -74,6 +75,15 @@ class GiftRequest(Base):
     status: Mapped[str] = mapped_column(String(20), default="pending")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
+class DailyBoxClaim(Base):
+    __tablename__ = "daily_box_claims"
+    __table_args__ = (UniqueConstraint("telegram_id", "day_key", name="uq_daily_box_user_day"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    telegram_id: Mapped[int] = mapped_column(ForeignKey("users.telegram_id"), index=True)
+    day_key: Mapped[str] = mapped_column(String(10), index=True)
+    gift_id: Mapped[int] = mapped_column(ForeignKey("gift_items.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
 
 router = Router()
 bot: Bot | None = None
@@ -127,7 +137,6 @@ def reply_main_keyboard(lang: str) -> ReplyKeyboardMarkup:
         ["🎁 Получить подарок" if lang == "ru" else "🎁 Get a gift"],
         ["🎁 Ежедневный бокс" if lang == "ru" else "🎁 Daily Box"],
         ["🎮 Игры" if lang == "ru" else "🎮 Games"],
-        ["🎲 Roll Gifts"],
         ["⭐ Заработать звёзды" if lang == "ru" else "⭐ Earn Stars"],
         ["👤 Профиль / Баланс" if lang == "ru" else "👤 Profile / Balance"],
         ["📣 Наш канал с розыгрышами" if lang == "ru" else "📣 Our channel"],
@@ -189,7 +198,6 @@ async def reply_menu_router(message: Message):
     help_labels = {"🆘 Помощь", "🆘 Help"}
     daily_labels = {"🎁 Ежедневный бокс", "🎁 Daily Box"}
     game_labels = {"🎮 Игры", "🎮 Games"}
-    roll_labels = {"🎲 Roll Gifts"}
     stars_labels = {"⭐ Заработать звёзды", "⭐ Earn Stars"}
     channel_labels = {"📣 Наш канал с розыгрышами", "📣 Our channel"}
 
@@ -231,12 +239,51 @@ async def reply_menu_router(message: Message):
             if ru else "Choose a section from the menu below. Gift requests are free and reviewed by an admin.",
             reply_markup=reply_main_keyboard(user.language)
         )
-    elif text_value in daily_labels or text_value in roll_labels:
-        await message.answer(
-            "🎁 Бесплатные открытия пока настраиваются. Здесь не будет оплаты за случайный приз."
-            if ru else "🎁 Free openings are being set up. There will be no payment for a random prize.",
-            reply_markup=reply_main_keyboard(user.language)
-        )
+    elif text_value in daily_labels:
+        if not DATA_READY:
+            await message.answer(tr(user.language, "not_ready"), reply_markup=reply_main_keyboard(user.language))
+            return
+        day_key = datetime.now(timezone.utc).date().isoformat()
+        async with Session() as session:
+            previous = await session.scalar(
+                select(DailyBoxClaim).where(
+                    DailyBoxClaim.telegram_id == user.telegram_id,
+                    DailyBoxClaim.day_key == day_key
+                )
+            )
+            if previous:
+                item = await session.get(GiftItem, previous.gift_id)
+                result = (
+                    f"🎁 Сегодня твой бокс уже открыт: <b>{escape(item.title) if item else 'подарок'}</b>."
+                    if ru else f"🎁 You already opened today's box: <b>{escape(item.title) if item else 'gift'}</b>."
+                )
+            else:
+                items = (await session.scalars(
+                    select(GiftItem).where(GiftItem.active.is_(True), GiftItem.stock > 0)
+                )).all()
+                if not items:
+                    result = "🎁 В боксе пока нет подарков. Загляни позже." if ru else "🎁 The box is empty for now. Check back later."
+                else:
+                    item = random.choice(items)
+                    session.add(DailyBoxClaim(telegram_id=user.telegram_id, day_key=day_key, gift_id=item.id))
+                    existing = await session.scalar(
+                        select(GiftRequest).where(
+                            GiftRequest.telegram_id == user.telegram_id,
+                            GiftRequest.gift_id == item.id
+                        )
+                    )
+                    if not existing:
+                        session.add(GiftRequest(telegram_id=user.telegram_id, gift_id=item.id))
+                    try:
+                        await session.commit()
+                        result = (
+                            f"🎉 В ежедневном боксе: <b>{escape(item.title)}</b>! Заявка отправлена администратору."
+                            if ru else f"🎉 Your daily box contains: <b>{escape(item.title)}</b>! A request was sent to the admin."
+                        )
+                    except IntegrityError:
+                        await session.rollback()
+                        result = "Не удалось открыть бокс. Попробуй ещё раз." if ru else "Could not open the box. Please try again."
+        await message.answer(result, reply_markup=reply_main_keyboard(user.language))
     elif text_value in game_labels:
         await message.answer(
             "🎮 Раздел игр скоро появится." if ru else "🎮 Games are coming soon.",
