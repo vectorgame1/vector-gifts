@@ -1334,8 +1334,8 @@ function openProduct(id){var g=allItems.find(function(x){return x.id===id});if(!
 function closeModal(){document.getElementById("modal").classList.remove("show")}
 function addCart(id){cart[id]=1;renderCart();statusEl.textContent="Добавлено в корзину";if(tg&&tg.HapticFeedback)tg.HapticFeedback.impactOccurred("light")}
 function changeQty(id,delta){if(delta<0)delete cart[id];else cart[id]=1;renderCart()}
-function renderCart(){var ids=Object.keys(cart);var total=0,count=0;var html=ids.map(function(id){var g=allItems.find(function(x){return x.id===Number(id)});if(!g)return"";total+=g.price_stars*cart[id];count+=cart[id];return '<div class="listrow"><div class="row"><div><b>'+esc(g.title)+'</b><div class="muted">'+g.price_stars+' ⭐ · одна бесплатная заявка</div></div><button class="chip" onclick="changeQty('+id+',-1)">Убрать</button></div></div>'}).join("");document.getElementById("cartItems").innerHTML=html||'<div class="muted">Корзина пока пуста. Выбери что-нибудь в каталоге.</div>';document.getElementById("cartTotal").textContent=total+" ⭐";document.getElementById("cartCount").textContent=count+" товаров";document.getElementById("navCart").textContent=count}
-async function submitCart(){var ids=Object.keys(cart);if(!ids.length){statusEl.textContent="Сначала добавь товары в корзину.";return}try{for(var i=0;i<ids.length;i++){for(var j=0;j<cart[ids[i]];j++)await api("/api/miniapp/request","POST",{gift_id:Number(ids[i])})}}catch(e){statusEl.textContent=e.message+" Проверь историю заявок.";return}cart={};renderCart();statusEl.textContent="Заявки отправлены!";showView("profile")}
+function renderCart(){var ids=Object.keys(cart);var total=0,count=0;var html=ids.map(function(id){var g=allItems.find(function(x){return x.id===Number(id)});if(!g)return"";total+=g.price_stars*cart[id];count+=cart[id];return '<div class="listrow"><div class="row"><div><b>'+esc(g.title)+'</b><div class="muted">'+g.price_stars+' ⭐ · обмен с баланса</div></div><button class="chip" onclick="changeQty('+id+',-1)">Убрать</button></div></div>'}).join("");document.getElementById("cartItems").innerHTML=html||'<div class="muted">Корзина пока пуста. Выбери что-нибудь в каталоге.</div>';document.getElementById("cartTotal").textContent=total+" ⭐";document.getElementById("cartCount").textContent=count+" товаров";document.getElementById("navCart").textContent=count}
+async function submitCart(){var ids=Object.keys(cart);if(!ids.length){statusEl.textContent="Сначала добавь товары в корзину.";return}var sent=0;try{for(var i=0;i<ids.length;i++){for(var j=0;j<cart[ids[i]];j++){await api("/api/miniapp/request","POST",{gift_id:Number(ids[i])});sent++}}}catch(e){statusEl.textContent=(e.message||"Не удалось оформить обмен.")+(sent?" Уже создано заявок: "+sent+". ":" ")+"Проверь историю заявок.";await loadProfileStats();await loadOrders();return}cart={};renderCart();await loadProfileStats();await loadOrders();statusEl.textContent="Обмен оформлен! Звёзды списаны, заявка отправлена администратору.";showView("profile")}
 function loadOrders(){if(!initData)return;api("/api/miniapp/orders").then(function(d){document.getElementById("orders").innerHTML=d.requests.length?d.requests.map(function(r){return '<div class="listrow"><div class="row"><b>'+esc(r.title)+'</b><span class="badge">'+esc(r.status_label)+'</span></div><div class="muted">Заявка #'+r.id+'</div></div>'}).join(""):'<div class="muted">Заявок пока нет.</div>'}).catch(function(e){document.getElementById("orders").textContent=e.message})}
 function loadProfileStats(){if(!initData)return;api("/api/miniapp/engagement").then(function(d){document.getElementById("profilePoints").textContent=d.points;document.getElementById("profileInvited").textContent=d.invited;document.getElementById("refLink").value=d.referral_link}).catch(function(e){statusEl.textContent=e.message})}
 function premiumInfo(plan){statusEl.textContent=plan+" будет доступен после подключения официальной оплаты. Сейчас списаний нет."}function previewPremiumTheme(theme){document.body.classList.remove("premium-blue","premium-silver");if(theme==="blue")document.body.classList.add("premium-blue");if(theme==="silver")document.body.classList.add("premium-silver");statusEl.textContent=theme==="reset"?"Оформление сброшено":"Предпросмотр темы включён"}
@@ -1343,7 +1343,7 @@ function copyReferral(){var el=document.getElementById("refLink");el.select();el
 
 function editGift(id){var g=adminGifts.find(function(x){return x.id===id});if(!g)return;document.getElementById("giftId").value=g.id;document.getElementById("giftName").value=g.title;document.getElementById("giftDesc").value=g.description;document.getElementById("giftPrice").value=g.price_stars;document.getElementById("giftStock").value=g.stock;document.getElementById("giftImage").value=g.image_url;document.getElementById("giftActive").checked=g.active;document.getElementById("formTitle").textContent="Редактировать #"+g.id;showView("admin");window.scrollTo(0,0)}
 function setRequest(id,s){api("/api/miniapp/admin/requests/"+id,"POST",{status:s}).then(loadAdmin).catch(function(e){statusEl.textContent=e.message})}
-var adminGifts=[];function loadAdmin(){return Promise.all([api("/api/miniapp/admin"),api("/api/miniapp/admin/stats")]).then(function(all){var d=all[0],st=all[1];adminGifts=d.gifts;var h='<div class="adminstats"><div class="adminstat"><b>'+st.users+'</b><span>Пользователи</span></div><div class="adminstat"><b>'+st.case_opens+'</b><span>Открытия кейса</span></div><div class="adminstat"><b>'+st.referrals+'</b><span>Приглашения</span></div><div class="adminstat"><b>'+st.pending+'</b><span>Заявки ожидают</span></div></div><div class="adminitem"><b>Рекламная статистика</b><p class="muted">Пока доступны фактические показатели проекта: аудитория, открытия кейса, приглашения и заявки. Показы и клики рекламы начнут считаться после запуска рекламных размещений.</p><div class="muted">Всего заявок: '+st.requests+' · Участников кейса: '+st.case_users+' · Товаров: '+st.gifts+' · Звёзд VECTOR в профилях: '+st.virtual_points+'</div></div><h4>Заявки</h4>';h+=d.requests.length?d.requests.map(function(r){return '<div class="adminitem"><b>#'+r.id+" · "+esc(r.title)+'</b><div class="muted">ID '+r.telegram_id+" · "+esc(r.status)+'</div>'+(r.status==="pending"?'<div class="actions"><button class="smallbtn" onclick="setRequest('+r.id+',&quot;approved&quot;)">Одобрить</button><button class="smallbtn dark" onclick="setRequest('+r.id+',&quot;rejected&quot;)">Отклонить</button></div>':r.status==="approved"?'<button class="smallbtn" onclick="setRequest('+r.id+',&quot;delivered&quot;)">Выдано</button>':"")+"</div>"}).join(""):'<div class="muted">Заявок пока нет</div>';h+="<h4>Товары</h4>";h+=d.gifts.map(function(g){return '<div class="adminitem"><div class="row"><b>'+esc(g.title)+'</b><span class="badge">'+(g.active?"Активен":"Скрыт")+'</span></div><div class="muted">'+g.price_stars+' ⭐ · остаток '+g.stock+'</div><button class="smallbtn dark" style="margin-top:8px" onclick="editGift('+g.id+')">Изменить</button></div>'}).join("");document.getElementById("adminData").innerHTML=h})}
+var adminGifts=[];function loadAdmin(){return Promise.all([api("/api/miniapp/admin"),api("/api/miniapp/admin/stats")]).then(function(all){var d=all[0],st=all[1];adminGifts=d.gifts;var h='<div class="adminstats"><div class="adminstat"><b>'+st.users+'</b><span>Пользователи</span></div><div class="adminstat"><b>'+st.case_opens+'</b><span>Открытия кейса</span></div><div class="adminstat"><b>'+st.referrals+'</b><span>Приглашения</span></div><div class="adminstat"><b>'+st.pending+'</b><span>Заявки ожидают</span></div></div><div class="adminitem"><b>Рекламная статистика</b><p class="muted">Пока доступны фактические показатели проекта: аудитория, открытия кейса, приглашения и заявки. Показы и клики рекламы начнут считаться после запуска рекламных размещений.</p><div class="muted">Всего заявок: '+st.requests+' · Участников кейса: '+st.case_users+' · Товаров: '+st.gifts+' · Звёзд на балансах: '+st.virtual_points+'</div></div><h4>Заявки</h4>';h+=d.requests.length?d.requests.map(function(r){return '<div class="adminitem"><b>#'+r.id+" · "+esc(r.title)+'</b><div class="muted">ID '+r.telegram_id+" · "+esc(r.status)+'</div>'+(r.status==="pending"?'<div class="actions"><button class="smallbtn" onclick="setRequest('+r.id+',&quot;approved&quot;)">Одобрить</button><button class="smallbtn dark" onclick="setRequest('+r.id+',&quot;rejected&quot;)">Отклонить</button></div>':r.status==="approved"?'<button class="smallbtn" onclick="setRequest('+r.id+',&quot;delivered&quot;)">Выдано</button>':"")+"</div>"}).join(""):'<div class="muted">Заявок пока нет</div>';h+="<h4>Товары</h4>";h+=d.gifts.map(function(g){return '<div class="adminitem"><div class="row"><b>'+esc(g.title)+'</b><span class="badge">'+(g.active?"Активен":"Скрыт")+'</span></div><div class="muted">'+g.price_stars+' ⭐ · остаток '+g.stock+'</div><button class="smallbtn dark" style="margin-top:8px" onclick="editGift('+g.id+')">Изменить</button></div>'}).join("");document.getElementById("adminData").innerHTML=h})}
 document.getElementById("giftForm").addEventListener("submit",function(e){e.preventDefault();var p={id:Number(document.getElementById("giftId").value)||null,title:document.getElementById("giftName").value,description:document.getElementById("giftDesc").value,price_stars:Number(document.getElementById("giftPrice").value),stock:Number(document.getElementById("giftStock").value),image_url:document.getElementById("giftImage").value,active:document.getElementById("giftActive").checked};api("/api/miniapp/admin/gifts","POST",p).then(function(){e.target.reset();document.getElementById("giftId").value="";document.getElementById("giftPrice").value=13;return refresh()}).catch(function(err){statusEl.textContent=err.message})});
 async function refresh(){var d=await api("/api/miniapp/catalog");allItems=d.items;renderFeatured();categories();renderCatalog();renderCart();if(isOwner)await loadAdmin()}
 async function init(){if(!initData){statusEl.textContent="Не получены данные Telegram. Открой приложение кнопкой Web App в боте.";return}try{var me=await api("/api/miniapp/me");currentUser=me;isOwner=!!me.is_owner;document.getElementById("avatar").textContent=(me.first_name||"V").charAt(0).toUpperCase();document.getElementById("profileName").textContent=me.first_name||"Пользователь";document.getElementById("profileId").textContent="Участник VECTOR GIFTS · ID "+me.id;document.getElementById("profileAvatar").textContent=(me.first_name||"V").trim().charAt(0).toUpperCase();await refresh();loadProfileStats();if(isOwner){var b=document.createElement("button");b.className="primary";b.type="button";b.style.width="100%";b.style.margin="12px 0";b.textContent="⚙️ Открыть админ-панель";b.onclick=function(){showView("admin")};document.getElementById("profileView").appendChild(b)}statusEl.textContent="Магазин подключён · "+(isOwner?"режим владельца":"добро пожаловать")}catch(e){statusEl.textContent=e.message}}
@@ -1545,17 +1545,45 @@ async def miniapp_catalog(_: dict = Depends(miniapp_user)):
 
 @app.post("/api/miniapp/request")
 async def miniapp_request(payload: MiniAppRequestPayload, tg_user: dict = Depends(miniapp_user)):
-    user = await save_user(SimpleNamespace(id=tg_user["id"],username=tg_user.get("username"),first_name=tg_user.get("first_name","")))
+    user_id = tg_user["id"]
+    await save_user(SimpleNamespace(id=user_id, username=tg_user.get("username"), first_name=tg_user.get("first_name", "")))
     async with Session() as session:
-        item = await session.get(GiftItem,payload.gift_id)
-        if not item or not item.active or item.stock<=0:
-            raise HTTPException(status_code=409,detail="Подарок сейчас недоступен.")
-        session.add(GiftRequest(telegram_id=user.telegram_id,gift_id=item.id))
-        try: await session.commit()
+        try:
+            async with session.begin():
+                item = await session.get(GiftItem, payload.gift_id)
+                if not item or not item.active or item.stock <= 0:
+                    raise HTTPException(status_code=409, detail="Подарок сейчас недоступен.")
+                profile = await session.get(CaseProfile, user_id)
+                balance = profile.points if profile else 0
+                if balance < item.price_stars:
+                    raise HTTPException(status_code=409, detail=f"Недостаточно звёзд. Нужно: {item.price_stars} ⭐, у тебя: {balance} ⭐.")
+                existing = await session.scalar(select(GiftRequest).where(
+                    GiftRequest.telegram_id == user_id, GiftRequest.gift_id == item.id
+                ).with_for_update())
+                if existing and existing.status != "rejected":
+                    raise HTTPException(status_code=409, detail="У тебя уже есть заявка на этот подарок.")
+                if profile is None:
+                    raise HTTPException(status_code=409, detail="На балансе недостаточно звёзд.")
+                profile.points -= item.price_stars
+                session.add(CaseHistory(telegram_id=user_id, prize=f"Обмен: {item.title}", points_delta=-item.price_stars))
+                if existing:
+                    existing.status = "pending"
+                    existing.created_at = datetime.now(timezone.utc)
+                    request_id = existing.id
+                else:
+                    req = GiftRequest(telegram_id=user_id, gift_id=item.id, status="pending")
+                    session.add(req)
+                    await session.flush()
+                    request_id = req.id
+                new_balance = profile.points
         except IntegrityError:
-            await session.rollback()
-            raise HTTPException(status_code=409,detail="Ты уже отправлял заявку на этот подарок.")
-    return {"ok":True}
+            raise HTTPException(status_code=409, detail="Заявка уже существует. Проверь историю обменов.")
+    if bot:
+        try:
+            await bot.send_message(OWNER_ID, f"🎁 <b>Новая заявка на обмен</b>\nЗаявка #{request_id}\nПользователь: <code>{user_id}</code>\nПодарок: {escape(item.title)}\nСписано: ⭐ {item.price_stars}")
+        except Exception:
+            log.warning("Could not notify owner about exchange request %s", request_id)
+    return {"ok": True, "request_id": request_id, "balance": new_balance, "charged": item.price_stars}
 
 
 
@@ -1694,23 +1722,48 @@ async def add_gift(title: str = Form(...), description: str = Form(""), stock: i
 
 
 async def update_request(request_id: int, new_status: str):
+    user_id = None
+    gift_title = ""
+    refunded = 0
     async with Session() as session:
-        req = await session.get(GiftRequest, request_id)
-        if not req:
-            raise HTTPException(status_code=404, detail="Request not found")
-        if new_status == "approved":
-            if req.status != "pending":
-                raise HTTPException(status_code=409, detail="Request is not pending")
+        async with session.begin():
+            req = await session.get(GiftRequest, request_id)
+            if not req:
+                raise HTTPException(status_code=404, detail="Заявка не найдена.")
+            user_id = req.telegram_id
             gift = await session.get(GiftItem, req.gift_id)
-            if not gift or not gift.active or gift.stock <= 0:
-                raise HTTPException(status_code=409, detail="No stock available")
-            gift.stock -= 1
-        elif new_status == "delivered" and req.status != "approved":
-            raise HTTPException(status_code=409, detail="Request must be approved first")
-        elif new_status == "rejected" and req.status != "pending":
-            raise HTTPException(status_code=409, detail="Request is not pending")
-        req.status = new_status
-        await session.commit()
+            gift_title = gift.title if gift else "Подарок"
+            if new_status == "approved":
+                if req.status != "pending":
+                    raise HTTPException(status_code=409, detail="Заявка уже обработана.")
+                if not gift or not gift.active or gift.stock <= 0:
+                    raise HTTPException(status_code=409, detail="Подарок закончился.")
+                gift.stock -= 1
+            elif new_status == "delivered":
+                if req.status != "approved":
+                    raise HTTPException(status_code=409, detail="Сначала одобри заявку.")
+            elif new_status == "rejected":
+                if req.status != "pending":
+                    raise HTTPException(status_code=409, detail="Можно отклонить только ожидающую заявку.")
+                profile = await session.get(CaseProfile, req.telegram_id)
+                if profile is None:
+                    profile = CaseProfile(telegram_id=req.telegram_id, points=0)
+                    session.add(profile)
+                price = gift.price_stars if gift else 0
+                profile.points += price
+                refunded = price
+                session.add(CaseHistory(telegram_id=req.telegram_id, prize=f"Возврат за отклонённую заявку: {gift_title}", points_delta=price))
+            req.status = new_status
+    if bot and user_id:
+        messages = {
+            "approved": f"✅ Заявка #{request_id} одобрена. Подарок «{gift_title}» готовится к выдаче.",
+            "rejected": f"↩️ Заявка #{request_id} отклонена. Возвращено ⭐ {refunded} на баланс.",
+            "delivered": f"🎉 Подарок «{gift_title}» по заявке #{request_id} отмечен как выданный!"
+        }
+        try:
+            await bot.send_message(user_id, messages[new_status])
+        except Exception:
+            log.warning("Could not notify user %s about request %s", user_id, request_id)
 
 
 
