@@ -1227,7 +1227,7 @@ async def miniapp_check_sponsors(tg_user: dict = Depends(miniapp_user)):
     user_id = tg_user["id"]
     if not await check_required_subscriptions(user_id):
         raise HTTPException(status_code=403, detail="Сначала подпишись на @rangol_m и @vector_gifts.")
-    if not PIARFLOW_API_KEY:
+    if not PIARFLOW_ENABLED or not PIARFLOW_API_KEY:
         return {"completed": True, "remaining": []}
     try:
         completed, remaining = await piarflow_check_pending(user_id)
@@ -1245,7 +1245,7 @@ async def miniapp_open_case(tg_user: dict = Depends(miniapp_user)):
     user_id = tg_user["id"]
     if not await check_required_subscriptions(user_id):
         raise HTTPException(status_code=403, detail="Сначала подпишись на @rangol_m и @vector_gifts, затем нажми «Открыть» ещё раз.")
-    if PIARFLOW_API_KEY:
+    if PIARFLOW_ENABLED and PIARFLOW_API_KEY:
         try:
             links = await piarflow_get_pending(user_id, user_id)
         except Exception as exc:
