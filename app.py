@@ -142,6 +142,15 @@ class CaseHistory(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 
+class CaseDailyClaim(Base):
+    __tablename__ = "case_daily_claims"
+    __table_args__ = (UniqueConstraint("telegram_id", "day_key", name="uq_case_daily_user_day"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    telegram_id: Mapped[int] = mapped_column(ForeignKey("users.telegram_id"), index=True)
+    day_key: Mapped[str] = mapped_column(String(10), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
 router = Router()
 bot: Bot | None = None
 dp = Dispatcher()
@@ -355,32 +364,38 @@ async def open_free_case(message: Message):
             )
             return
     today = datetime.now(timezone.utc).date().isoformat()
-    async with Session() as session:
-        profile = await session.get(CaseProfile, message.from_user.id)
-        if profile is None:
-            profile = CaseProfile(telegram_id=message.from_user.id, points=0, last_case_day="")
-            session.add(profile)
-        if profile.last_case_day == today:
-            await message.answer("✦ <b>Сегодняшний кейс уже открыт</b>\n\nНовая попытка будет доступна завтра. Загляни в магазин или проверь свой баланс звёзд VECTOR.")
-            return
-        roll = __import__("random").random() * 100
-        if roll < 79:
-            prize, points = "Ничего", 0
-        elif roll < 98:
-            prize, points = "+1 звезда VECTOR", 1
-        elif roll < 99:
-            prize, points = "+5 звёзд VECTOR", 5
-        elif roll < 99.333333:
-            prize, points = "Коллекционная карточка «Мишка»", 0
-        elif roll < 99.666666:
-            prize, points = "Коллекционная карточка «Ракета»", 0
-        else:
-            prize, points = "Коллекционная карточка «Алмаз»", 0
-        profile.last_case_day = today
-        profile.points += points
-        session.add(CaseHistory(telegram_id=message.from_user.id, prize=prize, points_delta=points))
-        await session.commit()
-        total = profile.points
+    try:
+        async with Session() as session:
+            profile = await session.get(CaseProfile, message.from_user.id)
+            if profile is None:
+                profile = CaseProfile(telegram_id=message.from_user.id, points=0, last_case_day="")
+                session.add(profile)
+            if profile.last_case_day == today:
+                await message.answer("✦ <b>Сегодняшний кейс уже открыт</b>\\n\\nНовая попытка будет доступна завтра. Загляни в магазин или проверь свой баланс звёзд VECTOR.")
+                return
+            session.add(CaseDailyClaim(telegram_id=message.from_user.id, day_key=today))
+            await session.flush()
+            roll = __import__("random").random() * 100
+            if roll < 79:
+                prize, points = "Ничего", 0
+            elif roll < 98:
+                prize, points = "+1 звезда VECTOR", 1
+            elif roll < 99:
+                prize, points = "+5 звёзд VECTOR", 5
+            elif roll < 99.333333:
+                prize, points = "Коллекционная карточка «Мишка»", 0
+            elif roll < 99.666666:
+                prize, points = "Коллекционная карточка «Ракета»", 0
+            else:
+                prize, points = "Коллекционная карточка «Алмаз»", 0
+            profile.last_case_day = today
+            profile.points += points
+            session.add(CaseHistory(telegram_id=message.from_user.id, prize=prize, points_delta=points))
+            await session.commit()
+            total = profile.points
+    except IntegrityError:
+        await message.answer("✦ <b>Сегодняшний кейс уже открыт</b>\\n\\nОдна бесплатная попытка доступна раз в день. Возвращайся завтра.")
+        return
     await message.answer(f"✦ <b>Результат VECTOR CASE</b>\n\nТвоя награда: <b>{escape(prize)}</b>\nБаланс: <b>⭐ {total} звёзд VECTOR</b>\n\n<i>Звёзды VECTOR — внутренние бонусные единицы проекта. Это не Telegram Stars, не деньги и не средство вывода или обмена. Следующий бесплатный кейс будет доступен завтра.</i>")
 
 
@@ -389,7 +404,7 @@ async def recheck_case_subscriptions(callback: CallbackQuery):
     if not await check_required_subscriptions(callback.from_user.id):
         await callback.answer("Подписка на @rangol_m или @vector_gifts пока не найдена.", show_alert=True)
         return
-    if PIARFLOW_API_KEY:
+    if PIARFLOW_ENABLED and PIARFLOW_API_KEY:
         try:
             completed, remaining = await piarflow_check_pending(callback.from_user.id)
             if not PIARFLOW_PENDING.get(callback.from_user.id):
@@ -1144,7 +1159,7 @@ function openProduct(id){var g=allItems.find(function(x){return x.id===id});if(!
 function closeModal(){document.getElementById("modal").classList.remove("show")}
 function addCart(id){cart[id]=1;renderCart();statusEl.textContent="Добавлено в корзину";if(tg&&tg.HapticFeedback)tg.HapticFeedback.impactOccurred("light")}
 function changeQty(id,delta){if(delta<0)delete cart[id];else cart[id]=1;renderCart()}
-function renderCart(){var ids=Object.keys(cart);var total=0,count=0;var html=ids.map(function(id){var g=allItems.find(function(x){return x.id===Number(id)});if(!g)return"";total+=g.price_stars*cart[id];count+=cart[id];return '<div class="listrow"><div class="row"><div><b>'+esc(g.title)+'</b><div class="muted">'+g.price_stars+' ⭐ за штуку</div></div><div class="row"><button class="chip" onclick="changeQty('+id+',-1)">−</button><b>'+cart[id]+'</b><button class="chip" onclick="changeQty('+id+',1)">+</button></div></div></div>'}).join("");document.getElementById("cartItems").innerHTML=html||'<div class="muted">Корзина пока пуста. Выбери что-нибудь в каталоге.</div>';document.getElementById("cartTotal").textContent=total+" ⭐";document.getElementById("cartCount").textContent=count+" товаров";document.getElementById("navCart").textContent=count}
+function renderCart(){var ids=Object.keys(cart);var total=0,count=0;var html=ids.map(function(id){var g=allItems.find(function(x){return x.id===Number(id)});if(!g)return"";total+=g.price_stars*cart[id];count+=cart[id];return '<div class="listrow"><div class="row"><div><b>'+esc(g.title)+'</b><div class="muted">'+g.price_stars+' ⭐ · одна бесплатная заявка</div></div><button class="chip" onclick="changeQty('+id+',-1)">Убрать</button></div></div>'}).join("");document.getElementById("cartItems").innerHTML=html||'<div class="muted">Корзина пока пуста. Выбери что-нибудь в каталоге.</div>';document.getElementById("cartTotal").textContent=total+" ⭐";document.getElementById("cartCount").textContent=count+" товаров";document.getElementById("navCart").textContent=count}
 async function submitCart(){var ids=Object.keys(cart);if(!ids.length){statusEl.textContent="Сначала добавь товары в корзину.";return}try{for(var i=0;i<ids.length;i++){for(var j=0;j<cart[ids[i]];j++)await api("/api/miniapp/request","POST",{gift_id:Number(ids[i])})}}catch(e){statusEl.textContent=e.message+" Проверь историю заявок.";return}cart={};renderCart();statusEl.textContent="Заявки отправлены!";showView("profile")}
 function loadOrders(){if(!initData)return;api("/api/miniapp/orders").then(function(d){document.getElementById("orders").innerHTML=d.requests.length?d.requests.map(function(r){return '<div class="listrow"><div class="row"><b>'+esc(r.title)+'</b><span class="badge">'+esc(r.status_label)+'</span></div><div class="muted">Заявка #'+r.id+'</div></div>'}).join(""):'<div class="muted">Заявок пока нет.</div>'}).catch(function(e){document.getElementById("orders").textContent=e.message})}
 function loadProfileStats(){if(!initData)return;api("/api/miniapp/engagement").then(function(d){document.getElementById("profilePoints").textContent=d.points;document.getElementById("profileInvited").textContent=d.invited;document.getElementById("refLink").value=d.referral_link}).catch(function(e){statusEl.textContent=e.message})}
@@ -1263,31 +1278,36 @@ async def miniapp_open_case(tg_user: dict = Depends(miniapp_user)):
         if links:
             return {"needs_sponsors": True, "sponsors": links}
     today = datetime.now(timezone.utc).date().isoformat()
-    async with Session() as session:
-        profile = await session.get(CaseProfile, user_id)
-        if profile is None:
-            profile = CaseProfile(telegram_id=user_id, points=0, last_case_day="")
-            session.add(profile)
-        if profile.last_case_day == today:
-            raise HTTPException(status_code=409, detail="Ты уже открывал бесплатный кейс сегодня. Возвращайся завтра.")
-        roll = __import__("random").random() * 100
-        if roll < 79:
-            prize, points = "Ничего", 0
-        elif roll < 98:
-            prize, points = "+1 звезда VECTOR", 1
-        elif roll < 99:
-            prize, points = "+5 звёзд VECTOR", 5
-        elif roll < 99.333333:
-            prize, points = "Коллекционная карточка «Мишка»", 0
-        elif roll < 99.666666:
-            prize, points = "Коллекционная карточка «Ракета»", 0
-        else:
-            prize, points = "Коллекционная карточка «Алмаз»", 0
-        profile.last_case_day = today
-        profile.points += points
-        session.add(CaseHistory(telegram_id=user_id, prize=prize, points_delta=points))
-        await session.commit()
-        total = profile.points
+    try:
+        async with Session() as session:
+            profile = await session.get(CaseProfile, user_id)
+            if profile is None:
+                profile = CaseProfile(telegram_id=user_id, points=0, last_case_day="")
+                session.add(profile)
+            if profile.last_case_day == today:
+                raise HTTPException(status_code=409, detail="Ты уже открывал бесплатный кейс сегодня. Возвращайся завтра.")
+            session.add(CaseDailyClaim(telegram_id=user_id, day_key=today))
+            await session.flush()
+            roll = __import__("random").random() * 100
+            if roll < 79:
+                prize, points = "Ничего", 0
+            elif roll < 98:
+                prize, points = "+1 звезда VECTOR", 1
+            elif roll < 99:
+                prize, points = "+5 звёзд VECTOR", 5
+            elif roll < 99.333333:
+                prize, points = "Коллекционная карточка «Мишка»", 0
+            elif roll < 99.666666:
+                prize, points = "Коллекционная карточка «Ракета»", 0
+            else:
+                prize, points = "Коллекционная карточка «Алмаз»", 0
+            profile.last_case_day = today
+            profile.points += points
+            session.add(CaseHistory(telegram_id=user_id, prize=prize, points_delta=points))
+            await session.commit()
+            total = profile.points
+    except IntegrityError:
+        raise HTTPException(status_code=409, detail="Ты уже открывал бесплатный кейс сегодня. Возвращайся завтра.")
     return {"prize": prize, "points": points, "total": total}
 
 
