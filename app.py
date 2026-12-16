@@ -203,17 +203,27 @@ def tr(lang: str, key: str) -> str:
 
 
 def reply_main_keyboard(lang: str, telegram_id: int | None = None) -> ReplyKeyboardMarkup:
-    labels = ["🎁 Открыть кейс", "⭐ Баланс", "👥 Реферал"]
-    keyboard = [[KeyboardButton(text=labels[0]), KeyboardButton(text=labels[1])],
-                [KeyboardButton(text=labels[2])]]
+    keyboard = [
+        [KeyboardButton(text="🛍 Магазин"), KeyboardButton(text="🎁 Ежедневный кейс")],
+        [KeyboardButton(text="⭐ Мой баланс"), KeyboardButton(text="👥 Пригласить друга")],
+    ]
     if OWNER_ID and telegram_id == OWNER_ID:
         keyboard.append([KeyboardButton(text="🛠 Админ-панель")])
-    return ReplyKeyboardMarkup(keyboard=keyboard, resize_keyboard=True, is_persistent=True,
-                               input_field_placeholder="VECTOR GIFTS")
+    return ReplyKeyboardMarkup(
+        keyboard=keyboard, resize_keyboard=True, is_persistent=True,
+        input_field_placeholder="Выбери раздел VECTOR GIFTS"
+    )
 
 
 def miniapp_launch_keyboard(telegram_id: int) -> InlineKeyboardMarkup:
-    rows = [[InlineKeyboardButton(text="🛍 Открыть VECTOR GIFTS", web_app=WebAppInfo(url=MINIAPP_URL))]]
+    rows = [
+        [InlineKeyboardButton(text="🛍 Открыть магазин VECTOR GIFTS", web_app=WebAppInfo(url=MINIAPP_URL))],
+        [InlineKeyboardButton(text="🎁 Каталог", callback_data="catalog"),
+         InlineKeyboardButton(text="📦 Мои заявки", callback_data="my")],
+        [InlineKeyboardButton(text="👤 Профиль", callback_data="profile"),
+         InlineKeyboardButton(text="ℹ️ О проекте", callback_data="about")],
+        [InlineKeyboardButton(text="🌐 Язык", callback_data="language")],
+    ]
     if OWNER_ID and telegram_id == OWNER_ID:
         rows.append([InlineKeyboardButton(text="⚙️ Админ-панель", web_app=WebAppInfo(url=MINIAPP_URL))])
     return InlineKeyboardMarkup(inline_keyboard=rows)
@@ -221,13 +231,20 @@ def miniapp_launch_keyboard(telegram_id: int) -> InlineKeyboardMarkup:
 
 def main_keyboard(lang: str) -> InlineKeyboardMarkup:
     labels = [
-        ("🎁 Каталог" if lang == "ru" else "🎁 Catalog", "catalog"),
-        ("📦 Мои заявки" if lang == "ru" else "📦 My requests", "my"),
-        ("👤 Профиль" if lang == "ru" else "👤 Profile", "profile"),
-        ("ℹ️ О проекте" if lang == "ru" else "ℹ️ About", "about"),
-        ("🌐 Язык" if lang == "ru" else "🌐 Language", "language")
+        (("🎁 Каталог" if lang == "ru" else "🎁 Catalog"), "catalog"),
+        (("📦 Мои заявки" if lang == "ru" else "📦 My requests"), "my"),
+        (("👤 Профиль" if lang == "ru" else "👤 Profile"), "profile"),
+        (("ℹ️ О проекте" if lang == "ru" else "ℹ️ About"), "about"),
+        (("🌐 Язык" if lang == "ru" else "🌐 Language"), "language"),
     ]
-    return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=a, callback_data=b)] for a, b in labels])
+    rows = [
+        [InlineKeyboardButton(text=labels[0][0], callback_data=labels[0][1]),
+         InlineKeyboardButton(text=labels[1][0], callback_data=labels[1][1])],
+        [InlineKeyboardButton(text=labels[2][0], callback_data=labels[2][1]),
+         InlineKeyboardButton(text=labels[3][0], callback_data=labels[3][1])],
+        [InlineKeyboardButton(text=labels[4][0], callback_data=labels[4][1])],
+    ]
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 async def save_user(tg_user, language: str | None = None) -> User:
@@ -270,13 +287,17 @@ async def start(message: Message):
         except (ValueError, TypeError):
             pass
     welcome = (
-        "🎁 <b>VECTOR GIFTS</b>\n\n"
-        "Открывай бесплатный кейс раз в день, приглашай друзей и собирай звёзды VECTOR — внутренние бонусы проекта.\n\n"
-        "Быстрые команды: /case — ежедневный кейс, /balance — баланс звёзд, /ref — пригласить друга.\n"
-        "Подписка обязательна: @rangol_m и @vector_gifts."
+        "✦ <b>VECTOR GIFTS</b>\n"
+        "<i>Твой центр коллекций и ежедневных бонусов</i>\n\n"
+        "🎁 Бесплатный кейс — один раз в день\n"
+        "🛍 Каталог — доступные позиции и заявки\n"
+        "⭐ Звёзды VECTOR — внутренние бонусы проекта\n"
+        "👥 Приглашения — делись ботом с друзьями\n\n"
+        "Для доступа к кейсу нужна подписка на @rangol_m и @vector_gifts.\n"
+        "<i>Звёзды VECTOR не являются Telegram Stars или деньгами и не выводятся.</i>"
     )
     await message.answer(welcome, reply_markup=reply_main_keyboard(user.language, user.telegram_id))
-    await message.answer("Открой магазин VECTOR GIFTS — каталог, профиль и история заявок в одном месте.", reply_markup=miniapp_launch_keyboard(user.telegram_id))
+    await message.answer("Выбери нужный раздел. Магазин, каталог, заявки и профиль собраны здесь:", reply_markup=miniapp_launch_keyboard(user.telegram_id))
 
 
 async def check_required_subscriptions(user_id: int) -> bool:
@@ -493,17 +514,24 @@ async def admin_panel_button(message: Message):
     await telegram_admin_panel(message)
 
 
-@router.message(F.text == "🎁 Открыть кейс")
+@router.message(F.text == "🛍 Магазин")
+async def shop_menu_button(message: Message):
+    user = await save_user(message.from_user)
+    await message.answer("🛍 <b>Магазин VECTOR GIFTS</b>\n\nОткрой Mini App или выбери каталог и свои заявки ниже.",
+                         reply_markup=miniapp_launch_keyboard(user.telegram_id))
+
+
+@router.message(F.text == "🎁 Ежедневный кейс")
 async def case_menu_button(message: Message):
     await open_free_case(message)
 
 
-@router.message(F.text == "⭐ Баланс")
+@router.message(F.text == "⭐ Мой баланс")
 async def balance_menu_button(message: Message):
     await show_case_balance(message)
 
 
-@router.message(F.text == "👥 Реферал")
+@router.message(F.text == "👥 Пригласить друга")
 async def referral_menu_button(message: Message):
     await show_referral_link(message)
 
