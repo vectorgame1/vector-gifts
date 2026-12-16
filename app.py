@@ -107,6 +107,7 @@ class GiftItem(Base):
     image_url: Mapped[str] = mapped_column(String(1000), default="")
     telegram_gift_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
     telegram_sticker_file_id: Mapped[str] = mapped_column(String(512), default="")
+    telegram_sticker_format: Mapped[str] = mapped_column(String(16), default="static")
     active: Mapped[bool] = mapped_column(Boolean, default=True)
 
 
