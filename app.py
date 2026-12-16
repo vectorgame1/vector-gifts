@@ -1430,14 +1430,68 @@ header{margin:0 0 22px!important;padding:12px 0!important;border:0!important;bor
 @media(max-width:620px){main{padding-left:13px!important;padding-right:13px!important}.hero{min-height:240px!important;padding:25px 19px!important;border-radius:23px!important}.hero h1{font-size:41px!important}.grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}.cover{height:clamp(132px,42vw,178px)!important}.productbody{padding:11px!important}.product h3{font-size:13px!important}.nav button{font-size:9px!important}.nav button b{font-size:19px!important}}
 @media(max-width:360px){.grid{gap:8px!important}.productbody{padding:9px!important}.nav button{font-size:8px!important}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* VECTOR ARENA — original portal-inspired storefront */
+:root{--accent:#69d5ff;--arena-violet:#7c79ff}
+body{background:radial-gradient(ellipse at 12% 7%,#173b70 0,transparent 34%),radial-gradient(ellipse at 92% 18%,#28205f 0,transparent 32%),linear-gradient(180deg,#071321,#080d1b 55%,#090d19)}
+body:before{opacity:.22;background-image:radial-gradient(#d9f3ff 1px,transparent 1.5px),radial-gradient(#8e9dff 1px,transparent 1.5px);background-size:113px 113px,173px 173px}
+main{max-width:1180px!important;padding-top:16px!important;padding-bottom:110px!important}
+header{margin:4px 0 17px;padding:12px 17px;border:1px solid #6abfff35;border-radius:17px;background:linear-gradient(100deg,#101d32ed,#121a30e8);box-shadow:0 12px 32px #0005}
+.brand{font-size:16px;letter-spacing:.18em;background:linear-gradient(90deg,#fff,#a9ddff 65%,#8d9aff);background-clip:text;-webkit-background-clip:text;color:transparent}
+.avatar{background:linear-gradient(145deg,#2c78b4,#29316d);border:1px solid #8bd6ff88;box-shadow:0 0 18px #3dbdff35}
+.holiday-banner,.holiday-garland,.snow-layer{display:none!important}
+.hero{min-height:300px;padding:clamp(26px,5vw,54px);border:1px solid #65caff75;border-radius:27px;background:radial-gradient(ellipse at 82% 50%,#368de866 0,transparent 33%),linear-gradient(112deg,#123b70,#1b3971 44%,#171d50);box-shadow:0 22px 65px #020916a8;isolation:isolate}
+.hero:after{content:"✧";right:5%;top:5%;font-size:clamp(130px,19vw,230px);color:#c6ecff25;text-shadow:0 0 55px #4ccaff55;transform:rotate(12deg)}
+.hero:before{content:"";position:absolute;z-index:-1;right:9%;bottom:-95px;width:320px;height:320px;border:1px solid #a6e5ff45;border-radius:50%;box-shadow:0 0 0 24px #a6e5ff09,0 0 0 52px #a6e5ff07,0 0 80px #48c9ff24}
+.hero .eyebrow{color:#9fe4ff;font-size:10px;letter-spacing:.24em}
+.hero h1{max-width:690px;font-size:clamp(39px,6.6vw,76px);line-height:.98;letter-spacing:-.06em;text-shadow:0 8px 35px #06112d}
+.hero p{max-width:430px;color:#d4e8ff;font-size:13px;line-height:1.65}
+.primary{background:linear-gradient(105deg,#f1fbff,#a7dcff 56%,#9aabff);color:#09172a;border-radius:12px;box-shadow:0 8px 25px #49bfff42;font-size:12px}
+#status{margin:14px 0 16px;padding:10px 13px;border:1px solid #3d8acb55;border-radius:12px;background:#10223bd9;color:#b9dcf9}
+.promo-grid{grid-template-columns:1.45fr 1fr;gap:11px;margin:0 0 15px}
+.promo-main,.promo-side{border:1px solid #5b9de477;border-radius:18px;background:linear-gradient(120deg,#193e80,#3443a1 58%,#17264e);box-shadow:0 12px 32px #020b1c88}
+.promo-main{min-height:170px;padding:21px}
+.promo-main strong{font-size:clamp(25px,3.8vw,40px);letter-spacing:-.04em}
+.promo-main span,.promo-side span{color:#d1e6ff}
+.promo-side{background:linear-gradient(120deg,#172e53,#172449 60%,#29245c);min-height:78px}
+.promo-side b{font-size:17px;color:#f0f7ff}
+.promo-main:after,.promo-side:after{color:#b8e7ff28}
+.livebar{padding:7px 0 13px}
+.livepill{background:#10233b;border-color:#376c9c;color:#cbe9ff}
+.livepill i{background:#5ef0b0;box-shadow:0 0 10px #5ef0b0}
+.home-shortcuts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin:10px 0 20px}
+.shortcut{min-height:94px;text-align:left;padding:16px;border:1px solid #365f8c;border-radius:17px;background:linear-gradient(145deg,#142b49,#121c31);color:#f3f8ff;display:flex;flex-direction:column;justify-content:center;gap:8px;transition:transform .2s,border-color .2s,box-shadow .2s}
+.shortcut:hover{transform:translateY(-3px);border-color:#72caff;box-shadow:0 10px 25px #0005}
+.shortcut b{font-size:14px}.shortcut span{font-size:11px;color:#aac7e3}
+.sectionhead{margin:24px 2px 13px}.sectionhead h2{font-size:21px;color:#f1f7ff}
+.muted{color:#a7bfd8}
+.product{border:1px solid #345b83;background:linear-gradient(155deg,#172b48,#101a2d 76%);box-shadow:0 9px 24px #0005}
+.product:hover{border-color:#6bcaff;box-shadow:0 15px 34px #1c8bce35}
+.cover{background:radial-gradient(circle at 50% 34%,#3987c4,#203b69 53%,#121d33);height:clamp(150px,19vw,205px)}
+.stocktag{border-color:#66b9ed88;background:#07172be8;color:#dff4ff}
+.price b{color:#a7e6ff}
+.smallbtn{background:linear-gradient(105deg,#e9f8ff,#91d5ff);color:#0a1a2c}
+.smallbtn.dark,.chip{background:#172b49;border-color:#426b96;color:#d8edff}
+.chip.active{background:linear-gradient(105deg,#c8efff,#91aaff);color:#09192c}
+.notice{background:#101f34;border-color:#355a7f;color:#a9c5e0}
+.panel{background:linear-gradient(145deg,#172b46,#101a2c);border-color:#345779}
+.bottom{background:#081525ed;border-color:#31577b;box-shadow:0 -10px 30px #0004}
+.nav button{color:#91abc6}.nav button.active{color:#a8e3ff}.nav button.active b{color:#64d2ff}
+.profile-hero,.premium-card,.support-panel,.sticker-teaser{background:linear-gradient(140deg,#18375f,#171f43)!important;border-color:#467eae!important}
+.modal{background:linear-gradient(145deg,#142a45,#101a2d);border-color:#477ba6}
+.empty-state{border-color:#3b739f;background:#10213a;color:#c7e9ff}
+.case-roulette{border-color:#4b8db9;background:radial-gradient(ellipse at 50% 45%,#234a79,#101c32 70%)}
+.roulette-card{background:linear-gradient(160deg,#1d4167,#14243d);border-color:#3d719d}
+@media(min-width:760px){.hero{min-height:320px}.grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:15px}.promo-main{min-height:180px}}
+@media(max-width:620px){main{padding-left:12px!important;padding-right:12px!important}.hero{min-height:260px;padding:25px 20px}.hero h1{font-size:clamp(37px,10vw,52px)}.promo-grid{grid-template-columns:1fr 1fr}.promo-main{grid-column:span 2;min-height:145px}.home-shortcuts{gap:8px}.shortcut{padding:13px;min-height:90px}.shortcut b{font-size:12px}.shortcut span{font-size:10px}}
+@media(prefers-reduced-motion:reduce){.shortcut,.product{transition:none}}
+
 </style></head>
 <body><div class="snow-layer" aria-hidden="true"><span>❄</span><span>✦</span><span>❄</span><span>✧</span><span>❄</span><span>✦</span><span>❄</span><span>✧</span></div><main>
-<header><div class="brand">VECTOR <span>/ GIFTS</span></div><div class="avatar" id="avatar">V</div></header><div class="holiday-garland" aria-hidden="true"></div>
-<div class="holiday-banner"><div class="holiday-copy"><div class="holiday-title">НОВОГОДНЕЕ НАСТРОЕНИЕ <span class="holiday-sparkle">✦</span></div><span class="holiday-sub">Пусть каждый день приносит маленькое чудо</span></div><div class="holiday-trees" aria-hidden="true"><span>🎄</span><span>🎄</span><span>🎄</span></div></div>
-<section class="hero"><div class="eyebrow">CURATED GIFT COLLECTION</div><h1>Подарки,<br>которые впечатляют.</h1><p>Коллекция особенных подарков в одном месте. Выбирай, изучай и отправляй заявку прямо в Telegram.</p><button class="primary" onclick="showView('catalog')">Открыть каталог&nbsp; ↗</button></section>
+<header><div class="brand">VECTOR <span>/ GIFTS</span></div><div class="avatar" id="avatar">V</div></header><section class="hero"><div class="eyebrow">CURATED GIFT COLLECTION</div><h1>Подарки,<br>которые впечатляют.</h1><p>Коллекция особенных подарков в одном месте. Выбирай, изучай и отправляй заявку прямо в Telegram.</p><button class="primary" onclick="showView('catalog')">Открыть каталог&nbsp; ↗</button></section>
 <div id="status">Подключаем Telegram…</div>
-<section class="promo-grid"><div class="promo-main"><strong>Подарок<br>за внимание</strong><span>Открой коллекцию VECTOR GIFTS</span><div style="margin-top:14px"><button class="primary" onclick="showView('catalog')">Смотреть каталог ↗</button></div></div><div class="promo-side"><b>Новые коллекции</b><span>Свежие позиции в каталоге</span></div><div class="promo-side"><b>Персональный выбор</b><span>Собери свою корзину</span></div></section><div class="livebar"><div class="livepill"><i></i> LIVE</div><div class="live-track"><div class="livepill">🎁 Новые подарки в каталоге</div><div class="livepill">✨ Коллекция VECTOR</div><div class="livepill">💜 Избранные подарки</div><div class="livepill">📦 Заявки в профиле</div><div class="livepill">🎁 Новые подарки в каталоге</div><div class="livepill">✨ Коллекция VECTOR</div><div class="livepill">💜 Избранные подарки</div><div class="livepill">📦 Заявки в профиле</div></div></div>
-<section id="homeView" class="view active"><div class="home-shortcuts"><button class="shortcut" onclick="showView('case')"><b>🎁 Ежедневный кейс</b><span>Один бесплатный запуск каждый день</span></button><button class="shortcut" onclick="showView('support')"><b>✦ Поддержать проект</b><span>Узнать, как помочь VECTOR GIFTS</span></button></div><div class="sectionhead"><h2>Популярное</h2><span class="muted" id="homeCount"></span></div><div id="featured" class="grid"></div><div class="notice">VECTOR GIFTS · Цены отображаются в ⭐ для информации. Сейчас оформление создаёт бесплатную заявку и не списывает Stars.</div></section>
+<section class="promo-grid"><div class="promo-main"><strong>Твоя коллекция<br>особенных подарков</strong><span>Выбирай редкие находки в VECTOR</span><div style="margin-top:14px"><button class="primary" onclick="showView('catalog')">Смотреть каталог ↗</button></div></div><div class="promo-side"><b>Новые коллекции</b><span>Свежие позиции в каталоге</span></div><div class="promo-side"><b>Персональный выбор</b><span>Собери свою корзину</span></div></section><div class="livebar"><div class="livepill"><i></i> LIVE</div><div class="live-track"><div class="livepill">🎁 Новые подарки в каталоге</div><div class="livepill">✨ Коллекция VECTOR</div><div class="livepill">💜 Избранные подарки</div><div class="livepill">📦 Заявки в профиле</div><div class="livepill">🎁 Новые подарки в каталоге</div><div class="livepill">✨ Коллекция VECTOR</div><div class="livepill">💜 Избранные подарки</div><div class="livepill">📦 Заявки в профиле</div></div></div>
+<section id="homeView" class="view active"><div class="home-shortcuts"><button class="shortcut" onclick="showView('case')"><b>🎁 Ежедневный кейс</b><span>Один бесплатный запуск каждый день</span></button><button class="shortcut" onclick="showView('support')"><b>✦ Поддержать проект</b><span>Узнать, как помочь VECTOR GIFTS</span></button></div><div class="sectionhead"><h2>Популярное</h2><span class="muted" id="homeCount"></span></div><div id="featured" class="grid"></div><div class="notice">VECTOR GIFTS · Цены указаны во внутренних Звёздах. При отправке заявки сумма списывается; при отказе администратора возвращается на баланс.</div></section>
 <section id="catalogView" class="view"><div class="sectionhead"><h2>Магазин VECTOR</h2><span class="muted" id="count"></span></div><div class="sticker-teaser"><div class="sticker-teaser-icon">🎁</div><div class="eyebrow">VECTOR ORIGINAL COLLECTION</div><h3>Стикерпак VECTOR GIFTS</h3><p>Открой нашу авторскую коллекцию стикеров прямо в Telegram.</p><a class="smallbtn" href="https://t.me/addstickers/stikery_cdae_by_fStikBot" target="_blank" rel="noopener">✨ Открыть стикерпак</a></div><input class="search" id="search" placeholder="⌕  Поиск подарков"><div class="chips" id="chips"></div><div id="catalog" class="grid"></div></section>
 <section id="cartView" class="view"><div class="sectionhead"><h2>Моя корзина</h2><span class="muted" id="cartCount">0 товаров</span></div><div class="panel" id="cartItems"><div class="muted">Корзина пока пуста</div></div><div class="panel"><div class="row"><span class="muted">Итого по ценам каталога</span><b id="cartTotal">0 ⭐</b></div><p class="muted">Это предварительная сумма. Оплата пока не подключена.</p><button class="primary" style="width:100%" onclick="submitCart()">Отправить заявку</button></div></section>
 <section id="profileView" class="view"><div class="profile-hero"><div class="profile-orbit">✦</div><div class="profile-avatar" id="profileAvatar">V</div><div class="profile-kicker">VECTOR MEMBER</div><h1 id="profileName">—</h1><div class="profile-id" id="profileId"></div><div class="profile-level">✧ УЧАСТНИК СООБЩЕСТВА</div></div><div class="profile-stats"><div class="profile-stat"><span>⭐</span><small>Звёзды</small><b id="profilePoints">0</b></div><div class="profile-stat"><span>👥</span><small>Друзья</small><b id="profileInvited">0</b></div></div><div class="premium-wrap"><div class="sectionhead"><h2>✦ Твой стиль</h2><span class="muted">VIP / PLUS</span></div><div class="premium-card"><div class="premium-top"><span class="premium-tag">VECTOR VIP</span><span class="premium-tag plus">VECTOR PLUS</span></div><h2>Профиль с характером</h2><p class="muted">Значки, рамки, темы и особые статусы — персонализируй свой профиль.</p><div class="premium-plans"><div class="premium-plan"><b>VIP</b><span>Значок и рамки профиля</span><button class="primary" onclick="premiumInfo('VIP')">Подробнее</button></div><div class="premium-plan"><b>PLUS</b><span>VIP + темы и статусы</span><button class="primary" onclick="premiumInfo('PLUS')">Подробнее</button></div></div><div class="muted premium-note">Покупка пока не подключена. Никаких списаний.</div></div><div class="panel profile-themes"><b>Предпросмотр тем</b><div class="theme-actions"><button class="chip" onclick="previewPremiumTheme('blue')">🌌 Синяя</button><button class="chip" onclick="previewPremiumTheme('silver')">❄️ Серебряная</button><button class="chip" onclick="previewPremiumTheme('reset')">Сбросить</button></div></div></div><div class="panel profile-ref"><div class="sectionhead"><h2>Пригласить друга</h2><span>🎁</span></div><p class="muted">Поделись ссылкой. За нового участника начисляется 1 звезда — внутренний бонус проекта.</p><input class="field" id="refLink" readonly value=""><button class="primary" style="width:100%" onclick="copyReferral()">Скопировать ссылку</button></div><div class="sectionhead"><h2>История заявок</h2></div><div class="panel" id="orders"><div class="muted">Загружаем историю…</div></div></section>
