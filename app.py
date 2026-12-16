@@ -1215,6 +1215,57 @@ header{margin:0 0 18px!important;padding:9px 2px!important;border:0!important;bo
 .support-panel h2{margin:8px 0 10px;font-size:25px;letter-spacing:-.03em}
 .support-panel p{color:#aab7ca;font-size:13px;line-height:1.65}
 @media(max-width:380px){.home-shortcuts{gap:7px}.shortcut{padding:11px}}
+
+/* VECTOR editorial storefront refresh */
+:root{--bg:#090e18;--panel:#111a29;--panel2:#172337;--line:#26364b;--muted:#91a1b7;--white:#f2f6fc;--silver:#d9e4f2;--accent:#a9c7ff;--cyan:#7ddcff}
+html{background:#090e18}
+body{background:radial-gradient(ellipse at 50% -18%,#203653 0,transparent 46%),#090e18;color:#f2f6fc}
+body:before,.snow-layer,.holiday-garland,.holiday-banner,.promo-grid,.livebar{display:none!important}
+main{max-width:980px;padding-top:16px}
+header{margin-bottom:18px;border:1px solid #293a50;border-radius:18px;background:#0e1725eF;box-shadow:0 12px 34px #0005}
+.brand{background:none;color:#edf4ff;-webkit-text-fill-color:#edf4ff;letter-spacing:.18em}
+.brand span{color:#8da5c4}
+.avatar{background:linear-gradient(145deg,#29415f,#111c2c);border:1px solid #526b8b;box-shadow:none}
+.hero{min-height:250px;padding:clamp(24px,5vw,42px);border:1px solid #405a79;border-radius:24px;background:linear-gradient(115deg,#1b304a,#101a29 75%);box-shadow:0 20px 55px #0006;animation:none}
+.hero:after{content:"✧";color:#c8ddff16;animation:none}
+.hero:before{background:radial-gradient(circle,#78cfff20,transparent 68%)}
+.hero h1{font-size:clamp(38px,6vw,62px);text-shadow:none;letter-spacing:-.06em}
+.hero .eyebrow{color:#a9c7e9}
+.hero p{color:#b4c4d8}
+.primary{background:#dce9f8;color:#101a29;box-shadow:none;border-radius:12px}
+.primary:hover,.smallbtn:hover{filter:brightness(1.06);transform:translateY(-1px)}
+.sectionhead h2{font-size:20px;letter-spacing:-.04em}
+.grid{gap:14px}
+.product{background:#101a29;border:1px solid #2a3b52;box-shadow:0 12px 30px #0003;transition:border-color .18s,transform .18s}
+.product:hover{transform:translateY(-3px);border-color:#6e91ba;box-shadow:0 14px 32px #0005}
+.cover{background:radial-gradient(circle at 50% 35%,#344b68,#172538 62%);height:clamp(145px,22vw,205px)}
+.stocktag{background:#0b1421eF;border-color:#536b88;color:#dce9f8}
+.productbody{padding:15px}
+.product h3{font-size:14px;color:#f3f7fd}
+.desc{color:#9eafc4}
+.price b{color:#e6f0ff}
+.smallbtn{background:#dce9f8;color:#101a29;border:0;border-radius:11px}
+.smallbtn.dark{background:#1b2a3d;color:#dce9f8;border:1px solid #344b67}
+.chip{background:#142238;border-color:#344b67;color:#c5d5e8}
+.chip.active{background:#dce9f8;color:#101a29;border-color:#dce9f8}
+.search,.field{background:#0d1725;border-color:#2d4058;color:#f2f6fc}
+.search:focus,.field:focus{border-color:#8eb8e8;box-shadow:0 0 0 3px #8eb8e81a}
+.panel{background:#111c2b;border-color:#2a3d55;box-shadow:0 12px 30px #0003}
+.notice{background:#101c2b;border-color:#2b415d;color:#b1c2d7}
+.badge{background:#1b2d43;border-color:#405b7a;color:#d5e6fb}
+.bottom{background:#0b1422ed;border-color:#263a53}
+.nav button{color:#8296b1}
+.nav button.active,.nav button.active b{color:#d8e8ff}
+.modal{background:#111c2b;border-color:#344b67}
+.support-panel{background:linear-gradient(145deg,#172b42,#101a29);border-color:#344b67}
+.case-roulette{background:#101c2b!important;border-color:#344b67!important}
+.roulette-card{background:#1a2a3e!important;border-color:#405a78!important}
+.roulette-card.winner{background:#29415e!important;border-color:#c5ddff!important}
+.roulette-pointer{background:#c5ddff!important}
+#status{background:#101c2b;border-color:#2a405b;color:#b1c2d7}
+@media(min-width:760px){.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.cover{height:205px}}
+@media(max-width:620px){main{padding-left:14px;padding-right:14px}.hero{min-height:220px;padding:24px 19px}.hero h1{font-size:39px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.productbody{padding:12px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 </style></head>
 <body><div class="snow-layer" aria-hidden="true"><span>❄</span><span>✦</span><span>❄</span><span>✧</span><span>❄</span><span>✦</span><span>❄</span><span>✧</span></div><main>
 <header><div class="brand">VECTOR <span>/ GIFTS</span></div><div class="avatar" id="avatar">V</div></header><div class="holiday-garland" aria-hidden="true"></div>
