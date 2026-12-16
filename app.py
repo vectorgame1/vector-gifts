@@ -157,6 +157,7 @@ class CaseDailyClaim(Base):
 
 router = Router()
 bot: Bot | None = None
+WEBHOOK_ACTIVE = False
 dp = Dispatcher()
 dp.include_router(router)
 
@@ -1205,7 +1206,8 @@ def csrf_valid(token: str) -> bool:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    global bot
+    global bot, WEBHOOK_ACTIVE
+    WEBHOOK_ACTIVE = False
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
         columns = await conn.run_sync(lambda sync_conn: [c["name"] for c in inspect(sync_conn).get_columns("gift_items")])
@@ -1230,11 +1232,13 @@ async def lifespan(app: FastAPI):
                 allowed_updates=dp.resolve_used_update_types(),
                 drop_pending_updates=False,
             )
+            WEBHOOK_ACTIVE = True
             log.info("Telegram webhook configured: %s", webhook_url)
         except Exception:
             log.exception("Could not configure Telegram webhook")
             await bot.session.close()
             bot = None
+            WEBHOOK_ACTIVE = False
             raise
     else:
         log.warning("BOT_TOKEN or database readiness is missing; Telegram bot is disabled")
@@ -1258,10 +1262,14 @@ async def telegram_webhook(
     try:
         update_data = await request.json()
         update = Update.model_validate(update_data, context={"bot": bot})
+    except Exception:
+        log.exception("Invalid Telegram webhook payload")
+        raise HTTPException(status_code=400, detail="Invalid Telegram update.")
+    try:
         await dp.feed_update(bot, update)
     except Exception:
-        log.exception("Telegram webhook update failed")
-        raise HTTPException(status_code=400, detail="Invalid Telegram update.")
+        log.exception("Telegram webhook handler failed")
+        raise HTTPException(status_code=500, detail="Telegram update processing failed.")
     return {"ok": True}
 
 
@@ -1454,7 +1462,8 @@ async def miniapp_admin_update_request(request_id:int,payload:MiniAppStatusPaylo
 
 @app.get("/health")
 async def health():
-    return {"ok": True, "service": "vector-gifts", "bot_running": bool(bot), "data_ready": DATA_READY}
+    return {"ok": True, "service": "vector-gifts", "bot_running": bool(bot),
+            "webhook_active": WEBHOOK_ACTIVE, "data_ready": DATA_READY}
 
 
 @app.get("/", response_class=HTMLResponse)
