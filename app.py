@@ -5,6 +5,7 @@ import logging
 import os
 import json
 import io
+import gzip
 import time
 from types import SimpleNamespace
 from urllib.parse import parse_qsl
@@ -48,18 +49,18 @@ PIARFLOW_ENABLED = os.getenv("PIARFLOW_ENABLED", "true").lower() == "true"
 PIARFLOW_API_URL = "https://piarflow.com/v1"
 BOT_CUSTOM_EMOJI_ENABLED = os.getenv("BOT_CUSTOM_EMOJI_ENABLED", "false").lower() == "true"
 CUSTOM_EMOJI_IDS = {
-    "gift": ("◇", "5877536313623711363"),
-    "home": ("⌂", "5807868868886009920"),
-    "success": ("✓", "5920052658743283381"),
-    "cancel": ("×", "5258226313285607065"),
-    "diamond": ("◆", "5807465992363710697"),
-    "star": ("✦", "5874948844935974490"),
-    "profile": ("◉", "5258362837411045098"),
-    "users": ("♧", "5258513401784573443"),
-    "coin": ("◈", "5258368777350816286"),
-    "sparkles": ("✧", "5877318502947229960"),
+    "gift": ("🎁", "5877536313623711363"),
+    "home": ("🏠", "5807868868886009920"),
+    "success": ("✅", "5920052658743283381"),
+    "cancel": ("❌", "5258226313285607065"),
+    "diamond": ("💎", "5807465992363710697"),
+    "star": ("⭐", "5874948844935974490"),
+    "profile": ("👤", "5258362837411045098"),
+    "users": ("👥", "5258513401784573443"),
+    "coin": ("🪙", "5258368777350816286"),
+    "sparkles": ("✨", "5877318502947229960"),
     "warning": ("!", "5258474669769497337"),
-    "settings": ("⚙", "5258420634785947640"),
+    "settings": ("⚙️", "5258420634785947640"),
 }
 
 def em(name: str) -> str:
@@ -188,13 +189,13 @@ dp.include_router(router)
 
 TEXT = {
     "ru": {
-        "welcome": "◇ <b>VECTOR GIFTS</b> — автоматическая выдача подарков победителям розыгрышей.",
+        "welcome": "🎁 <b>VECTOR GIFTS</b> — автоматическая выдача подарков победителям розыгрышей.",
         "menu": "Выбери раздел:",
-        "catalog": "◇ <b>Каталог подарков</b>\nВыбери доступный подарок. Обмен за внутренние Звёзды: сумма списывается при отправке, администратор проверяет наличие.",
+        "catalog": "🎁 <b>Каталог подарков</b>\nВыбери доступный подарок. Обмен за внутренние Звёзды: сумма списывается при отправке, администратор проверяет наличие.",
         "empty": "Сейчас каталог пуст. Загляни позже!",
-        "my": "▤ <b>Мои заявки</b>\n{items}",
+        "my": "📦 <b>Мои заявки</b>\n{items}",
         "none": "У тебя пока нет заявок.",
-        "profile": "◉ <b>Профиль</b>\nID: <code>{id}</code>\nЯзык: {lang}\nЗаявок: {count}",
+        "profile": "👤 <b>Профиль</b>\nID: <code>{id}</code>\nЯзык: {lang}\nЗаявок: {count}",
         "about": "VECTOR GIFTS — каталог доступных подарков. Заявка бесплатная, не является покупкой и не гарантирует выдачу: администратор проверяет наличие и подтверждает запрос. Нет платных открытий, ставок или случайного выбора победителей.",
         "language": "Выбери язык / Choose language:",
         "set": "Язык обновлён.",
@@ -206,11 +207,11 @@ TEXT = {
     "en": {
         "welcome": "Welcome to <b>VECTOR GIFTS</b> — a gift and collection catalog.",
         "menu": "Choose a section:",
-        "catalog": "◇ <b>Gift catalog</b>\nChoose an available item. Exchange with internal Stars: the amount is deducted on submission and an admin checks availability.",
+        "catalog": "🎁 <b>Gift catalog</b>\nChoose an available item. Exchange with internal Stars: the amount is deducted on submission and an admin checks availability.",
         "empty": "The catalog is empty right now. Check back later!",
-        "my": "▤ <b>My requests</b>\n{items}",
+        "my": "📦 <b>My requests</b>\n{items}",
         "none": "You have no requests yet.",
-        "profile": "◉ <b>Profile</b>\nID: <code>{id}</code>\nLanguage: {lang}\nRequests: {count}",
+        "profile": "👤 <b>Profile</b>\nID: <code>{id}</code>\nLanguage: {lang}\nRequests: {count}",
         "about": "VECTOR GIFTS is a catalog of available gifts. Requests are free, are not purchases, and do not guarantee fulfillment: an admin checks availability and approves each request. No paid openings, wagers, or random winner selection.",
         "language": "Choose language / Выбери язык:",
         "set": "Language updated.",
@@ -229,12 +230,12 @@ def tr(lang: str, key: str) -> str:
 
 def reply_main_keyboard(lang: str, telegram_id: int | None = None) -> ReplyKeyboardMarkup:
     keyboard = [
-        [KeyboardButton(text="▣ Магазин", web_app=WebAppInfo(url=MINIAPP_URL)), KeyboardButton(text="◇ Ежедневный кейс")],
-        [KeyboardButton(text="✦ Мой баланс"), KeyboardButton(text="♧ Пригласить друга")],
-        [KeyboardButton(text="? Поддержка")],
+        [KeyboardButton(text="🛍 Магазин", web_app=WebAppInfo(url=MINIAPP_URL)), KeyboardButton(text="🎁 Ежедневный кейс")],
+        [KeyboardButton(text="⭐ Мой баланс"), KeyboardButton(text="👥 Пригласить друга")],
+        [KeyboardButton(text="🆘 Поддержка")],
     ]
     if OWNER_ID and telegram_id == OWNER_ID:
-        keyboard.append([KeyboardButton(text="⚒ Админ-панель")])
+        keyboard.append([KeyboardButton(text="🛠 Админ-панель")])
     return ReplyKeyboardMarkup(
         keyboard=keyboard, resize_keyboard=True, is_persistent=True,
         input_field_placeholder="Выбери раздел VECTOR GIFTS"
@@ -243,25 +244,25 @@ def reply_main_keyboard(lang: str, telegram_id: int | None = None) -> ReplyKeybo
 
 def miniapp_launch_keyboard(telegram_id: int) -> InlineKeyboardMarkup:
     rows = [
-        [InlineKeyboardButton(text="▣ Открыть магазин VECTOR GIFTS", web_app=WebAppInfo(url=MINIAPP_URL))],
-        [InlineKeyboardButton(text="◇ Каталог", callback_data="catalog"),
-         InlineKeyboardButton(text="▤ Мои заявки", callback_data="my")],
-        [InlineKeyboardButton(text="◉ Профиль", callback_data="profile"),
-         InlineKeyboardButton(text="i О проекте", callback_data="about")],
-        [InlineKeyboardButton(text="◎ Язык", callback_data="language")],
+        [InlineKeyboardButton(text="🛍 Открыть магазин VECTOR GIFTS", web_app=WebAppInfo(url=MINIAPP_URL))],
+        [InlineKeyboardButton(text="🎁 Каталог", callback_data="catalog"),
+         InlineKeyboardButton(text="📦 Мои заявки", callback_data="my")],
+        [InlineKeyboardButton(text="👤 Профиль", callback_data="profile"),
+         InlineKeyboardButton(text="ℹ️ О проекте", callback_data="about")],
+        [InlineKeyboardButton(text="🌐 Язык", callback_data="language")],
     ]
     if OWNER_ID and telegram_id == OWNER_ID:
-        rows.append([InlineKeyboardButton(text="⚙ Админ-панель", web_app=WebAppInfo(url=MINIAPP_URL))])
+        rows.append([InlineKeyboardButton(text="⚙️ Админ-панель", web_app=WebAppInfo(url=MINIAPP_URL))])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 def main_keyboard(lang: str) -> InlineKeyboardMarkup:
     labels = [
-        (("◇ Каталог" if lang == "ru" else "◇ Catalog"), "catalog"),
-        (("▤ Мои заявки" if lang == "ru" else "▤ My requests"), "my"),
-        (("◉ Профиль" if lang == "ru" else "◉ Profile"), "profile"),
-        (("i О проекте" if lang == "ru" else "i About"), "about"),
-        (("◎ Язык" if lang == "ru" else "◎ Language"), "language"),
+        (("🎁 Каталог" if lang == "ru" else "🎁 Catalog"), "catalog"),
+        (("📦 Мои заявки" if lang == "ru" else "📦 My requests"), "my"),
+        (("👤 Профиль" if lang == "ru" else "👤 Profile"), "profile"),
+        (("ℹ️ О проекте" if lang == "ru" else "ℹ️ About"), "about"),
+        (("🌐 Язык" if lang == "ru" else "🌐 Language"), "language"),
     ]
     rows = [
         [InlineKeyboardButton(text=labels[0][0], callback_data=labels[0][1]),
@@ -313,10 +314,10 @@ async def start(message: Message):
         except (ValueError, TypeError):
             pass
     welcome = (
-        "✦ <b>VECTOR GIFTS</b>\n"
+        "⭐ <b>VECTOR GIFTS</b>\n"
         "<i>Подарки, коллекции и ежедневные бонусы</i>\n\n"
         f"╭ {em('gift')} <b>Ежедневный кейс</b> — бесплатная попытка раз в день\n"
-        "├ ▣ <b>Магазин</b> — открой каталог в Mini App\n"
+        "├ 🛍 <b>Магазин</b> — открой каталог в Mini App\n"
         f"├ {em('star')} <b>Баланс</b> — внутренние Звёзды проекта\n"
         f"╰ {em('users')} <b>Приглашения</b> — +1 Звезда за нового участника\n\n"
         "Выбирай раздел в нижнем меню. Для кейса нужна подписка на @rangol_m и @vector_gifts. Команда /help показывает полные правила.\n"
@@ -400,7 +401,7 @@ async def open_free_case(message: Message):
             [InlineKeyboardButton(text="Подписаться на @vector_gifts", url="https://t.me/vector_gifts")],
             [InlineKeyboardButton(text="Проверить подписку", callback_data="check_case_subs")]
         ])
-        await message.answer("✦ <b>Доступ к ежедневному кейсу</b>\n\nСначала подпишись на оба канала проекта, затем нажми кнопку проверки.", reply_markup=keyboard)
+        await message.answer("⭐ <b>Доступ к ежедневному кейсу</b>\n\nСначала подпишись на оба канала проекта, затем нажми кнопку проверки.", reply_markup=keyboard)
         return
     if PIARFLOW_ENABLED and PIARFLOW_API_KEY:
         try:
@@ -411,7 +412,7 @@ async def open_free_case(message: Message):
             return
         if sponsor_links:
             await message.answer(
-                "✦ <b>Ещё один шаг до кейса</b>\n\nОткрой активные задания спонсоров. Когда закончишь, нажми «Проверить задания».",
+                "⭐ <b>Ещё один шаг до кейса</b>\n\nОткрой активные задания спонсоров. Когда закончишь, нажми «Проверить задания».",
                 reply_markup=sponsor_tasks_keyboard(sponsor_links),
             )
             return
@@ -423,7 +424,7 @@ async def open_free_case(message: Message):
                 profile = CaseProfile(telegram_id=message.from_user.id, points=0, last_case_day="")
                 session.add(profile)
             if profile.last_case_day == today:
-                await message.answer("✦ <b>Сегодняшний кейс уже открыт</b>\n\nНовая попытка будет доступна завтра. Загляни в магазин или проверь свой баланс звёзд.")
+                await message.answer("⭐ <b>Сегодняшний кейс уже открыт</b>\n\nНовая попытка будет доступна завтра. Загляни в магазин или проверь свой баланс звёзд.")
                 return
             session.add(CaseDailyClaim(telegram_id=message.from_user.id, day_key=today))
             await session.flush()
@@ -446,21 +447,21 @@ async def open_free_case(message: Message):
             await session.commit()
             total = profile.points
     except IntegrityError:
-        await message.answer("✦ <b>Сегодняшний кейс уже открыт</b>\n\nОдна бесплатная попытка доступна раз в день. Возвращайся завтра.")
+        await message.answer("⭐ <b>Сегодняшний кейс уже открыт</b>\n\nОдна бесплатная попытка доступна раз в день. Возвращайся завтра.")
         return
     result_text = (
-        f"✦ <b>Результат VECTOR CASE</b>\n\n"
+        f"⭐ <b>Результат VECTOR CASE</b>\n\n"
         f"Твоя награда: <b>{escape(prize)}</b>\n"
-        f"Баланс: <b>✦ {total} звёзд</b>\n\n"
+        f"Баланс: <b>⭐ {total} звёзд</b>\n\n"
         "<i>Звёзды — внутренние бонусные единицы проекта. Это не Telegram Stars, "
         "не деньги и не средство вывода или обмена. Следующий бесплатный кейс будет доступен завтра.</i>"
     )
-    animation = await message.answer("◇ <b>VECTOR CASE</b>\n\n◌ Проверяем капсулу…")
+    animation = await message.answer("🎁 <b>VECTOR CASE</b>\n\n◌ Проверяем капсулу…")
     try:
         await asyncio.sleep(0.22)
-        await animation.edit_text("◇ <b>VECTOR CASE</b>\n\n✧ Капсула открывается…")
+        await animation.edit_text("🎁 <b>VECTOR CASE</b>\n\n✨ Капсула открывается…")
         await asyncio.sleep(0.22)
-        await animation.edit_text("◇ <b>VECTOR CASE</b>\n\n✦ Награда готова!")
+        await animation.edit_text("🎁 <b>VECTOR CASE</b>\n\n⭐ Награда готова!")
         await asyncio.sleep(0.16)
         await animation.edit_text(result_text)
     except Exception:
@@ -491,7 +492,7 @@ async def recheck_case_subscriptions(callback: CallbackQuery):
             await callback.answer("PiarFlow временно недоступен. Попробуй позже.", show_alert=True)
             return
     await callback.answer("Проверка пройдена!", show_alert=True)
-    await callback.message.answer("✓ <b>Проверка пройдена</b>\n\nВсе условия выполнены. Отправь /case, чтобы открыть ежедневный кейс.")
+    await callback.message.answer("✅ <b>Проверка пройдена</b>\n\nВсе условия выполнены. Отправь /case, чтобы открыть ежедневный кейс.")
 
 
 
@@ -500,15 +501,15 @@ async def show_help(message: Message):
     await save_user(message.from_user)
     help_text = (
         "<b>VECTOR GIFTS — правила и механика</b>\n\n"
-        "<b>▣ Магазин и обмен</b>\n"
+        "<b>🛍 Магазин и обмен</b>\n"
         "Открой каталог в Mini App, выбери подарок и проверь цену и наличие. При отправке заявки цена списывается с баланса. Администратор проверяет наличие: при одобрении резервируется одна единица; при отказе списанные Звёзды возвращаются. После фактической передачи администратор отмечает заявку как «Выдана».\n\n"
-        "<b>◇ Бесплатный ежедневный кейс</b>\n"
+        "<b>🎁 Бесплатный ежедневный кейс</b>\n"
         "Одна попытка в день по UTC после проверки подписки на @rangol_m и @vector_gifts. Платного открытия нет. Вероятности: 79% — без награды; 19% — +1 Звезда; 1% — +5 Звёзд; 1% — коллекционная карточка (три вида с равными шансами внутри этой категории).\n\n"
-        "<b>♧ Приглашения</b>\n"
+        "<b>👥 Приглашения</b>\n"
         "За нового пользователя, впервые запустившего бота по твоей ссылке, начисляется +1 Звезда. За одного человека бонус начисляется только один раз; самоприглашение не засчитывается.\n\n"
-        "<b>✦ Звёзды</b>\n"
+        "<b>⭐ Звёзды</b>\n"
         "Это внутренние бонусные единицы проекта, не Telegram Stars и не деньги. Их нельзя продать, перевести или вывести.\n\n"
-        "<b>▤ Статусы заявок</b>\n"
+        "<b>📦 Статусы заявок</b>\n"
         "На рассмотрении → одобрена → выдана либо отклонена с возвратом списанных Звёзд.\n\n"
         "<b>Команды</b>\n"
         "/case — ежедневный кейс · /balance — баланс · /ref — ссылка приглашения · /support — поддержка · /cancel — отменить обращение."
@@ -524,7 +525,7 @@ async def start_support(message: Message):
         return
     SUPPORT_PENDING.add(message.from_user.id)
     await message.answer(
-        "? <b>Поддержка VECTOR GIFTS</b>\n\n"
+        "🆘 <b>Поддержка VECTOR GIFTS</b>\n\n"
         "Напиши одним сообщением, что произошло: укажи раздел бота и текст ошибки. "
         "Твоё сообщение будет переслано владельцу проекта для ответа. Не отправляй пароли, коды входа или платёжные данные.\n\n"
         "Чтобы отменить обращение, отправь /cancel."
@@ -540,7 +541,7 @@ async def cancel_support(message: Message):
         await message.answer("Сейчас нет активного обращения.")
 
 
-@router.message(F.text == "? Поддержка")
+@router.message(F.text == "🆘 Поддержка")
 async def support_menu_button(message: Message):
     await start_support(message)
 
@@ -551,7 +552,7 @@ async def show_case_balance(message: Message):
         profile = await session.get(CaseProfile, message.from_user.id)
         points = profile.points if profile else 0
         invited = await session.scalar(select(func.count(ReferralAttribution.referred_id)).where(ReferralAttribution.referrer_id == message.from_user.id)) or 0
-    await message.answer(f"✦ <b>ТВОЙ БАЛАНС</b>\n\n✦ Звёзды: <b>{points}</b>\n♧ Приглашено друзей: <b>{invited}</b>\n\n<i>Это внутренние бонусные единицы проекта, не Telegram Stars и не деньги. Они не переводятся, не продаются и не обмениваются.</i>")
+    await message.answer(f"⭐ <b>ТВОЙ БАЛАНС</b>\n\n⭐ Звёзды: <b>{points}</b>\n👥 Приглашено друзей: <b>{invited}</b>\n\n<i>Это внутренние бонусные единицы проекта, не Telegram Stars и не деньги. Они не переводятся, не продаются и не обмениваются.</i>")
 
 
 @router.message(Command("ref"))
@@ -560,7 +561,7 @@ async def show_referral_link(message: Message):
     if not me:
         await message.answer("Бот временно недоступен.")
         return
-    link = f"https://t.me/{me.username}?start=ref_{message.from_user.id}"
+    link = f"https://t.me/{me.username}🆘start=ref_{message.from_user.id}"
     async with Session() as session:
         invited = await session.scalar(select(func.count(ReferralAttribution.referred_id)).where(ReferralAttribution.referrer_id == message.from_user.id)) or 0
     await message.answer(f"Твоя ссылка для приглашений:\n{link}\n\nПриглашено друзей: {invited}\nЗа нового участника начисляется 1 звезда — внутренний бонус проекта, не Telegram Stars.")
@@ -592,37 +593,37 @@ async def telegram_admin_panel(message: Message):
         await message.answer("Эта панель доступна только владельцу бота.")
         return
     keyboard = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="◇ Бесплатный кейс", callback_data="admin_case")],
-        [InlineKeyboardButton(text="◖ Подписки и каналы", callback_data="admin_subs")],
-        [InlineKeyboardButton(text="♧ Реферальная система", callback_data="admin_refs")],
-        [InlineKeyboardButton(text="✧ Настройки автовыдачи", callback_data="admin_giveaway")],
-        [InlineKeyboardButton(text="▥ Общая статистика", callback_data="admin_stats")]
+        [InlineKeyboardButton(text="🎁 Бесплатный кейс", callback_data="admin_case")],
+        [InlineKeyboardButton(text="📢 Подписки и каналы", callback_data="admin_subs")],
+        [InlineKeyboardButton(text="👥 Реферальная система", callback_data="admin_refs")],
+        [InlineKeyboardButton(text="✨ Настройки автовыдачи", callback_data="admin_giveaway")],
+        [InlineKeyboardButton(text="📊 Общая статистика", callback_data="admin_stats")]
     ])
-    await message.answer("⚒ <b>VECTOR GIFTS — админ-панель</b>\nВыбери раздел:", reply_markup=keyboard)
+    await message.answer("🛠 <b>VECTOR GIFTS — админ-панель</b>\nВыбери раздел:", reply_markup=keyboard)
 
 
-@router.message(F.text == "⚒ Админ-панель")
+@router.message(F.text == "🛠 Админ-панель")
 async def admin_panel_button(message: Message):
     await telegram_admin_panel(message)
 
 
-@router.message(F.text == "▣ Магазин")
+@router.message(F.text == "🛍 Магазин")
 async def shop_menu_button(message: Message):
     user = await save_user(message.from_user)
-    await message.answer("▣ <b>Магазин VECTOR GIFTS</b>\n\nОткрой каталог в Mini App. Цена указана в Звёздах; при отправке заявки сумма списывается с баланса. Если заявка отклонена, Звёзды возвращаются. Одобрение резервирует подарок, а фактическую выдачу подтверждает администратор.")
+    await message.answer("🛍 <b>Магазин VECTOR GIFTS</b>\n\nОткрой каталог в Mini App. Цена указана в Звёздах; при отправке заявки сумма списывается с баланса. Если заявка отклонена, Звёзды возвращаются. Одобрение резервирует подарок, а фактическую выдачу подтверждает администратор.")
 
 
-@router.message(F.text == "◇ Ежедневный кейс")
+@router.message(F.text == "🎁 Ежедневный кейс")
 async def case_menu_button(message: Message):
     await open_free_case(message)
 
 
-@router.message(F.text == "✦ Мой баланс")
+@router.message(F.text == "⭐ Мой баланс")
 async def balance_menu_button(message: Message):
     await show_case_balance(message)
 
 
-@router.message(F.text == "♧ Пригласить друга")
+@router.message(F.text == "👥 Пригласить друга")
 async def referral_menu_button(message: Message):
     await show_referral_link(message)
 
@@ -634,27 +635,27 @@ async def admin_panel_sections(callback: CallbackQuery):
         return
     section = callback.data.removeprefix("admin_")
     if section == "case":
-        text = ("◇ <b>Бесплатный кейс</b>\nОдин кейс в день. Подписка проверяется по @rangol_m и @vector_gifts.\n"
+        text = ("🎁 <b>Бесплатный кейс</b>\nОдин кейс в день. Подписка проверяется по @rangol_m и @vector_gifts.\n"
                 "Текущие вероятности и призы пока заданы в коде; менять их можно после добавления отдельных настроек.")
     elif section == "subs":
-        text = ("◖ <b>Обязательные подписки</b>\n1. @rangol_m — https://t.me/rangol_m\n"
+        text = ("📢 <b>Обязательные подписки</b>\n1. @rangol_m — https://t.me/rangol_m\n"
                 "2. @vector_gifts — https://t.me/vector_gifts\n"
                 "Бот должен быть администратором обоих каналов. Сейчас список каналов задан в коде.")
     elif section == "refs":
         async with Session() as session:
             count = await session.scalar(select(func.count(ReferralAttribution.referred_id))) or 0
-        text = f"♧ <b>Реферальная система</b>\nЗа нового участника начисляется 1 звезда — внутренний бонус проекта, не Telegram Stars.\nВсего приглашений: <b>{count}</b>."
+        text = f"👥 <b>Реферальная система</b>\nЗа нового участника начисляется 1 звезда — внутренний бонус проекта, не Telegram Stars.\nВсего приглашений: <b>{count}</b>."
     elif section == "giveaway":
         enabled = await get_bot_setting("giveaway_auto_enabled", "false")
         channel = await get_bot_setting("giveaway_channel_id", "не выбран")
         gift = await get_bot_setting("giveaway_gift_id", "не выбран")
-        text = f"✧ <b>Автовыдача публичных розыгрышей</b>\nСтатус: {'включена' if enabled == 'true' else 'выключена'}\nКанал ID: <code>{escape(channel)}</code>\nGift ID: <code>{escape(gift)}</code>\nКоманды: /setchannel, /gifts, /setgift, /autogift on|off."
+        text = f"✨ <b>Автовыдача публичных розыгрышей</b>\nСтатус: {'включена' if enabled == 'true' else 'выключена'}\nКанал ID: <code>{escape(channel)}</code>\nGift ID: <code>{escape(gift)}</code>\nКоманды: /setchannel, /gifts, /setgift, /autogift on|off."
     else:
         async with Session() as session:
             users = await session.scalar(select(func.count(User.telegram_id))) or 0
             invited = await session.scalar(select(func.count(ReferralAttribution.referred_id))) or 0
             cases = await session.scalar(select(func.count(CaseHistory.id))) or 0
-        text = f"▥ <b>Статистика</b>\nПользователей: {users}\nПриглашений: {invited}\nОткрытий кейса: {cases}"
+        text = f"📊 <b>Статистика</b>\nПользователей: {users}\nПриглашений: {invited}\nОткрытий кейса: {cases}"
     keyboard = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="← Админ-меню", callback_data="admin_home")]])
     await callback.message.edit_text(text, reply_markup=keyboard)
     await callback.answer()
@@ -666,13 +667,13 @@ async def admin_panel_home(callback: CallbackQuery):
         await callback.answer("Нет доступа.", show_alert=True)
         return
     keyboard = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="◇ Бесплатный кейс", callback_data="admin_case")],
-        [InlineKeyboardButton(text="◖ Подписки и каналы", callback_data="admin_subs")],
-        [InlineKeyboardButton(text="♧ Реферальная система", callback_data="admin_refs")],
-        [InlineKeyboardButton(text="✧ Настройки автовыдачи", callback_data="admin_giveaway")],
-        [InlineKeyboardButton(text="▥ Общая статистика", callback_data="admin_stats")]
+        [InlineKeyboardButton(text="🎁 Бесплатный кейс", callback_data="admin_case")],
+        [InlineKeyboardButton(text="📢 Подписки и каналы", callback_data="admin_subs")],
+        [InlineKeyboardButton(text="👥 Реферальная система", callback_data="admin_refs")],
+        [InlineKeyboardButton(text="✨ Настройки автовыдачи", callback_data="admin_giveaway")],
+        [InlineKeyboardButton(text="📊 Общая статистика", callback_data="admin_stats")]
     ])
-    await callback.message.edit_text("⚒ <b>VECTOR GIFTS — админ-панель</b>\nВыбери раздел:", reply_markup=keyboard)
+    await callback.message.edit_text("🛠 <b>VECTOR GIFTS — админ-панель</b>\nВыбери раздел:", reply_markup=keyboard)
     await callback.answer()
 
 
@@ -693,7 +694,7 @@ async def list_available_gifts(message: Message):
         for gift in available.gifts:
             remaining = getattr(gift, "personal_remaining_count", None)
             suffix = f" · осталось у бота: {remaining}" if remaining is not None else ""
-            lines.append(f"• <code>{escape(gift.id)}</code> — {gift.star_count} ✦{suffix}")
+            lines.append(f"• <code>{escape(gift.id)}</code> — {gift.star_count} ⭐{suffix}")
         lines.append("\nВыбери ID и отправь: <code>/setgift ID</code>")
         await message.answer("\n".join(lines))
     except Exception as exc:
@@ -720,7 +721,7 @@ async def configure_giveaway_channel(message: Message):
             await message.answer("Сначала добавь бота администратором канала, затем повтори команду.")
             return
         await set_bot_setting("giveaway_channel_id", str(chat.id))
-        await message.answer(f"✓ Канал подключён: <b>{escape(chat.title or str(chat.id))}</b>\nID: <code>{chat.id}</code>")
+        await message.answer(f"✅ Канал подключён: <b>{escape(chat.title or str(chat.id))}</b>\nID: <code>{chat.id}</code>")
     except Exception as exc:
         log.exception("Could not configure giveaway channel")
         await message.answer(f"Не удалось подключить канал: {escape(str(exc)[:250])}")
@@ -746,7 +747,7 @@ async def configure_giveaway_gift(message: Message):
             await message.answer("Такого ID нет в текущем списке Telegram. Проверь командой /gifts.")
             return
         await set_bot_setting("giveaway_gift_id", gift_id)
-        await message.answer(f"✓ Подарок выбран: <code>{escape(gift_id)}</code> · {selected.star_count} ✦ за отправку.")
+        await message.answer(f"✅ Подарок выбран: <code>{escape(gift_id)}</code> · {selected.star_count} ⭐ за отправку.")
     except Exception as exc:
         log.exception("Could not configure giveaway gift")
         await message.answer(f"Не удалось выбрать подарок: {escape(str(exc)[:250])}")
@@ -823,7 +824,7 @@ async def process_giveaway_winners(message: Message):
             await bot.send_gift(
                 user_id=winner.id,
                 gift_id=gift_id,
-                text="✧ Поздравляем! Это подарок за победу в розыгрыше VECTOR GIFTS."
+                text="✨ Поздравляем! Это подарок за победу в розыгрыше VECTOR GIFTS."
             )
             async with Session() as session:
                 delivery = await session.get(GiveawayDelivery, delivery_id)
@@ -845,7 +846,7 @@ async def process_giveaway_winners(message: Message):
     if OWNER_ID:
         await bot.send_message(
             OWNER_ID,
-            f"◇ Итоги розыгрыша обработаны.\nОтправлено: <b>{sent}</b>\nОшибок: <b>{failed}</b>\nВсего победителей: <b>{len(winners)}</b>"
+            f"🎁 Итоги розыгрыша обработаны.\nОтправлено: <b>{sent}</b>\nОшибок: <b>{failed}</b>\nВсего победителей: <b>{len(winners)}</b>"
         )
 
 
@@ -862,7 +863,7 @@ async def reply_menu_router(message: Message):
             return
         username = f"@{message.from_user.username}" if message.from_user.username else "не указан"
         ticket = (
-            "? <b>Новое обращение VECTOR GIFTS</b>\n"
+            "🆘 <b>Новое обращение VECTOR GIFTS</b>\n"
             f"Пользователь: {escape(message.from_user.full_name or 'Без имени')}\n"
             f"Username: {escape(username)}\n"
             f"Telegram ID: <code>{message.from_user.id}</code>\n\n"
@@ -870,17 +871,17 @@ async def reply_menu_router(message: Message):
         )
         try:
             await bot.send_message(OWNER_ID, ticket)
-            await message.answer("✓ Обращение отправлено владельцу проекта. Ответ придёт сюда, если он сможет связаться с тобой.")
+            await message.answer("✅ Обращение отправлено владельцу проекта. Ответ придёт сюда, если он сможет связаться с тобой.")
         except Exception:
             log.exception("Could not forward support ticket from user %s", message.from_user.id)
             await message.answer("Не удалось отправить обращение. Попробуй ещё раз через /support.")
         return
-    if text_value in {"▥ Статус выдачи", "▥ Giveaway status"}:
+    if text_value in {"📊 Статус выдачи", "📊 Giveaway status"}:
         channel_id = await get_bot_setting("giveaway_channel_id", "не подключён")
         gift_id = await get_bot_setting("giveaway_gift_id", "не выбран")
         enabled = await get_bot_setting("giveaway_auto_enabled", "false") == "true"
         status_text = (
-            "▥ <b>Статус VECTOR GIFTS</b>\n"
+            "📊 <b>Статус VECTOR GIFTS</b>\n"
             f"Канал: <code>{escape(channel_id)}</code>\n"
             f"Подарок: <code>{escape(gift_id)}</code>\n"
             f"Автовыдача: {'● включена' if enabled else '○ выключена'}"
@@ -897,11 +898,11 @@ async def reply_menu_router(message: Message):
             "The bot must be a channel admin and winners must be public.",
             reply_markup=reply_main_keyboard(user.language, user.telegram_id)
         )
-    elif text_value == "◇ Доступные подарки" and is_owner(message):
+    elif text_value == "🎁 Доступные подарки" and is_owner(message):
         await list_available_gifts(message)
-    elif text_value == "⚙ Настройки выдачи" and is_owner(message):
+    elif text_value == "⚙️ Настройки выдачи" and is_owner(message):
         await message.answer(
-            "⚙ <b>Настройка авто-выдачи</b>\n"
+            "⚙️ <b>Настройка авто-выдачи</b>\n"
             "1. Добавь бота администратором в канал.\n"
             "2. /gifts — выбери ID подарка.\n"
             "3. /setchannel @имя_канала\n"
@@ -938,7 +939,7 @@ async def catalog(callback: CallbackQuery):
     if not items:
         await callback.message.edit_text(tr(user.language, "empty"), reply_markup=main_keyboard(user.language))
     else:
-        rows = [[InlineKeyboardButton(text=f"◇ {item.title} · {item.price_stars} ✦", callback_data=f"gift_{item.id}")] for item in items]
+        rows = [[InlineKeyboardButton(text=f"🎁 {item.title} · {item.price_stars} ⭐", callback_data=f"gift_{item.id}")] for item in items]
         rows.append([InlineKeyboardButton(text="← Меню" if user.language == "ru" else "← Menu", callback_data="menu")])
         await callback.message.edit_text(tr(user.language, "catalog"), reply_markup=InlineKeyboardMarkup(inline_keyboard=rows))
     await callback.answer()
@@ -957,8 +958,8 @@ async def gift_detail(callback: CallbackQuery):
     if not item or not item.active or item.stock <= 0:
         await callback.answer(tr(user.language, "unavailable"), show_alert=True)
         return
-    text = f"◇ <b>{escape(item.title)}</b>\n{escape(item.description)}\n\nЦена обмена: <b>{item.price_stars} ✦</b>\nДоступно: {item.stock}" if user.language == "ru" else f"◇ <b>{escape(item.title)}</b>\n{escape(item.description)}\n\nPrice: <b>{item.price_stars} ✦</b>\nAvailable: {item.stock}"
-    label = f"Обменять за {item.price_stars} ✦" if user.language == "ru" else f"Exchange for {item.price_stars} ✦"
+    text = f"🎁 <b>{escape(item.title)}</b>\n{escape(item.description)}\n\nЦена обмена: <b>{item.price_stars} ⭐</b>\nДоступно: {item.stock}" if user.language == "ru" else f"🎁 <b>{escape(item.title)}</b>\n{escape(item.description)}\n\nPrice: <b>{item.price_stars} ⭐</b>\nAvailable: {item.stock}"
+    label = f"Обменять за {item.price_stars} ⭐" if user.language == "ru" else f"Exchange for {item.price_stars} ⭐"
     keyboard = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text=label, callback_data=f"request_{item.id}")],
         [InlineKeyboardButton(text="← Каталог" if user.language == "ru" else "← Catalog", callback_data="catalog")]
@@ -1018,10 +1019,10 @@ async def request_gift(callback: CallbackQuery):
         return
     if bot and OWNER_ID:
         try:
-            await bot.send_message(OWNER_ID, f"◇ <b>Новая заявка на обмен</b>\nЗаявка #{request_id}\nПользователь: <code>{user.telegram_id}</code>\nПодарок: {escape(item_title)}\nСписано: ✦ {price}")
+            await bot.send_message(OWNER_ID, f"🎁 <b>Новая заявка на обмен</b>\nЗаявка #{request_id}\nПользователь: <code>{user.telegram_id}</code>\nПодарок: {escape(item_title)}\nСписано: ⭐ {price}")
         except Exception:
             log.warning("Could not notify owner about exchange request %s", request_id)
-    await callback.message.edit_text(result + f"\n\nСписано: ✦ {price}\nНомер заявки: #{request_id}", reply_markup=main_keyboard(user.language))
+    await callback.message.edit_text(result + f"\n\nСписано: ⭐ {price}\nНомер заявки: #{request_id}", reply_markup=main_keyboard(user.language))
     await callback.answer("Обмен оформлен.")
 
 
@@ -1121,12 +1122,12 @@ class MiniAppStatusPayload(BaseModel):
 
 
 MINIAPP_HTML = r"""<!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#090a0d"><title>VECTOR GIFTS</title><script src="https://telegram.org/js/telegram-web-app.js"></script>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#090a0d"><title>VECTOR GIFTS</title><script src="https://telegram.org/js/telegram-web-app.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js"></script>
 <style>
 :root{color-scheme:dark;--bg:#090a0d;--panel:#15171c;--panel2:#1d2026;--line:#30343c;--muted:#9ba1ab;--white:#f4f5f7;--silver:#d9dde3}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -15%,#343942 0,#111318 36%,var(--bg) 72%);color:var(--white);font:15px Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}button,input{font:inherit}button{cursor:pointer}main{max-width:760px;margin:auto;padding:calc(16px + env(safe-area-inset-top)) 15px calc(92px + env(safe-area-inset-bottom))}
 header{display:flex;justify-content:space-between;align-items:center;margin:5px 2px 20px}.brand{font-weight:950;letter-spacing:.23em;font-size:14px}.brand span{color:#8f96a1}.avatar{width:37px;height:37px;border:1px solid #555b65;border-radius:50%;display:grid;place-items:center;background:linear-gradient(145deg,#353a43,#111318);font-weight:800}
-.hero{position:relative;overflow:hidden;padding:24px 21px;border:1px solid #444a54;border-radius:22px;background:linear-gradient(115deg,#272c34,#14171c 70%);box-shadow:0 18px 55px #0006;margin-bottom:22px}.hero:after{content:"✧";position:absolute;right:22px;top:15px;font-size:105px;color:#ffffff0b}.eyebrow{font-size:10px;letter-spacing:.22em;color:#aeb5bf;font-weight:800}.hero h1{font-size:35px;line-height:1.02;letter-spacing:-.055em;margin:12px 0}.hero p{max-width:290px;color:#b1b7c0;font-size:12px;line-height:1.6;margin:0 0 17px}.primary{border:0;border-radius:12px;padding:13px 17px;background:linear-gradient(120deg,#f3f4f5,#b9c0ca);color:#111318;font-weight:850;font-size:12px;box-shadow:0 6px 20px #0004}
+.hero{position:relative;overflow:hidden;padding:24px 21px;border:1px solid #444a54;border-radius:22px;background:linear-gradient(115deg,#272c34,#14171c 70%);box-shadow:0 18px 55px #0006;margin-bottom:22px}.hero:after{content:"✨";position:absolute;right:22px;top:15px;font-size:105px;color:#ffffff0b}.eyebrow{font-size:10px;letter-spacing:.22em;color:#aeb5bf;font-weight:800}.hero h1{font-size:35px;line-height:1.02;letter-spacing:-.055em;margin:12px 0}.hero p{max-width:290px;color:#b1b7c0;font-size:12px;line-height:1.6;margin:0 0 17px}.primary{border:0;border-radius:12px;padding:13px 17px;background:linear-gradient(120deg,#f3f4f5,#b9c0ca);color:#111318;font-weight:850;font-size:12px;box-shadow:0 6px 20px #0004}
 .sectionhead{display:flex;justify-content:space-between;align-items:end;margin:22px 2px 12px}.sectionhead h2{font-size:18px;margin:0;letter-spacing:-.03em}.muted{color:var(--muted);font-size:11px}
 .search{width:100%;border:1px solid var(--line);border-radius:13px;background:#111318;color:white;padding:13px 14px;outline:none;margin:0 0 12px}.search:focus,.field:focus{border-color:#9ca4af}
 .chips{display:flex;gap:8px;overflow:auto;padding:0 0 13px;scrollbar-width:none}.chip{white-space:nowrap;border:1px solid #3a3f48;background:#15181d;color:#b8bec7;padding:8px 13px;border-radius:99px;font-size:11px}.chip.active{background:#dfe3e8;color:#101216;border-color:#dfe3e8;font-weight:800}
@@ -1145,8 +1146,8 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;opa
 @keyframes starDrift{to{background-position:97px 107px,179px 197px}}@keyframes glowPulse{0%,100%{box-shadow:0 0 18px #714dff28}50%{box-shadow:0 0 32px #9b64ff60}}@keyframes floatUp{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}@keyframes liveScroll{to{transform:translateX(-50%)}}
 main{max-width:1180px;padding-top:18px}header{padding:10px 15px;border:1px solid #ffffff12;border-radius:17px;background:#171b30df;backdrop-filter:blur(16px);box-shadow:0 10px 30px #0004}
 .brand{font-size:17px;letter-spacing:.13em;background:linear-gradient(90deg,#fff,#b7a4ff,#57dfff);background-clip:text;-webkit-background-clip:text;color:transparent}.avatar{background:linear-gradient(145deg,#8a5cff,#272c67);border-color:#b8a0ff;box-shadow:0 0 18px #8a5cff66}
-.hero{background:linear-gradient(115deg,#251b82,#4c27bd 48%,#171c53);border:1px solid #8e76ff99;box-shadow:0 18px 55px #4726c955;animation:glowPulse 5s ease-in-out infinite}.hero:after{content:"✦";font-size:160px;color:#ffffff22;right:28px;top:-10px;animation:floatUp 4s ease-in-out infinite}.hero h1{font-size:clamp(38px,6vw,66px);text-shadow:0 5px 25px #12094b88}.hero p{color:#e0d9ff;max-width:410px;font-size:13px}.primary{background:linear-gradient(110deg,#fff,#c9c4ff 60%,#9eeaff);box-shadow:0 6px 25px #b29aff66}
-.promo-grid{display:grid;grid-template-columns:1.55fr 1fr;gap:12px;margin:0 0 20px}.promo-main,.promo-side{border:1px solid #8f7aff80;border-radius:17px;background:linear-gradient(120deg,#3020a5,#5b35d0 55%,#18245f);padding:17px;position:relative;overflow:hidden;min-height:88px;box-shadow:0 10px 35px #331b9c55}.promo-main{grid-row:span 2;display:flex;flex-direction:column;justify-content:center;min-height:174px}.promo-main:after,.promo-side:after{content:"✧";position:absolute;right:12px;top:-16px;font-size:88px;color:#ffffff25;animation:floatUp 4s ease-in-out infinite}.promo-main strong{font-size:clamp(23px,4vw,36px);line-height:1.05;max-width:75%}.promo-main span,.promo-side span{font-size:11px;color:#e3ddff;margin-top:5px}.promo-side{display:flex;flex-direction:column;justify-content:center}.promo-side b,.promo-side span{position:relative;z-index:1}.promo-side b{font-size:19px}
+.hero{background:linear-gradient(115deg,#251b82,#4c27bd 48%,#171c53);border:1px solid #8e76ff99;box-shadow:0 18px 55px #4726c955;animation:glowPulse 5s ease-in-out infinite}.hero:after{content:"⭐";font-size:160px;color:#ffffff22;right:28px;top:-10px;animation:floatUp 4s ease-in-out infinite}.hero h1{font-size:clamp(38px,6vw,66px);text-shadow:0 5px 25px #12094b88}.hero p{color:#e0d9ff;max-width:410px;font-size:13px}.primary{background:linear-gradient(110deg,#fff,#c9c4ff 60%,#9eeaff);box-shadow:0 6px 25px #b29aff66}
+.promo-grid{display:grid;grid-template-columns:1.55fr 1fr;gap:12px;margin:0 0 20px}.promo-main,.promo-side{border:1px solid #8f7aff80;border-radius:17px;background:linear-gradient(120deg,#3020a5,#5b35d0 55%,#18245f);padding:17px;position:relative;overflow:hidden;min-height:88px;box-shadow:0 10px 35px #331b9c55}.promo-main{grid-row:span 2;display:flex;flex-direction:column;justify-content:center;min-height:174px}.promo-main:after,.promo-side:after{content:"✨";position:absolute;right:12px;top:-16px;font-size:88px;color:#ffffff25;animation:floatUp 4s ease-in-out infinite}.promo-main strong{font-size:clamp(23px,4vw,36px);line-height:1.05;max-width:75%}.promo-main span,.promo-side span{font-size:11px;color:#e3ddff;margin-top:5px}.promo-side{display:flex;flex-direction:column;justify-content:center}.promo-side b,.promo-side span{position:relative;z-index:1}.promo-side b{font-size:19px}
 .livebar{display:flex;align-items:center;gap:9px;overflow:hidden;padding:7px 0 15px;margin-bottom:8px}.livepill{flex:0 0 auto;background:#242a49;border:1px solid #555e9b;border-radius:10px;padding:9px 12px;font-size:10px;color:#e9eaff}.livepill i{display:inline-block;width:7px;height:7px;background:#4ef0a0;border-radius:50%;margin-right:5px;box-shadow:0 0 10px #4ef0a0}.live-track{display:flex;gap:8px;width:max-content;animation:liveScroll 28s linear infinite}.livebar:hover .live-track{animation-play-state:paused}
 .product{background:linear-gradient(150deg,#28234f,#171a31 70%);border:1px solid #6655b8;border-radius:17px;box-shadow:0 8px 25px #0004;transition:transform .22s,border-color .22s,box-shadow .22s}.product:hover{transform:translateY(-5px) scale(1.015);border-color:#b69cff;box-shadow:0 14px 32px #6c45ff44}.cover{background:radial-gradient(circle at 50% 35%,#7655db,#29245d 55%,#17182d);height:150px}.stocktag{background:#11152be8;border-color:#8171d7}.smallbtn{background:linear-gradient(110deg,#a68aff,#58cfff);border:0;color:#10132b;transition:filter .2s,transform .2s}.smallbtn:hover{filter:brightness(1.13);transform:translateY(-1px)}.smallbtn.dark,.chip{background:#282b50;border-color:#5b5795;color:#e6e3ff}.chip.active{background:linear-gradient(110deg,#b79aff,#62d9ff);color:#14152b}.panel{background:linear-gradient(145deg,#242647,#17192e);border-color:#484a7c}.bottom{background:#15182bef;border-color:#4b4778}.nav button.active{color:#a995ff}.notice{background:#1b1d38;border-color:#4d477e}.modal{background:linear-gradient(145deg,#252647,#141729);border-color:#7162b7}
 @media(min-width:760px){.hero{min-height:260px;padding:38px}.hero p{font-size:14px}.grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.cover{height:185px}.bottom{left:50%;right:auto;transform:translateX(-50%);width:min(650px,calc(100% - 30px));border:1px solid #4b4778;border-radius:18px 18px 0 0}}
@@ -1175,12 +1176,12 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--cyan);outline-o
 
 /* Winter holiday atmosphere */
 .holiday-banner{position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 1px 17px;padding:13px 15px;border:1px solid #49634f;border-radius:17px;background:radial-gradient(ellipse at 50% 0%,#254331 0,#17251e 62%,#111a16 100%);box-shadow:0 10px 28px #06150b66}
-.holiday-banner:before,.holiday-banner:after{content:"✦  ·  ◆  ·  ✧";position:absolute;color:#e5f4e8;opacity:.5;font-size:10px;letter-spacing:7px;pointer-events:none;animation:holiday-glimmer 4s ease-in-out infinite}
+.holiday-banner:before,.holiday-banner:after{content:"⭐  ·  💎  ·  ✨";position:absolute;color:#e5f4e8;opacity:.5;font-size:10px;letter-spacing:7px;pointer-events:none;animation:holiday-glimmer 4s ease-in-out infinite}
 .holiday-banner:before{top:5px;left:14px}.holiday-banner:after{right:12px;bottom:5px;animation-delay:1.7s}
 .holiday-copy{position:relative;z-index:1}.holiday-title{font-size:13px;font-weight:900;letter-spacing:.04em;color:#f0fff2}.holiday-sub{display:block;margin-top:4px;font-size:10px;color:#b8d2bd}
 .holiday-trees{position:relative;z-index:1;display:flex;align-items:end;gap:3px;font-size:27px;filter:drop-shadow(0 4px 5px #0006)}
 .holiday-trees span:nth-child(2){font-size:35px}.holiday-trees span:nth-child(3){font-size:23px}
-.hero{border-color:#526b58;background:linear-gradient(115deg,#263b30,#171e1b 70%)}.hero:after{content:"◆";color:#d8f1df12}
+.hero{border-color:#526b58;background:linear-gradient(115deg,#263b30,#171e1b 70%)}.hero:after{content:"💎";color:#d8f1df12}
 .holiday-sparkle{display:inline-block;margin-left:5px;color:#d7f0dc;animation:holiday-glimmer 3s ease-in-out infinite}
 @keyframes holiday-glimmer{0%,100%{opacity:.35;transform:translateY(0)}50%{opacity:.9;transform:translateY(-2px)}}
 @media(prefers-reduced-motion:reduce){.holiday-banner:before,.holiday-banner:after,.holiday-sparkle{animation:none}}
@@ -1198,7 +1199,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--cyan);outline-o
 .snow-layer span:nth-child(8){left:96%;font-size:9px;animation-duration:15s;animation-delay:-9s}
 @keyframes snow-fall{0%{transform:translate3d(0,-5vh,0) rotate(0);opacity:0}12%{opacity:.62}50%{transform:translate3d(18px,52vh,0) rotate(150deg)}88%{opacity:.5}100%{transform:translate3d(-12px,110vh,0) rotate(320deg);opacity:0}}
 .holiday-garland{height:8px;margin:-4px 3px 15px;border-radius:0 0 50% 50%;background:radial-gradient(circle at 5% 50%,#f1d58a 0 3px,transparent 4px),radial-gradient(circle at 18% 50%,#c9e6ce 0 3px,transparent 4px),radial-gradient(circle at 31% 50%,#f1d58a 0 3px,transparent 4px),radial-gradient(circle at 44% 50%,#c9e6ce 0 3px,transparent 4px),radial-gradient(circle at 57% 50%,#f1d58a 0 3px,transparent 4px),radial-gradient(circle at 70% 50%,#c9e6ce 0 3px,transparent 4px),radial-gradient(circle at 83% 50%,#f1d58a 0 3px,transparent 4px),radial-gradient(circle at 96% 50%,#c9e6ce 0 3px,transparent 4px);filter:drop-shadow(0 0 5px #b5d7bd55)}
-.hero .eyebrow:before{content:"◆  ";color:#d8eadb}
+.hero .eyebrow:before{content:"💎  ";color:#d8eadb}
 @media(prefers-reduced-motion:reduce){.snow-layer{display:none}.holiday-garland{filter:none}}
 
 /* Daily case roulette */
@@ -1305,7 +1306,7 @@ header{margin-bottom:18px;border:1px solid #293a50;border-radius:18px;background
 .brand span{color:#8da5c4}
 .avatar{background:linear-gradient(145deg,#29415f,#111c2c);border:1px solid #526b8b;box-shadow:none}
 .hero{min-height:250px;padding:clamp(24px,5vw,42px);border:1px solid #405a79;border-radius:24px;background:linear-gradient(115deg,#1b304a,#101a29 75%);box-shadow:0 20px 55px #0006;animation:none}
-.hero:after{content:"✧";color:#c8ddff16;animation:none}
+.hero:after{content:"✨";color:#c8ddff16;animation:none}
 .hero:before{background:radial-gradient(circle,#78cfff20,transparent 68%)}
 .hero h1{font-size:clamp(38px,6vw,62px);text-shadow:none;letter-spacing:-.06em}
 .hero .eyebrow{color:#a9c7e9}
@@ -1383,7 +1384,7 @@ header{margin:0 0 22px!important;padding:12px 0!important;border:0!important;bor
 .avatar{width:43px!important;height:43px!important;border-radius:15px!important;background:linear-gradient(145deg,#2c5685,#14243a)!important;border:1px solid #5b86b5!important;box-shadow:0 7px 22px #0005!important}
 .hero{position:relative;min-height:265px!important;padding:clamp(25px,5vw,46px)!important;margin:0 0 26px!important;border:1px solid #42648a!important;border-radius:28px!important;background:linear-gradient(120deg,#1c3d61 0%,#142a45 52%,#0d1b2e 100%)!important;box-shadow:0 24px 60px #0005,0 0 44px #3177bd18!important;animation:none!important}
 .hero:before{content:"";position:absolute;right:-75px;bottom:-140px;width:340px;height:340px;border-radius:50%;background:radial-gradient(circle,#8ccaff2b,transparent 68%)!important}
-.hero:after{content:"✧";display:block!important;position:absolute;right:clamp(18px,6vw,65px);top:25px;font-size:clamp(100px,17vw,190px)!important;color:#d9ecff19!important;animation:none!important}
+.hero:after{content:"✨";display:block!important;position:absolute;right:clamp(18px,6vw,65px);top:25px;font-size:clamp(100px,17vw,190px)!important;color:#d9ecff19!important;animation:none!important}
 .hero .eyebrow{position:relative;z-index:1;color:#a9d0ff!important;letter-spacing:.2em}
 .hero h1{position:relative;z-index:1;max-width:650px;font-size:clamp(39px,7vw,68px)!important;line-height:.98!important;letter-spacing:-.065em!important;color:#f5f9ff;text-shadow:none!important}
 .hero p{position:relative;z-index:1;max-width:420px!important;color:#c0d2e7!important;font-size:14px!important;line-height:1.65}
@@ -1444,7 +1445,7 @@ header{margin:4px 0 17px;padding:12px 17px;border:1px solid #6abfff35;border-rad
 .avatar{background:linear-gradient(145deg,#2c78b4,#29316d);border:1px solid #8bd6ff88;box-shadow:0 0 18px #3dbdff35}
 .holiday-banner,.holiday-garland,.snow-layer{display:none!important}
 .hero{min-height:300px;padding:clamp(26px,5vw,54px);border:1px solid #65caff75;border-radius:27px;background:radial-gradient(ellipse at 82% 50%,#368de866 0,transparent 33%),linear-gradient(112deg,#123b70,#1b3971 44%,#171d50);box-shadow:0 22px 65px #020916a8;isolation:isolate}
-.hero:after{content:"✧";right:5%;top:5%;font-size:clamp(130px,19vw,230px);color:#c6ecff25;text-shadow:0 0 55px #4ccaff55;transform:rotate(12deg)}
+.hero:after{content:"✨";right:5%;top:5%;font-size:clamp(130px,19vw,230px);color:#c6ecff25;text-shadow:0 0 55px #4ccaff55;transform:rotate(12deg)}
 .hero:before{content:"";position:absolute;z-index:-1;right:9%;bottom:-95px;width:320px;height:320px;border:1px solid #a6e5ff45;border-radius:50%;box-shadow:0 0 0 24px #a6e5ff09,0 0 0 52px #a6e5ff07,0 0 80px #48c9ff24}
 .hero .eyebrow{color:#9fe4ff;font-size:10px;letter-spacing:.24em}
 .hero h1{max-width:690px;font-size:clamp(39px,6.6vw,76px);line-height:.98;letter-spacing:-.06em;text-shadow:0 8px 35px #06112d}
@@ -1495,12 +1496,12 @@ header{margin:4px 0 17px;padding:12px 17px;border:1px solid #6abfff35;border-rad
 .promo-main,.promo-side{display:flex!important;position:relative;overflow:hidden;isolation:isolate;border-radius:20px!important;border:1px solid #6abfff66!important;background:linear-gradient(115deg,#154b82,#31499a 58%,#29245f)!important;box-shadow:0 14px 34px #0005!important}
 .promo-main{grid-row:span 2;min-height:180px!important;padding:22px!important;flex-direction:column;justify-content:center;align-items:flex-start}
 .promo-main:before{content:"";position:absolute;z-index:-1;right:-34px;bottom:-80px;width:230px;height:230px;border:1px solid #d5f1ff55;border-radius:50%;box-shadow:0 0 0 20px #d5f1ff0b,0 0 0 42px #d5f1ff09}
-.promo-main:after{content:"✦";position:absolute;right:18px;top:8px;font-size:100px;color:#d9f4ff35}
+.promo-main:after{content:"⭐";position:absolute;right:18px;top:8px;font-size:100px;color:#d9f4ff35}
 .promo-main strong{position:relative;z-index:1;max-width:75%;font-size:clamp(23px,3.8vw,38px)!important;line-height:1.04}
 .promo-main span,.promo-side span{position:relative;z-index:1;color:#d9eaff!important;font-size:11px!important}
 .promo-side{min-height:82px!important;padding:15px 18px!important;flex-direction:column;justify-content:center;background:linear-gradient(115deg,#1c3659,#252d65)!important}
 .promo-side b{position:relative;z-index:1;font-size:17px!important;color:#f5f8ff!important}
-.promo-side:after{content:"✧";position:absolute;right:12px;top:-12px;font-size:65px;color:#c5eaff25}
+.promo-side:after{content:"✨";position:absolute;right:12px;top:-12px;font-size:65px;color:#c5eaff25}
 .livebar{display:flex!important;align-items:center!important;gap:9px!important;overflow:hidden!important;padding:8px 0 15px!important;margin:0 0 8px!important}
 .livepill{flex:0 0 auto;background:#10233b!important;border:1px solid #416b93!important;border-radius:12px!important;color:#d9efff!important}
 .live-track{display:flex!important;gap:8px!important;width:max-content!important;animation:liveScroll 32s linear infinite}
@@ -1530,7 +1531,7 @@ body:before{opacity:.13!important}.snow-layer{display:none!important}
 main{max-width:1240px!important;margin:0 auto!important;padding:20px clamp(14px,3vw,34px) 118px!important}
 header{max-width:1240px;margin:0 auto 18px!important;padding:12px 17px!important;border-radius:16px!important;background:#0d1b2ddd!important;border:1px solid #284766!important}
 .hero{min-height:290px!important;padding:clamp(25px,5vw,54px)!important;border-radius:28px!important;border:1px solid #4b9ad0!important;background:radial-gradient(circle at 82% 45%,#3db9ff33,transparent 24%),linear-gradient(115deg,#123b64,#102949 55%,#172052)!important;box-shadow:0 24px 70px #02091699!important;animation:none!important}
-.hero:after{content:"✧"!important;right:7%!important;top:4%!important;font-size:clamp(130px,18vw,220px)!important;color:#bcecff22!important}
+.hero:after{content:"✨"!important;right:7%!important;top:4%!important;font-size:clamp(130px,18vw,220px)!important;color:#bcecff22!important}
 .hero h1{max-width:760px;font-size:clamp(42px,6.4vw,76px)!important;line-height:.98!important;letter-spacing:-.065em!important}
 .hero p{max-width:500px!important;font-size:14px!important;color:#c5e1f4!important}.hero .eyebrow{color:#9fe5ff!important}
 .primary{background:linear-gradient(105deg,#d9f6ff,#8acfff 55%,#a7a0ff)!important;color:#071729!important;box-shadow:0 9px 28px #51baff33!important;border-radius:13px!important}
@@ -1559,58 +1560,59 @@ header{max-width:1240px;margin:0 auto 18px!important;padding:12px 17px!important
 @media(min-width:760px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:18px!important}.bottom{max-width:780px!important;left:50%!important;right:auto!important;transform:translateX(-50%)!important;border-radius:18px 18px 0 0!important;border:1px solid #284765!important}.nav{max-width:780px!important}}
 @media(max-width:620px){.hero{min-height:250px!important;padding:24px 20px!important}.hero h1{font-size:42px!important}.promo-grid{grid-template-columns:1fr 1fr!important}.promo-main{grid-column:span 2;min-height:160px!important}.promo-side{min-height:90px!important}.grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}.cover{height:150px!important}.productbody{padding:12px!important}.sectionhead h2{font-size:20px!important}}
 </style></head>
-<body><div class="snow-layer" aria-hidden="true"><span>◆</span><span>✦</span><span>◆</span><span>✧</span><span>◆</span><span>✦</span><span>◆</span><span>✧</span></div><main>
-<header><div class="brand">VECTOR <span>/ GIFTS</span></div><div class="avatar" id="avatar">V</div></header><section class="hero"><div class="eyebrow">CURATED GIFT COLLECTION</div><h1>Подарки,<br>которые впечатляют.</h1><p>Коллекция особенных подарков в одном месте. Выбирай, изучай и отправляй заявку прямо в Telegram.</p><button class="primary" onclick="showView('catalog')">Открыть каталог&nbsp; ◆</button></section>
+<body><div class="snow-layer" aria-hidden="true"><span>💎</span><span>⭐</span><span>💎</span><span>✨</span><span>💎</span><span>⭐</span><span>💎</span><span>✨</span></div><main>
+<header><div class="brand">VECTOR <span>/ GIFTS</span></div><div class="avatar" id="avatar">V</div></header><section class="hero"><div class="eyebrow">CURATED GIFT COLLECTION</div><h1>Подарки,<br>которые впечатляют.</h1><p>Коллекция особенных подарков в одном месте. Выбирай, изучай и отправляй заявку прямо в Telegram.</p><button class="primary" onclick="showView('catalog')">Открыть каталог&nbsp; 💎</button></section>
 <div id="status">Подключаем Telegram…</div>
-<section class="promo-grid"><div class="promo-main"><strong>Твоя коллекция<br>особенных подарков</strong><span>Выбирай редкие находки в VECTOR</span><div style="margin-top:14px"><button class="primary" onclick="showView('catalog')">Смотреть каталог ◆</button></div></div><div class="promo-side"><b>Новые коллекции</b><span>Свежие позиции в каталоге</span></div><div class="promo-side"><b>Персональный выбор</b><span>Собери свою корзину</span></div></section><div class="livebar"><div class="livepill"><i></i> LIVE</div><div class="live-track"><div class="livepill">◇ Новые подарки в каталоге</div><div class="livepill">✧ Коллекция VECTOR</div><div class="livepill">◆ Избранные подарки</div><div class="livepill">▤ Заявки в профиле</div><div class="livepill">◇ Новые подарки в каталоге</div><div class="livepill">✧ Коллекция VECTOR</div><div class="livepill">◆ Избранные подарки</div><div class="livepill">▤ Заявки в профиле</div></div></div>
-<section id="homeView" class="view active"><div class="home-shortcuts"><button class="shortcut" onclick="showView('case')"><b>◇ Ежедневный кейс</b><span>Один бесплатный запуск каждый день</span></button><button class="shortcut" onclick="showView('support')"><b>✦ Поддержать проект</b><span>Узнать, как помочь VECTOR GIFTS</span></button></div><div class="sectionhead"><h2>Популярное</h2><span class="muted" id="homeCount"></span></div><div id="featured" class="grid"></div><div class="notice">VECTOR GIFTS · Цены указаны во внутренних Звёздах. При отправке заявки сумма списывается; при отказе администратора возвращается на баланс.</div></section>
-<section id="catalogView" class="view"><div class="sectionhead"><h2>Магазин VECTOR</h2><span class="muted" id="count"></span></div><div class="sticker-teaser"><div class="sticker-teaser-icon">◇</div><div class="eyebrow">VECTOR ORIGINAL COLLECTION</div><h3>Стикерпак VECTOR GIFTS</h3><p>Открой нашу авторскую коллекцию стикеров прямо в Telegram.</p><a class="smallbtn" href="https://t.me/addstickers/stikery_cdae_by_fStikBot" target="_blank" rel="noopener">✧ Открыть стикерпак</a></div><input class="search" id="search" placeholder="⌕  Поиск подарков"><div class="chips" id="chips"></div><div id="catalog" class="grid"></div></section>
-<section id="cartView" class="view"><div class="sectionhead"><h2>Моя корзина</h2><span class="muted" id="cartCount">0 товаров</span></div><div class="panel" id="cartItems"><div class="muted">Корзина пока пуста</div></div><div class="panel"><div class="row"><span class="muted">Итого по ценам каталога</span><b id="cartTotal">0 ✦</b></div><p class="muted">Это сумма обмена во внутренних Звёздах. Списание произойдёт при отправке заявок.</p><button class="primary" style="width:100%" onclick="submitCart()">Отправить заявку</button></div></section>
-<section id="profileView" class="view"><div class="profile-hero"><div class="profile-orbit">✦</div><div class="profile-avatar" id="profileAvatar">V</div><div class="profile-kicker">VECTOR MEMBER</div><h1 id="profileName">—</h1><div class="profile-id" id="profileId"></div><div class="profile-level">✧ УЧАСТНИК СООБЩЕСТВА</div></div><div class="profile-stats"><div class="profile-stat"><span>✦</span><small>Звёзды</small><b id="profilePoints">0</b></div><div class="profile-stat"><span>♧</span><small>Друзья</small><b id="profileInvited">0</b></div></div><div class="premium-wrap"><div class="sectionhead"><h2>✦ Твой стиль</h2><span class="muted">VIP / PLUS</span></div><div class="premium-card"><div class="premium-top"><span class="premium-tag">VECTOR VIP</span><span class="premium-tag plus">VECTOR PLUS</span></div><h2>Профиль с характером</h2><p class="muted">Значки, рамки, темы и особые статусы — персонализируй свой профиль.</p><div class="premium-plans"><div class="premium-plan"><b>VIP</b><span>Значок и рамки профиля</span><button class="primary" onclick="premiumInfo('VIP')">Подробнее</button></div><div class="premium-plan"><b>PLUS</b><span>VIP + темы и статусы</span><button class="primary" onclick="premiumInfo('PLUS')">Подробнее</button></div></div><div class="muted premium-note">Покупка пока не подключена. Никаких списаний.</div></div><div class="panel profile-themes"><b>Предпросмотр тем</b><div class="theme-actions"><button class="chip" onclick="previewPremiumTheme('blue')">◆ Синяя</button><button class="chip" onclick="previewPremiumTheme('silver')">◆ Серебряная</button><button class="chip" onclick="previewPremiumTheme('reset')">Сбросить</button></div></div></div><div class="panel profile-ref"><div class="sectionhead"><h2>Пригласить друга</h2><span>◇</span></div><p class="muted">Поделись ссылкой. За нового участника начисляется 1 звезда — внутренний бонус проекта.</p><input class="field" id="refLink" readonly value=""><button class="primary" style="width:100%" onclick="copyReferral()">Скопировать ссылку</button></div><div class="sectionhead"><h2>История заявок</h2></div><div class="panel" id="orders"><div class="muted">Загружаем историю…</div></div></section>
+<section class="promo-grid"><div class="promo-main"><strong>Твоя коллекция<br>особенных подарков</strong><span>Выбирай редкие находки в VECTOR</span><div style="margin-top:14px"><button class="primary" onclick="showView('catalog')">Смотреть каталог 💎</button></div></div><div class="promo-side"><b>Новые коллекции</b><span>Свежие позиции в каталоге</span></div><div class="promo-side"><b>Персональный выбор</b><span>Собери свою корзину</span></div></section><div class="livebar"><div class="livepill"><i></i> LIVE</div><div class="live-track"><div class="livepill">🎁 Новые подарки в каталоге</div><div class="livepill">✨ Коллекция VECTOR</div><div class="livepill">💎 Избранные подарки</div><div class="livepill">📦 Заявки в профиле</div><div class="livepill">🎁 Новые подарки в каталоге</div><div class="livepill">✨ Коллекция VECTOR</div><div class="livepill">💎 Избранные подарки</div><div class="livepill">📦 Заявки в профиле</div></div></div>
+<section id="homeView" class="view active"><div class="home-shortcuts"><button class="shortcut" onclick="showView('case')"><b>🎁 Ежедневный кейс</b><span>Один бесплатный запуск каждый день</span></button><button class="shortcut" onclick="showView('support')"><b>⭐ Поддержать проект</b><span>Узнать, как помочь VECTOR GIFTS</span></button></div><div class="sectionhead"><h2>Популярное</h2><span class="muted" id="homeCount"></span></div><div id="featured" class="grid"></div><div class="notice">VECTOR GIFTS · Цены указаны во внутренних Звёздах. При отправке заявки сумма списывается; при отказе администратора возвращается на баланс.</div></section>
+<section id="catalogView" class="view"><div class="sectionhead"><h2>Магазин VECTOR</h2><span class="muted" id="count"></span></div><div class="sticker-teaser"><div class="sticker-teaser-icon">🎁</div><div class="eyebrow">VECTOR ORIGINAL COLLECTION</div><h3>Стикерпак VECTOR GIFTS</h3><p>Открой нашу авторскую коллекцию стикеров прямо в Telegram.</p><a class="smallbtn" href="https://t.me/addstickers/stikery_cdae_by_fStikBot" target="_blank" rel="noopener">✨ Открыть стикерпак</a></div><input class="search" id="search" placeholder="⌕  Поиск подарков"><div class="chips" id="chips"></div><div id="catalog" class="grid"></div></section>
+<section id="cartView" class="view"><div class="sectionhead"><h2>Моя корзина</h2><span class="muted" id="cartCount">0 товаров</span></div><div class="panel" id="cartItems"><div class="muted">Корзина пока пуста</div></div><div class="panel"><div class="row"><span class="muted">Итого по ценам каталога</span><b id="cartTotal">0 ⭐</b></div><p class="muted">Это сумма обмена во внутренних Звёздах. Списание произойдёт при отправке заявок.</p><button class="primary" style="width:100%" onclick="submitCart()">Отправить заявку</button></div></section>
+<section id="profileView" class="view"><div class="profile-hero"><div class="profile-orbit">⭐</div><div class="profile-avatar" id="profileAvatar">V</div><div class="profile-kicker">VECTOR MEMBER</div><h1 id="profileName">—</h1><div class="profile-id" id="profileId"></div><div class="profile-level">✨ УЧАСТНИК СООБЩЕСТВА</div></div><div class="profile-stats"><div class="profile-stat"><span>⭐</span><small>Звёзды</small><b id="profilePoints">0</b></div><div class="profile-stat"><span>👥</span><small>Друзья</small><b id="profileInvited">0</b></div></div><div class="premium-wrap"><div class="sectionhead"><h2>⭐ Твой стиль</h2><span class="muted">VIP / PLUS</span></div><div class="premium-card"><div class="premium-top"><span class="premium-tag">VECTOR VIP</span><span class="premium-tag plus">VECTOR PLUS</span></div><h2>Профиль с характером</h2><p class="muted">Значки, рамки, темы и особые статусы — персонализируй свой профиль.</p><div class="premium-plans"><div class="premium-plan"><b>VIP</b><span>Значок и рамки профиля</span><button class="primary" onclick="premiumInfo('VIP')">Подробнее</button></div><div class="premium-plan"><b>PLUS</b><span>VIP + темы и статусы</span><button class="primary" onclick="premiumInfo('PLUS')">Подробнее</button></div></div><div class="muted premium-note">Покупка пока не подключена. Никаких списаний.</div></div><div class="panel profile-themes"><b>Предпросмотр тем</b><div class="theme-actions"><button class="chip" onclick="previewPremiumTheme('blue')">💎 Синяя</button><button class="chip" onclick="previewPremiumTheme('silver')">💎 Серебряная</button><button class="chip" onclick="previewPremiumTheme('reset')">Сбросить</button></div></div></div><div class="panel profile-ref"><div class="sectionhead"><h2>Пригласить друга</h2><span>🎁</span></div><p class="muted">Поделись ссылкой. За нового участника начисляется 1 звезда — внутренний бонус проекта.</p><input class="field" id="refLink" readonly value=""><button class="primary" style="width:100%" onclick="copyReferral()">Скопировать ссылку</button></div><div class="sectionhead"><h2>История заявок</h2></div><div class="panel" id="orders"><div class="muted">Загружаем историю…</div></div></section>
 <section id="supportView" class="view"><div class="sectionhead"><h2>Поддержать VECTOR</h2><span class="muted">COMMUNITY</span></div><div class="support-panel"><div class="eyebrow">VECTOR GIFTS PROJECT</div><h2>Проект растёт благодаря участникам.</h2><p>Пока приём денежных донатов не подключён. Поддержать проект можно бесплатно: рассказать о нём друзьям, подписаться на новости и открыть наш стикерпак.</p><button class="primary" style="width:100%;margin:8px 0" onclick="showView('profile')">Пригласить друга</button><a class="smallbtn" style="display:flex;align-items:center;justify-content:center;margin-top:8px" href="https://t.me/addstickers/stikery_cdae_by_fStikBot" target="_blank" rel="noopener">Открыть стикерпак VECTOR</a><a class="chip" style="display:flex;justify-content:center;margin-top:9px" href="https://t.me/vector_gifts" target="_blank" rel="noopener">Новости проекта · @vector_gifts</a></div><div class="notice" style="margin-top:12px">Звёзды — внутренние бонусы проекта. Это не Telegram Stars, не деньги и не средство оплаты.</div></section>
-<section id="adminView" class="view"><div class="sectionhead"><h2>⚙ Админ-панель</h2><span class="badge">OWNER ONLY</span></div><div class="panel"><h3 id="formTitle">Добавить товар</h3><form id="giftForm"><input id="giftId" type="hidden"><label class="label">Название</label><input class="field" id="giftName" maxlength="120" required><label class="label">Описание</label><textarea class="field" id="giftDesc" rows="2" maxlength="500"></textarea><label class="label">Цена в Звёздах</label><input class="field" id="giftPrice" type="number" min="1" value="13" required><label class="label">Количество</label><input class="field" id="giftStock" type="number" min="0" value="0" required><label class="label">Ссылка на изображение</label><input class="field" id="giftImage" type="url"><p><label><input id="giftActive" type="checkbox" checked> Показывать в каталоге</label></p><button class="primary" style="width:100%">Сохранить товар</button></form></div><div class="panel"><h3>Заявки и товары</h3><div id="adminData"></div></div></section>
-<section id="caseView" class="view"><div class="sectionhead"><h2>◇ Бесплатный кейс</h2><span class="muted">1 РАЗ В ДЕНЬ</span></div><div class="panel"><div class="eyebrow">VECTOR DAILY DROP</div><h2 style="font-size:27px;margin:12px 0">Крути рулетку</h2><p class="muted" style="line-height:1.7">Один бесплатный запуск в день. Подпишись на оба канала проекта, чтобы открыть кейс. Награды — внутренняя виртуальная механика.</p><div class="row" style="margin:15px 0"><a href="https://t.me/rangol_m" target="_blank" rel="noopener" class="chip">Подписаться · @rangol_m</a><a href="https://t.me/vector_gifts" target="_blank" rel="noopener" class="chip">Подписаться · @vector_gifts</a></div><div class="case-roulette"><div class="roulette-pointer"></div><div class="roulette-track" id="rouletteTrack"><div class="roulette-card"><span class="roulette-icon">◇</span><span class="roulette-label">Ждёт тебя</span></div></div></div><div class="case-caption" id="caseCaption">Нажми кнопку, чтобы запустить рулетку</div><button class="primary" id="openCaseBtn" style="width:100%" onclick="openMiniCase()">Крутить рулетку</button><div id="caseResult" class="notice" style="display:none;margin-top:14px"></div></div></section>
+<section id="adminView" class="view"><div class="sectionhead"><h2>⚙️ Админ-панель</h2><span class="badge">OWNER ONLY</span></div><div class="panel"><h3 id="formTitle">Добавить товар</h3><form id="giftForm"><input id="giftId" type="hidden"><label class="label">Название</label><input class="field" id="giftName" maxlength="120" required><label class="label">Описание</label><textarea class="field" id="giftDesc" rows="2" maxlength="500"></textarea><label class="label">Цена в Звёздах</label><input class="field" id="giftPrice" type="number" min="1" value="13" required><label class="label">Количество</label><input class="field" id="giftStock" type="number" min="0" value="0" required><label class="label">Ссылка на изображение</label><input class="field" id="giftImage" type="url"><p><label><input id="giftActive" type="checkbox" checked> Показывать в каталоге</label></p><button class="primary" style="width:100%">Сохранить товар</button></form></div><div class="panel"><h3>Заявки и товары</h3><div id="adminData"></div></div></section>
+<section id="caseView" class="view"><div class="sectionhead"><h2>🎁 Бесплатный кейс</h2><span class="muted">1 РАЗ В ДЕНЬ</span></div><div class="panel"><div class="eyebrow">VECTOR DAILY DROP</div><h2 style="font-size:27px;margin:12px 0">Крути рулетку</h2><p class="muted" style="line-height:1.7">Один бесплатный запуск в день. Подпишись на оба канала проекта, чтобы открыть кейс. Награды — внутренняя виртуальная механика.</p><div class="row" style="margin:15px 0"><a href="https://t.me/rangol_m" target="_blank" rel="noopener" class="chip">Подписаться · @rangol_m</a><a href="https://t.me/vector_gifts" target="_blank" rel="noopener" class="chip">Подписаться · @vector_gifts</a></div><div class="case-roulette"><div class="roulette-pointer"></div><div class="roulette-track" id="rouletteTrack"><div class="roulette-card"><span class="roulette-icon">🎁</span><span class="roulette-label">Ждёт тебя</span></div></div></div><div class="case-caption" id="caseCaption">Нажми кнопку, чтобы запустить рулетку</div><button class="primary" id="openCaseBtn" style="width:100%" onclick="openMiniCase()">Крутить рулетку</button><div id="caseResult" class="notice" style="display:none;margin-top:14px"></div></div></section>
 </main>
-<nav class="bottom"><div class="nav"><button class="active" data-view="home" onclick="showView('home')" type="button"><b>⌂</b>Главная</button><button data-view="catalog" onclick="showView('catalog')" type="button"><b>▣</b>Магазин</button><button data-view="case" onclick="showView('case')" type="button"><b>✧</b>Кейс</button><button data-view="cart" onclick="showView('cart')" type="button"><b>▢</b>Заявки <span id="navCart">0</span></button><button data-view="profile" onclick="showView('profile')" type="button"><b>○</b>Профиль</button></div></nav>
+<nav class="bottom"><div class="nav"><button class="active" data-view="home" onclick="showView('home')" type="button"><b>🏠</b>Главная</button><button data-view="catalog" onclick="showView('catalog')" type="button"><b>🛍</b>Магазин</button><button data-view="case" onclick="showView('case')" type="button"><b>✨</b>Кейс</button><button data-view="cart" onclick="showView('cart')" type="button"><b>▢</b>Заявки <span id="navCart">0</span></button><button data-view="profile" onclick="showView('profile')" type="button"><b>○</b>Профиль</button></div></nav>
 <div class="modalback" id="modal" onclick="if(event.target===this)closeModal()"><div class="modal" id="modalBody"></div></div>
 <script>
 var tg=window.Telegram&&window.Telegram.WebApp;if(tg){tg.ready();tg.expand();try{if(tg.requestFullscreen)tg.requestFullscreen();tg.setHeaderColor("#0c1726");tg.setBackgroundColor("#07101b")}catch(e){}}
-var initData=tg?tg.initData:"",statusEl=document.getElementById("status"),allItems=[],cart={},currentUser=null,isOwner=false,activeCategory="Все";
-function api(path,method,body){return fetch(path,{method:method||"GET",headers:{"Content-Type":"application/json","X-Telegram-Init-Data":initData},body:body?JSON.stringify(body):undefined}).then(function(r){return r.json().then(function(d){if(!r.ok)throw Error(typeof d.detail==="string"?d.detail:"Ошибка запроса");return d})})}
+var initData=tg🆘tg.initData:"",statusEl=document.getElementById("status"),allItems=[],cart={},currentUser=null,isOwner=false,activeCategory="Все";
+function api(path,method,body){return fetch(path,{method:method||"GET",headers:{"Content-Type":"application/json","X-Telegram-Init-Data":initData},body:body🆘JSON.stringify(body):undefined}).then(function(r){return r.json().then(function(d){if(!r.ok)throw Error(typeof d.detail==="string"🆘d.detail:"Ошибка запроса");return d})})}
 function esc(s){return String(s||"").replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function showView(name){var target=document.getElementById(name+"View");if(!target)return;document.querySelectorAll(".view").forEach(function(v){v.classList.toggle("active",v===target)});document.querySelectorAll(".nav [data-view]").forEach(function(b){b.classList.toggle("active",b.dataset.view===name)});if(name==="profile"){loadOrders();loadProfileStats()}if(name==="cart")renderCart();if(name==="catalog")renderCatalog();try{if(tg&&tg.HapticFeedback)tg.HapticFeedback.selectionChanged()}catch(e){}window.scrollTo({top:0,behavior:"instant"})}
-function rouletteInfo(prize){var p=String(prize||"");if(p.indexOf("Ничего")===0)return {icon:"·",label:"Пусто"};if(p.indexOf("+1")===0)return {icon:"✦",label:"+1 звезда"};if(p.indexOf("+5")===0)return {icon:"✦",label:"+5 звёзд"};if(p.indexOf("Мишка")>=0)return {icon:"◇",label:"Мишка"};if(p.indexOf("Ракета")>=0)return {icon:"◆",label:"Ракета"};if(p.indexOf("Алмаз")>=0)return {icon:"◆",label:"Алмаз"};return {icon:"◇",label:p}}
+function rouletteInfo(prize){var p=String(prize||"");if(p.indexOf("Ничего")===0)return {icon:"·",label:"Пусто"};if(p.indexOf("+1")===0)return {icon:"⭐",label:"+1 звезда"};if(p.indexOf("+5")===0)return {icon:"⭐",label:"+5 звёзд"};if(p.indexOf("Мишка")>=0)return {icon:"🎁",label:"Мишка"};if(p.indexOf("Ракета")>=0)return {icon:"💎",label:"Ракета"};if(p.indexOf("Алмаз")>=0)return {icon:"💎",label:"Алмаз"};return {icon:"🎁",label:p}}
 function rouletteCard(item){return '<div class="roulette-card"><span class="roulette-icon">'+item.icon+'</span><span class="roulette-label">'+esc(item.label)+'</span></div>'}
 function waitMs(ms){return new Promise(function(resolve){setTimeout(resolve,ms)})}
-async function spinRoulette(prize){var track=document.getElementById("rouletteTrack"),caption=document.getElementById("caseCaption"),info=rouletteInfo(prize);var pool=[{icon:"·",label:"Пусто"},{icon:"✦",label:"+1 звезда"},{icon:"✦",label:"+5 звёзд"},{icon:"◇",label:"Мишка"},{icon:"◆",label:"Ракета"},{icon:"◆",label:"Алмаз"}];var items=[];for(var i=0;i<18;i++)items.push(pool[Math.floor(Math.random()*pool.length)]);var winIndex=15;items[winIndex]=info;track.innerHTML=items.map(rouletteCard).join("");track.style.transition="none";track.style.transform="translateX(0)";track.children[winIndex].classList.add("winner");track.children[winIndex].classList.remove("winner");void track.offsetWidth;var target=track.children[winIndex];var distance=target.offsetLeft+target.offsetWidth/2-track.parentElement.clientWidth/2;track.style.transition="transform 4.8s cubic-bezier(.08,.72,.12,1)";track.style.transform="translateX(-"+Math.max(0,distance)+"px)";caption.textContent="Рулетка крутится…";await waitMs(4950);target.classList.add("winner");caption.textContent="Выпала награда: "+info.label;if(tg&&tg.HapticFeedback){try{tg.HapticFeedback.notificationOccurred("success")}catch(e){}}}
-function renderMiniSponsors(links){var box=document.getElementById("caseResult");box.style.display="block";box.classList.remove("case-result-win");box.innerHTML="<b>Задания спонсоров</b><p>Открой активные задания, выполни их и нажми проверку.</p>"+links.map(function(link,i){return '<p><a href="'+esc(link)+'" target="_blank" rel="noopener" style="color:#9fe7ff">Открыть спонсора '+(i+1)+' ◆</a></p>'}).join("")+'<button class="primary" style="width:100%" onclick="checkMiniSponsors()">Проверить задания</button>'}
+async function spinRoulette(prize){var track=document.getElementById("rouletteTrack"),caption=document.getElementById("caseCaption"),info=rouletteInfo(prize);var pool=[{icon:"·",label:"Пусто"},{icon:"⭐",label:"+1 звезда"},{icon:"⭐",label:"+5 звёзд"},{icon:"🎁",label:"Мишка"},{icon:"💎",label:"Ракета"},{icon:"💎",label:"Алмаз"}];var items=[];for(var i=0;i<18;i++)items.push(pool[Math.floor(Math.random()*pool.length)]);var winIndex=15;items[winIndex]=info;track.innerHTML=items.map(rouletteCard).join("");track.style.transition="none";track.style.transform="translateX(0)";track.children[winIndex].classList.add("winner");track.children[winIndex].classList.remove("winner");void track.offsetWidth;var target=track.children[winIndex];var distance=target.offsetLeft+target.offsetWidth/2-track.parentElement.clientWidth/2;track.style.transition="transform 4.8s cubic-bezier(.08,.72,.12,1)";track.style.transform="translateX(-"+Math.max(0,distance)+"px)";caption.textContent="Рулетка крутится…";await waitMs(4950);target.classList.add("winner");caption.textContent="Выпала награда: "+info.label;if(tg&&tg.HapticFeedback){try{tg.HapticFeedback.notificationOccurred("success")}catch(e){}}}
+function renderMiniSponsors(links){var box=document.getElementById("caseResult");box.style.display="block";box.classList.remove("case-result-win");box.innerHTML="<b>Задания спонсоров</b><p>Открой активные задания, выполни их и нажми проверку.</p>"+links.map(function(link,i){return '<p><a href="'+esc(link)+'" target="_blank" rel="noopener" style="color:#9fe7ff">Открыть спонсора '+(i+1)+' 💎</a></p>'}).join("")+'<button class="primary" style="width:100%" onclick="checkMiniSponsors()">Проверить задания</button>'}
 async function checkMiniSponsors(){var box=document.getElementById("caseResult");box.textContent="Проверяем задания…";try{var d=await api("/api/miniapp/sponsors/check","POST",{});if(d.completed){box.textContent="Задания подтверждены. Открываем кейс…";await openMiniCase()}else{renderMiniSponsors(d.remaining||[])}}catch(e){box.textContent=e.message}}
-async function openMiniCase(){var btn=document.getElementById("openCaseBtn"),box=document.getElementById("caseResult"),caption=document.getElementById("caseCaption");btn.disabled=true;btn.textContent="Запуск…";box.style.display="none";caption.textContent="Проверяем подписку и доступность кейса…";try{var d=await api("/api/miniapp/case","POST",{});if(d.needs_sponsors){renderMiniSponsors(d.sponsors||[]);caption.textContent="Сначала выполни задания спонсоров";return}await spinRoulette(d.prize);box.style.display="block";box.classList.add("case-result-win");box.textContent="◇ Выпало: "+d.prize+" · звёзды: "+d.points+" · баланс: "+d.total;loadProfileStats()}catch(e){caption.textContent="Не удалось открыть кейс";box.style.display="block";box.classList.remove("case-result-win");box.textContent=e.message}finally{btn.disabled=false;btn.textContent="Крутить рулетку"}}
+async function openMiniCase(){var btn=document.getElementById("openCaseBtn"),box=document.getElementById("caseResult"),caption=document.getElementById("caseCaption");btn.disabled=true;btn.textContent="Запуск…";box.style.display="none";caption.textContent="Проверяем подписку и доступность кейса…";try{var d=await api("/api/miniapp/case","POST",{});if(d.needs_sponsors){renderMiniSponsors(d.sponsors||[]);caption.textContent="Сначала выполни задания спонсоров";return}await spinRoulette(d.prize);box.style.display="block";box.classList.add("case-result-win");box.textContent="🎁 Выпало: "+d.prize+" · звёзды: "+d.points+" · баланс: "+d.total;loadProfileStats()}catch(e){caption.textContent="Не удалось открыть кейс";box.style.display="block";box.classList.remove("case-result-win");box.textContent=e.message}finally{btn.disabled=false;btn.textContent="Крутить рулетку"}}
 
-function giftEmoji(g){var t=(g.title||"").toLowerCase();if(t.indexOf("мишка")>=0||t.indexOf("игруш")>=0)return "◇";if(t.indexOf("цвет")>=0||t.indexOf("роз")>=0||t.indexOf("букет")>=0)return "✿";if(t.indexOf("звезд")>=0)return "✦";if(t.indexOf("серд")>=0)return "◆";if(t.indexOf("nft")>=0||t.indexOf("цифр")>=0)return "◆";if(t.indexOf("торт")>=0)return "◆";if(t.indexOf("рак")>=0)return "◆";return "◇"}function photo(g){return g.image_url?'<img src="'+esc(g.image_url)+'" alt="'+esc(g.title)+'" loading="lazy">':'<div class="gift-art"><span>'+giftEmoji(g)+'</span></div>'}
-function card(g){return '<article class="product"><div class="cover" onclick="openProduct('+g.id+')">'+photo(g)+'<span class="stocktag">В НАЛИЧИИ · '+g.stock+'</span></div><div class="productbody"><h3>'+esc(g.title)+'</h3><div class="desc">'+esc(g.description)+'</div><div class="price"><b>'+g.price_stars+' ✦</b><span class="muted">VECTOR PICK</span></div><button class="smallbtn" onclick="openProduct('+g.id+')">Подробнее</button></div></article>'}
-function renderFeatured(){var items=allItems.slice(0,4);document.getElementById("featured").innerHTML=items.length?items.map(card).join(""):'<div class="panel muted">Коллекция скоро появится — новые подарки уже готовятся.</div>';document.getElementById("homeCount").textContent=allItems.length+" позиций"}
-function categories(){var names=["Все"];allItems.forEach(function(g){var t=(g.title||"").toLowerCase();var n=t.indexOf("nft")>=0?"NFT":t.indexOf("роз")>=0?"Цветы":t.indexOf("мишка")>=0?"Игрушки":"Подарки";if(names.indexOf(n)<0)names.push(n)});document.getElementById("chips").innerHTML=names.map(function(n){return '<button type="button" class="chip '+(n===activeCategory?"active":"")+'" data-category="'+n+'">'+n+'</button>'}).join("");document.getElementById("chips").querySelectorAll("[data-category]").forEach(function(b){b.addEventListener("click",function(){setCategory(b.getAttribute("data-category"))})})}
+function giftEmoji(g){var t=(g.title||"").toLowerCase();if(t.indexOf("мишка")>=0||t.indexOf("игруш")>=0)return "🎁";if(t.indexOf("цвет")>=0||t.indexOf("роз")>=0||t.indexOf("букет")>=0)return "✿";if(t.indexOf("звезд")>=0)return "⭐";if(t.indexOf("серд")>=0)return "💎";if(t.indexOf("nft")>=0||t.indexOf("цифр")>=0)return "💎";if(t.indexOf("торт")>=0)return "💎";if(t.indexOf("рак")>=0)return "💎";return "🎁"}function photo(g){if(!g.image_url)return '<div class="gift-art"><span>'+giftEmoji(g)+'</span></div>';var url=esc(g.image_url);var fmt=g.telegram_sticker_format||'static';if(fmt==='animated')return '<div class="gift-live" id="gift-live-'+g.id+'" data-sticker="'+url+'"><span>'+giftEmoji(g)+'</span></div>';if(fmt==='video')return '<video class="gift-live" src="'+url+'" autoplay loop muted playsinline preload="metadata"></video>';return '<img src="'+url+'" alt="'+esc(g.title)+'" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement(\'span\'),{textContent:\'🎁\'}))">';}
+function startLiveStickers(){document.querySelectorAll('.gift-live[data-sticker]').forEach(function(el){if(el.dataset.loaded)return;el.dataset.loaded='1';if(window.lottie){window.lottie.loadAnimation({container:el,renderer:'svg',loop:true,autoplay:true,path:el.dataset.sticker,rendererSettings:{preserveAspectRatio:'xMidYMid meet'}})}else{el.textContent='🎁'}})}
+function card(g){return '<article class="product"><div class="cover" onclick="openProduct('+g.id+')">'+photo(g)+'<span class="stocktag">В НАЛИЧИИ · '+g.stock+'</span></div><div class="productbody"><h3>'+esc(g.title)+'</h3><div class="desc">'+esc(g.description)+'</div><div class="price"><b>'+g.price_stars+' ⭐</b><span class="muted">VECTOR PICK</span></div><button class="smallbtn" onclick="openProduct('+g.id+')">Подробнее</button></div></article>'}
+function renderFeatured(){var items=allItems.slice(0,4);document.getElementById("featured").innerHTML=items.length🆘items.map(card).join(""):'<div class="panel muted">Коллекция скоро появится — новые подарки уже готовятся.</div>';document.getElementById("homeCount").textContent=allItems.length+" позиций"}
+function categories(){var names=["Все"];allItems.forEach(function(g){var t=(g.title||"").toLowerCase();var n=t.indexOf("nft")>=0🆘"NFT":t.indexOf("роз")>=0🆘"Цветы":t.indexOf("мишка")>=0🆘"Игрушки":"Подарки";if(names.indexOf(n)<0)names.push(n)});document.getElementById("chips").innerHTML=names.map(function(n){return '<button type="button" class="chip '+(n===activeCategory🆘"active":"")+'" data-category="'+n+'">'+n+'</button>'}).join("");document.getElementById("chips").querySelectorAll("[data-category]").forEach(function(b){b.addEventListener("click",function(){setCategory(b.getAttribute("data-category"))})})}
 function setCategory(n){activeCategory=n;categories();renderCatalog()}
-function renderCatalog(){var q=(document.getElementById("search").value||"").toLowerCase();var list=allItems.filter(function(g){var category=(g.title||"").toLowerCase().indexOf("nft")>=0?"NFT":(g.title||"").toLowerCase().indexOf("роз")>=0?"Цветы":(g.title||"").toLowerCase().indexOf("мишка")>=0?"Игрушки":"Подарки";return (activeCategory==="Все"||category===activeCategory)&&((g.title+" "+g.description).toLowerCase().indexOf(q)>=0)});document.getElementById("count").textContent=list.length+" товаров";document.getElementById("catalog").innerHTML=list.length?list.map(card).join(""):'<div class="panel muted">Ничего не найдено. Попробуй изменить запрос или категорию.</div>'}
+function renderCatalog(){var q=(document.getElementById("search").value||"").toLowerCase();var list=allItems.filter(function(g){var category=(g.title||"").toLowerCase().indexOf("nft")>=0🆘"NFT":(g.title||"").toLowerCase().indexOf("роз")>=0🆘"Цветы":(g.title||"").toLowerCase().indexOf("мишка")>=0🆘"Игрушки":"Подарки";return (activeCategory==="Все"||category===activeCategory)&&((g.title+" "+g.description).toLowerCase().indexOf(q)>=0)});document.getElementById("count").textContent=list.length+" товаров";document.getElementById("catalog").innerHTML=list.length🆘list.map(card).join(""):'<div class="panel muted">Ничего не найдено. Попробуй изменить запрос или категорию.</div>'}
 document.getElementById("search").addEventListener("input",renderCatalog);
-function openProduct(id){var g=allItems.find(function(x){return x.id===id});if(!g)return;document.getElementById("modalBody").innerHTML='<div class="modalcover">'+photo(g)+'</div><div class="eyebrow">VECTOR COLLECTION</div><h2>'+esc(g.title)+'</h2><p class="muted" style="line-height:1.6">'+esc(g.description||"Подарок из коллекции VECTOR GIFTS.")+'</p><div class="row" style="margin:18px 0"><b>'+g.price_stars+' ✦</b><span class="muted">В наличии: '+g.stock+'</span></div><button class="primary" style="width:100%" onclick="addCart('+g.id+');closeModal()">Добавить в корзину</button><button class="smallbtn dark" style="margin-top:8px" onclick="closeModal()">Закрыть</button>';document.getElementById("modal").classList.add("show")}
+function openProduct(id){var g=allItems.find(function(x){return x.id===id});if(!g)return;document.getElementById("modalBody").innerHTML='<div class="modalcover">'+photo(g)+'</div><div class="eyebrow">VECTOR COLLECTION</div><h2>'+esc(g.title)+'</h2><p class="muted" style="line-height:1.6">'+esc(g.description||"Подарок из коллекции VECTOR GIFTS.")+'</p><div class="row" style="margin:18px 0"><b>'+g.price_stars+' ⭐</b><span class="muted">В наличии: '+g.stock+'</span></div><button class="primary" style="width:100%" onclick="addCart('+g.id+');closeModal()">Добавить в корзину</button><button class="smallbtn dark" style="margin-top:8px" onclick="closeModal()">Закрыть</button>';document.getElementById("modal").classList.add("show")}
 function closeModal(){document.getElementById("modal").classList.remove("show")}
 function addCart(id){cart[id]=1;renderCart();statusEl.textContent="Добавлено в корзину";if(tg&&tg.HapticFeedback)tg.HapticFeedback.impactOccurred("light")}
 function changeQty(id,delta){if(delta<0)delete cart[id];else cart[id]=1;renderCart()}
-function renderCart(){var ids=Object.keys(cart);var total=0,count=0;var html=ids.map(function(id){var g=allItems.find(function(x){return x.id===Number(id)});if(!g)return"";total+=g.price_stars*cart[id];count+=cart[id];return '<div class="listrow"><div class="row"><div><b>'+esc(g.title)+'</b><div class="muted">'+g.price_stars+' ✦ · обмен с баланса</div></div><button class="chip" onclick="changeQty('+id+',-1)">Убрать</button></div></div>'}).join("");document.getElementById("cartItems").innerHTML=html||'<div class="muted">Корзина пока пуста. Выбери что-нибудь в каталоге.</div>';document.getElementById("cartTotal").textContent=total+" ✦";document.getElementById("cartCount").textContent=count+" товаров";document.getElementById("navCart").textContent=count}
-async function submitCart(){var ids=Object.keys(cart);if(!ids.length){statusEl.textContent="Сначала добавь товары в корзину.";return}var sent=0;try{for(var i=0;i<ids.length;i++){for(var j=0;j<cart[ids[i]];j++){await api("/api/miniapp/request","POST",{gift_id:Number(ids[i])});sent++}}}catch(e){statusEl.textContent=(e.message||"Не удалось оформить обмен.")+(sent?" Уже создано заявок: "+sent+". ":" ")+"Проверь историю заявок.";await loadProfileStats();await loadOrders();return}cart={};renderCart();await loadProfileStats();await loadOrders();statusEl.textContent="Обмен оформлен! Звёзды списаны, заявка отправлена администратору.";showView("profile")}
-function loadOrders(){if(!initData)return;api("/api/miniapp/orders").then(function(d){document.getElementById("orders").innerHTML=d.requests.length?d.requests.map(function(r){return '<div class="listrow"><div class="row"><b>'+esc(r.title)+'</b><span class="badge">'+esc(r.status_label)+'</span></div><div class="muted">Заявка #'+r.id+'</div></div>'}).join(""):'<div class="muted">Заявок пока нет.</div>'}).catch(function(e){document.getElementById("orders").textContent=e.message})}
+function renderCart(){var ids=Object.keys(cart);var total=0,count=0;var html=ids.map(function(id){var g=allItems.find(function(x){return x.id===Number(id)});if(!g)return"";total+=g.price_stars*cart[id];count+=cart[id];return '<div class="listrow"><div class="row"><div><b>'+esc(g.title)+'</b><div class="muted">'+g.price_stars+' ⭐ · обмен с баланса</div></div><button class="chip" onclick="changeQty('+id+',-1)">Убрать</button></div></div>'}).join("");document.getElementById("cartItems").innerHTML=html||'<div class="muted">Корзина пока пуста. Выбери что-нибудь в каталоге.</div>';document.getElementById("cartTotal").textContent=total+" ⭐";document.getElementById("cartCount").textContent=count+" товаров";document.getElementById("navCart").textContent=count}
+async function submitCart(){var ids=Object.keys(cart);if(!ids.length){statusEl.textContent="Сначала добавь товары в корзину.";return}var sent=0;try{for(var i=0;i<ids.length;i++){for(var j=0;j<cart[ids[i]];j++){await api("/api/miniapp/request","POST",{gift_id:Number(ids[i])});sent++}}}catch(e){statusEl.textContent=(e.message||"Не удалось оформить обмен.")+(sent🆘" Уже создано заявок: "+sent+". ":" ")+"Проверь историю заявок.";await loadProfileStats();await loadOrders();return}cart={};renderCart();await loadProfileStats();await loadOrders();statusEl.textContent="Обмен оформлен! Звёзды списаны, заявка отправлена администратору.";showView("profile")}
+function loadOrders(){if(!initData)return;api("/api/miniapp/orders").then(function(d){document.getElementById("orders").innerHTML=d.requests.length🆘d.requests.map(function(r){return '<div class="listrow"><div class="row"><b>'+esc(r.title)+'</b><span class="badge">'+esc(r.status_label)+'</span></div><div class="muted">Заявка #'+r.id+'</div></div>'}).join(""):'<div class="muted">Заявок пока нет.</div>'}).catch(function(e){document.getElementById("orders").textContent=e.message})}
 function loadProfileStats(){if(!initData)return;api("/api/miniapp/engagement").then(function(d){document.getElementById("profilePoints").textContent=d.points;document.getElementById("profileInvited").textContent=d.invited;document.getElementById("refLink").value=d.referral_link}).catch(function(e){statusEl.textContent=e.message})}
-function premiumInfo(plan){statusEl.textContent=plan+" будет доступен после подключения официальной оплаты. Сейчас списаний нет."}function previewPremiumTheme(theme){document.body.classList.remove("premium-blue","premium-silver");if(theme==="blue")document.body.classList.add("premium-blue");if(theme==="silver")document.body.classList.add("premium-silver");statusEl.textContent=theme==="reset"?"Оформление сброшено":"Предпросмотр темы включён"}
+function premiumInfo(plan){statusEl.textContent=plan+" будет доступен после подключения официальной оплаты. Сейчас списаний нет."}function previewPremiumTheme(theme){document.body.classList.remove("premium-blue","premium-silver");if(theme==="blue")document.body.classList.add("premium-blue");if(theme==="silver")document.body.classList.add("premium-silver");statusEl.textContent=theme==="reset"🆘"Оформление сброшено":"Предпросмотр темы включён"}
 function copyReferral(){var el=document.getElementById("refLink");el.select();el.setSelectionRange(0,99999);try{document.execCommand("copy");statusEl.textContent="Ссылка скопирована"}catch(e){statusEl.textContent="Выдели ссылку и скопируй её вручную"}}
 
 function editGift(id){var g=adminGifts.find(function(x){return x.id===id});if(!g)return;document.getElementById("giftId").value=g.id;document.getElementById("giftName").value=g.title;document.getElementById("giftDesc").value=g.description;document.getElementById("giftPrice").value=g.price_stars;document.getElementById("giftStock").value=g.stock;document.getElementById("giftImage").value=g.image_url;document.getElementById("giftActive").checked=g.active;document.getElementById("formTitle").textContent="Редактировать #"+g.id;showView("admin");window.scrollTo(0,0)}
 function setRequest(id,s){api("/api/miniapp/admin/requests/"+id,"POST",{status:s}).then(loadAdmin).catch(function(e){statusEl.textContent=e.message})}
-var adminGifts=[];function loadAdmin(){return Promise.all([api("/api/miniapp/admin"),api("/api/miniapp/admin/stats")]).then(function(all){var d=all[0],st=all[1];adminGifts=d.gifts;var h='<div class="adminstats"><div class="adminstat"><b>'+st.users+'</b><span>Пользователи</span></div><div class="adminstat"><b>'+st.case_opens+'</b><span>Открытия кейса</span></div><div class="adminstat"><b>'+st.referrals+'</b><span>Приглашения</span></div><div class="adminstat"><b>'+st.pending+'</b><span>Заявки ожидают</span></div></div><div class="adminitem"><b>Рекламная статистика</b><p class="muted">Пока доступны фактические показатели проекта: аудитория, открытия кейса, приглашения и заявки. Показы и клики рекламы начнут считаться после запуска рекламных размещений.</p><div class="muted">Всего заявок: '+st.requests+' · Участников кейса: '+st.case_users+' · Товаров: '+st.gifts+' · Звёзд на балансах: '+st.virtual_points+'</div></div><h4>Заявки</h4>';h+=d.requests.length?d.requests.map(function(r){return '<div class="adminitem"><b>#'+r.id+" · "+esc(r.title)+'</b><div class="muted">ID '+r.telegram_id+" · "+esc(r.status)+'</div>'+(r.status==="pending"?'<div class="actions"><button class="smallbtn" onclick="setRequest('+r.id+',&quot;approved&quot;)">Одобрить</button><button class="smallbtn dark" onclick="setRequest('+r.id+',&quot;rejected&quot;)">Отклонить</button></div>':r.status==="approved"?'<button class="smallbtn" onclick="setRequest('+r.id+',&quot;delivered&quot;)">Выдано</button>':"")+"</div>"}).join(""):'<div class="muted">Заявок пока нет</div>';h+="<h4>Товары</h4>";h+=d.gifts.map(function(g){return '<div class="adminitem"><div class="row"><b>'+esc(g.title)+'</b><span class="badge">'+(g.active?"Активен":"Скрыт")+'</span></div><div class="muted">'+g.price_stars+' ✦ · остаток '+g.stock+'</div><button class="smallbtn dark" style="margin-top:8px" onclick="editGift('+g.id+')">Изменить</button></div>'}).join("");document.getElementById("adminData").innerHTML=h})}
+var adminGifts=[];function loadAdmin(){return Promise.all([api("/api/miniapp/admin"),api("/api/miniapp/admin/stats")]).then(function(all){var d=all[0],st=all[1];adminGifts=d.gifts;var h='<div class="adminstats"><div class="adminstat"><b>'+st.users+'</b><span>Пользователи</span></div><div class="adminstat"><b>'+st.case_opens+'</b><span>Открытия кейса</span></div><div class="adminstat"><b>'+st.referrals+'</b><span>Приглашения</span></div><div class="adminstat"><b>'+st.pending+'</b><span>Заявки ожидают</span></div></div><div class="adminitem"><b>Рекламная статистика</b><p class="muted">Пока доступны фактические показатели проекта: аудитория, открытия кейса, приглашения и заявки. Показы и клики рекламы начнут считаться после запуска рекламных размещений.</p><div class="muted">Всего заявок: '+st.requests+' · Участников кейса: '+st.case_users+' · Товаров: '+st.gifts+' · Звёзд на балансах: '+st.virtual_points+'</div></div><h4>Заявки</h4>';h+=d.requests.length🆘d.requests.map(function(r){return '<div class="adminitem"><b>#'+r.id+" · "+esc(r.title)+'</b><div class="muted">ID '+r.telegram_id+" · "+esc(r.status)+'</div>'+(r.status==="pending"🆘'<div class="actions"><button class="smallbtn" onclick="setRequest('+r.id+',&quot;approved&quot;)">Одобрить</button><button class="smallbtn dark" onclick="setRequest('+r.id+',&quot;rejected&quot;)">Отклонить</button></div>':r.status==="approved"🆘'<button class="smallbtn" onclick="setRequest('+r.id+',&quot;delivered&quot;)">Выдано</button>':"")+"</div>"}).join(""):'<div class="muted">Заявок пока нет</div>';h+="<h4>Товары</h4>";h+=d.gifts.map(function(g){return '<div class="adminitem"><div class="row"><b>'+esc(g.title)+'</b><span class="badge">'+(g.active🆘"Активен":"Скрыт")+'</span></div><div class="muted">'+g.price_stars+' ⭐ · остаток '+g.stock+'</div><button class="smallbtn dark" style="margin-top:8px" onclick="editGift('+g.id+')">Изменить</button></div>'}).join("");document.getElementById("adminData").innerHTML=h})}
 document.getElementById("giftForm").addEventListener("submit",function(e){e.preventDefault();var p={id:Number(document.getElementById("giftId").value)||null,title:document.getElementById("giftName").value,description:document.getElementById("giftDesc").value,price_stars:Number(document.getElementById("giftPrice").value),stock:Number(document.getElementById("giftStock").value),image_url:document.getElementById("giftImage").value,active:document.getElementById("giftActive").checked};api("/api/miniapp/admin/gifts","POST",p).then(function(){e.target.reset();document.getElementById("giftId").value="";document.getElementById("giftPrice").value=13;return refresh()}).catch(function(err){statusEl.textContent=err.message})});
 async function refresh(){var d=await api("/api/miniapp/catalog");allItems=d.items;renderFeatured();categories();renderCatalog();renderCart();if(isOwner)await loadAdmin()}
-async function init(){if(!initData){statusEl.textContent="Не получены данные Telegram. Открой приложение кнопкой Web App в боте.";return}try{var me=await api("/api/miniapp/me");currentUser=me;isOwner=!!me.is_owner;document.getElementById("avatar").textContent=(me.first_name||"V").charAt(0).toUpperCase();document.getElementById("profileName").textContent=me.first_name||"Пользователь";document.getElementById("profileId").textContent="Участник VECTOR GIFTS · ID "+me.id;document.getElementById("profileAvatar").textContent=(me.first_name||"V").trim().charAt(0).toUpperCase();await refresh();loadProfileStats();if(isOwner){var b=document.createElement("button");b.className="primary";b.type="button";b.style.width="100%";b.style.margin="12px 0";b.textContent="⚙ Открыть админ-панель";b.onclick=function(){showView("admin")};document.getElementById("profileView").appendChild(b)}statusEl.textContent="Магазин подключён · "+(isOwner?"режим владельца":"добро пожаловать")}catch(e){statusEl.textContent=e.message}}
+async function init(){if(!initData){statusEl.textContent="Не получены данные Telegram. Открой приложение кнопкой Web App в боте.";return}try{var me=await api("/api/miniapp/me");currentUser=me;isOwner=!!me.is_owner;document.getElementById("avatar").textContent=(me.first_name||"V").charAt(0).toUpperCase();document.getElementById("profileName").textContent=me.first_name||"Пользователь";document.getElementById("profileId").textContent="Участник VECTOR GIFTS · ID "+me.id;document.getElementById("profileAvatar").textContent=(me.first_name||"V").trim().charAt(0).toUpperCase();await refresh();loadProfileStats();if(isOwner){var b=document.createElement("button");b.className="primary";b.type="button";b.style.width="100%";b.style.margin="12px 0";b.textContent="⚙️ Открыть админ-панель";b.onclick=function(){showView("admin")};document.getElementById("profileView").appendChild(b)}statusEl.textContent="Магазин подключён · "+(isOwner🆘"режим владельца":"добро пожаловать")}catch(e){statusEl.textContent=e.message}}
 init();
 </script></body></html>"""
 
@@ -1677,6 +1679,7 @@ async def sync_telegram_gifts_to_catalog():
                     "price_stars": internal_price,
                     "image_url": f"/api/telegram-gifts/{gift_id}/image",
                     "telegram_sticker_file_id": tg_gift.sticker.file_id,
+                    "telegram_sticker_format": str(getattr(getattr(tg_gift.sticker, "format", "static"), "value", getattr(tg_gift.sticker, "format", "static"))),
                     "active": True,
                 }
                 if item is None:
@@ -1706,6 +1709,8 @@ async def lifespan(app: FastAPI):
             await conn.execute(text("ALTER TABLE gift_items ADD COLUMN telegram_gift_id VARCHAR(128)"))
         if "telegram_sticker_file_id" not in columns:
             await conn.execute(text("ALTER TABLE gift_items ADD COLUMN telegram_sticker_file_id VARCHAR(512) NOT NULL DEFAULT ''"))
+        if "telegram_sticker_format" not in columns:
+            await conn.execute(text("ALTER TABLE gift_items ADD COLUMN telegram_sticker_format VARCHAR(16) NOT NULL DEFAULT 'static'"))
         request_columns = await conn.run_sync(lambda sync_conn: [c["name"] for c in inspect(sync_conn).get_columns("gift_requests")])
         if "charged_stars" not in request_columns:
             await conn.execute(text("ALTER TABLE gift_requests ADD COLUMN charged_stars INTEGER NOT NULL DEFAULT 0"))
@@ -1780,15 +1785,26 @@ async def telegram_gift_image(gift_id: str):
     async with Session() as session:
         item = await session.scalar(select(GiftItem).where(GiftItem.telegram_gift_id == gift_id))
         file_id = item.telegram_sticker_file_id if item else ""
+        sticker_format = item.telegram_sticker_format if item else "static"
     if not file_id:
         raise HTTPException(status_code=404, detail="Gift sticker not found.")
     try:
+        file = await bot.get_file(file_id)
+        path = (file.file_path or "").lower()
         buffer = io.BytesIO()
         await bot.download(file_id, destination=buffer)
         data = buffer.getvalue()
         if not data:
             raise RuntimeError("Empty Telegram sticker file")
-        return Response(content=data, media_type="image/webp", headers={"Cache-Control": "public, max-age=3600"})
+        headers = {"Cache-Control": "public, max-age=3600"}
+        if sticker_format == "animated" or path.endswith(".tgs"):
+            data = gzip.decompress(data)
+            return Response(content=data, media_type="application/json", headers=headers)
+        if sticker_format == "video" or path.endswith(".webm"):
+            return Response(content=data, media_type="video/webm", headers={**headers, "Accept-Ranges": "bytes"})
+        if path.endswith(".png"):
+            return Response(content=data, media_type="image/png", headers=headers)
+        return Response(content=data, media_type="image/webp", headers=headers)
     except Exception:
         log.exception("Could not load Telegram gift sticker %s", gift_id)
         raise HTTPException(status_code=502, detail="Could not load Telegram gift sticker.")
@@ -1878,7 +1894,7 @@ async def miniapp_engagement(tg_user: dict = Depends(miniapp_user)):
         invited = await session.scalar(select(func.count(ReferralAttribution.referred_id)).where(ReferralAttribution.referrer_id == user_id)) or 0
     username = BOT_USERNAME
     return {"points": points, "invited": invited,
-            "referral_link": f"https://t.me/{escape(username)}?start=ref_{user_id}"}
+            "referral_link": f"https://t.me/{escape(username)}🆘start=ref_{user_id}"}
 
 
 @app.get("/api/miniapp/catalog")
@@ -1902,7 +1918,7 @@ async def miniapp_request(payload: MiniAppRequestPayload, tg_user: dict = Depend
                 profile = await session.get(CaseProfile, user_id)
                 balance = profile.points if profile else 0
                 if balance < item.price_stars:
-                    raise HTTPException(status_code=409, detail=f"Недостаточно звёзд. Нужно: {item.price_stars} ✦, у тебя: {balance} ✦.")
+                    raise HTTPException(status_code=409, detail=f"Недостаточно звёзд. Нужно: {item.price_stars} ⭐, у тебя: {balance} ⭐.")
                 existing = await session.scalar(select(GiftRequest).where(
                     GiftRequest.telegram_id == user_id, GiftRequest.gift_id == item.id
                 ).with_for_update())
@@ -1927,7 +1943,7 @@ async def miniapp_request(payload: MiniAppRequestPayload, tg_user: dict = Depend
             raise HTTPException(status_code=409, detail="Заявка уже существует. Проверь историю обменов.")
     if bot:
         try:
-            await bot.send_message(OWNER_ID, f"◇ <b>Новая заявка на обмен</b>\nЗаявка #{request_id}\nПользователь: <code>{user_id}</code>\nПодарок: {escape(item.title)}\nСписано: ✦ {item.price_stars}")
+            await bot.send_message(OWNER_ID, f"🎁 <b>Новая заявка на обмен</b>\nЗаявка #{request_id}\nПользователь: <code>{user_id}</code>\nПодарок: {escape(item.title)}\nСписано: ⭐ {item.price_stars}")
         except Exception:
             log.warning("Could not notify owner about exchange request %s", request_id)
     return {"ok": True, "request_id": request_id, "balance": new_balance, "charged": item.price_stars}
@@ -2016,7 +2032,7 @@ async def landing():
     link = f"https://t.me/{escape(BOT_USERNAME)}"
     return HTMLResponse(f"""<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VECTOR GIFTS</title><style>
 *{{box-sizing:border-box}}body{{margin:0;background:#08090b;color:#f2f3f4;font-family:Inter,Arial,sans-serif}}main{{max-width:1180px;margin:auto;padding:28px}}header{{display:flex;justify-content:space-between;align-items:center;margin:10px 0 30px;padding-bottom:22px;border-bottom:1px solid #292c30}}.brand{{font-weight:900;letter-spacing:.24em;font-size:14px}}.muted{{color:#9298a0;font-size:13px}}.stats{{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:13px}}.card{{background:linear-gradient(145deg,#17191c,#101113);border:1px solid #2d3034;border-radius:18px;padding:22px;margin-bottom:16px;box-shadow:0 12px 35px #0002}}.num{{font-size:34px;font-weight:800;margin-top:9px;letter-spacing:-.04em}}h2{{font-size:16px;letter-spacing:.01em;margin:0 0 18px}}table{{width:100%;border-collapse:collapse;font-size:14px;min-width:560px}}th,td{{padding:13px 10px;text-align:left;border-bottom:1px solid #292c30;vertical-align:middle}}th{{color:#a1a6ad;font-size:11px;text-transform:uppercase;letter-spacing:.1em}}td{{color:#e0e2e5}}tr:last-child td{{border-bottom:0}}input,textarea{{padding:13px 14px;background:#0c0e10;color:#f5f5f5;border:1px solid #383c42;border-radius:10px;width:100%;margin:8px 0 15px;font:inherit;outline:none}}input:focus,textarea:focus{{border-color:#aeb4bd;box-shadow:0 0 0 3px #ffffff10}}label{{color:#b8bdc4;font-size:13px}}button{{background:#e5e7e9;color:#111316;border:0;border-radius:9px;padding:10px 14px;cursor:pointer;margin:2px;font-weight:700;transition:.18s}}button:hover{{background:#fff;transform:translateY(-1px)}}button.light{{background:#292d32;color:#e4e6e9}}button.light:hover{{background:#3a3f46}}.scroll{{overflow:auto;border:1px solid #292c30;border-radius:12px}}.card .muted{{letter-spacing:.03em}}.card>form{{max-width:650px}}.card>form button{{margin-top:2px}}p.muted{{padding:10px 2px 25px;line-height:1.7}}@media(max-width:600px){{main{{padding:17px}}header{{gap:14px}}.card{{padding:17px}}}}
-</style></head><body><main class="wrap"><nav><div class="logo">VECTOR</div><a class="pill" href="{link}">Telegram ◆</a></nav><section class="hero"><div class="eyebrow">VECTOR / GIFTS</div><h1>Gifts.<br>Made special.</h1><p>Автоматическая выдача Telegram Gifts победителям публичных розыгрышей.</p><a class="cta" href="{link}">Открыть Telegram ◆</a></section><section class="grid"><article class="tile"><span>◇</span><b>Gift Catalog</b><p>Просмотр доступных позиций и бесплатная заявка.</p></article><article class="tile"><span>▤</span><b>My Requests</b><p>Статус каждой заявки в Telegram.</p></article><article class="tile"><span>◆</span><b>Admin Review</b><p>Ручная проверка наличия и подтверждение.</p></article></section><footer>VECTOR GIFTS · No paid openings, wagers, or random prize draws.</footer></main></body></html>""")
+</style></head><body><main class="wrap"><nav><div class="logo">VECTOR</div><a class="pill" href="{link}">Telegram 💎</a></nav><section class="hero"><div class="eyebrow">VECTOR / GIFTS</div><h1>Gifts.<br>Made special.</h1><p>Автоматическая выдача Telegram Gifts победителям публичных розыгрышей.</p><a class="cta" href="{link}">Открыть Telegram 💎</a></section><section class="grid"><article class="tile"><span>🎁</span><b>Gift Catalog</b><p>Просмотр доступных позиций и бесплатная заявка.</p></article><article class="tile"><span>📦</span><b>My Requests</b><p>Статус каждой заявки в Telegram.</p></article><article class="tile"><span>💎</span><b>Admin Review</b><p>Ручная проверка наличия и подтверждение.</p></article></section><footer>VECTOR GIFTS · No paid openings, wagers, or random prize draws.</footer></main></body></html>""")
 
 
 @app.get("/admin", response_class=HTMLResponse)
@@ -2104,9 +2120,9 @@ async def update_request(request_id: int, new_status: str):
             req.status = new_status
     if bot and user_id:
         messages = {
-            "approved": f"✓ Заявка #{request_id} одобрена. Подарок «{gift_title}» готовится к выдаче.",
-            "rejected": f"↶ Заявка #{request_id} отклонена. Возвращено ✦ {refunded} на баланс.",
-            "delivered": f"✧ Подарок «{gift_title}» по заявке #{request_id} отмечен как выданный!"
+            "approved": f"✅ Заявка #{request_id} одобрена. Подарок «{gift_title}» готовится к выдаче.",
+            "rejected": f"↩️ Заявка #{request_id} отклонена. Возвращено ⭐ {refunded} на баланс.",
+            "delivered": f"✨ Подарок «{gift_title}» по заявке #{request_id} отмечен как выданный!"
         }
         try:
             await bot.send_message(user_id, messages[new_status])
