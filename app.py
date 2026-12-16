@@ -4,6 +4,7 @@ import hmac
 import logging
 import os
 import json
+import io
 import time
 from types import SimpleNamespace
 from urllib.parse import parse_qsl
@@ -18,7 +19,7 @@ from aiogram.enums import ParseMode
 from aiogram.filters import Command, CommandStart
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, KeyboardButton, MenuButtonWebApp, Message, ReplyKeyboardMarkup, Update, WebAppInfo
 from fastapi import Depends, FastAPI, Form, Header, HTTPException, Request as FastAPIRequest, status
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from pydantic import BaseModel
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, UniqueConstraint, func, select, inspect, text
@@ -103,6 +104,8 @@ class GiftItem(Base):
     stock: Mapped[int] = mapped_column(Integer, default=0)
     price_stars: Mapped[int] = mapped_column(Integer, default=13)
     image_url: Mapped[str] = mapped_column(String(1000), default="")
+    telegram_gift_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    telegram_sticker_file_id: Mapped[str] = mapped_column(String(512), default="")
     active: Mapped[bool] = mapped_column(Boolean, default=True)
 
 
@@ -1635,6 +1638,59 @@ def csrf_valid(token: str) -> bool:
                for m in (current, current - 1))
 
 
+TELEGRAM_CATALOG_GIFTS = {
+    "5170145012310081615": 15,
+    "5170233102089322756": 15,
+    "5170250947678437525": 25,
+    "5168103777563050263": 25,
+    "5170144170496491616": 50,
+    "5170314324215857265": 50,
+    "5170564780938756245": 50,
+    "5168043875654172773": 100,
+    "5170690322832818290": 100,
+    "5170521118301225164": 100,
+    "6028601630662853006": 50,
+}
+
+
+async def sync_telegram_gifts_to_catalog():
+    if not bot:
+        return
+    try:
+        available = await bot.get_available_gifts()
+        by_id = {gift.id: gift for gift in available.gifts}
+        added_or_updated = 0
+        async with Session() as session:
+            for index, (gift_id, internal_price) in enumerate(TELEGRAM_CATALOG_GIFTS.items(), start=1):
+                tg_gift = by_id.get(gift_id)
+                if tg_gift is None or not getattr(tg_gift, "sticker", None):
+                    log.warning("Telegram Gift %s is not currently available; skipped catalog sync", gift_id)
+                    continue
+                item = await session.scalar(select(GiftItem).where(GiftItem.telegram_gift_id == gift_id))
+                stock = getattr(tg_gift, "remaining_count", None)
+                if stock is None:
+                    stock = 10000
+                values = {
+                    "title": f"Telegram Gift #{index}",
+                    "description": f"Оригинальный Telegram Gift. ID: {gift_id}. Обмен за внутренние Звёзды; выдача после проверки администратором.",
+                    "stock": max(0, int(stock)),
+                    "price_stars": internal_price,
+                    "image_url": f"/api/telegram-gifts/{gift_id}/image",
+                    "telegram_sticker_file_id": tg_gift.sticker.file_id,
+                    "active": True,
+                }
+                if item is None:
+                    session.add(GiftItem(telegram_gift_id=gift_id, **values))
+                else:
+                    for key, value in values.items():
+                        setattr(item, key, value)
+                added_or_updated += 1
+            await session.commit()
+        log.info("Telegram gift catalog synced: %s entries", added_or_updated)
+    except Exception:
+        log.exception("Could not sync Telegram gifts into catalog")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global bot, WEBHOOK_ACTIVE
@@ -1646,6 +1702,10 @@ async def lifespan(app: FastAPI):
             await conn.execute(text("ALTER TABLE gift_items ADD COLUMN price_stars INTEGER NOT NULL DEFAULT 13"))
         if "image_url" not in columns:
             await conn.execute(text("ALTER TABLE gift_items ADD COLUMN image_url VARCHAR(1000) NOT NULL DEFAULT ''"))
+        if "telegram_gift_id" not in columns:
+            await conn.execute(text("ALTER TABLE gift_items ADD COLUMN telegram_gift_id VARCHAR(128)"))
+        if "telegram_sticker_file_id" not in columns:
+            await conn.execute(text("ALTER TABLE gift_items ADD COLUMN telegram_sticker_file_id VARCHAR(512) NOT NULL DEFAULT ''"))
         request_columns = await conn.run_sync(lambda sync_conn: [c["name"] for c in inspect(sync_conn).get_columns("gift_requests")])
         if "charged_stars" not in request_columns:
             await conn.execute(text("ALTER TABLE gift_requests ADD COLUMN charged_stars INTEGER NOT NULL DEFAULT 0"))
@@ -1653,6 +1713,7 @@ async def lifespan(app: FastAPI):
         log.warning("TEMPORARY MODE: using ephemeral SQLite storage; data may be lost on redeploy or restart")
     if BOT_TOKEN and DATA_READY:
         bot = Bot(BOT_TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
+        await sync_telegram_gifts_to_catalog()
         try:
             await bot.set_chat_menu_button(menu_button=MenuButtonWebApp(text="VECTOR GIFTS", web_app=WebAppInfo(url=MINIAPP_URL)))
             log.info("Telegram Mini App menu button configured: %s", MINIAPP_URL)
@@ -1710,6 +1771,27 @@ async def telegram_webhook(
 @app.get("/miniapp", response_class=HTMLResponse)
 async def miniapp():
     return HTMLResponse(MINIAPP_HTML)
+
+
+@app.get("/api/telegram-gifts/{gift_id}/image")
+async def telegram_gift_image(gift_id: str):
+    if not bot:
+        raise HTTPException(status_code=503, detail="Telegram bot is not ready.")
+    async with Session() as session:
+        item = await session.scalar(select(GiftItem).where(GiftItem.telegram_gift_id == gift_id))
+        file_id = item.telegram_sticker_file_id if item else ""
+    if not file_id:
+        raise HTTPException(status_code=404, detail="Gift sticker not found.")
+    try:
+        buffer = io.BytesIO()
+        await bot.download(file_id, destination=buffer)
+        data = buffer.getvalue()
+        if not data:
+            raise RuntimeError("Empty Telegram sticker file")
+        return Response(content=data, media_type="image/webp", headers={"Cache-Control": "public, max-age=3600"})
+    except Exception:
+        log.exception("Could not load Telegram gift sticker %s", gift_id)
+        raise HTTPException(status_code=502, detail="Could not load Telegram gift sticker.")
 
 
 @app.get("/api/miniapp/me")
