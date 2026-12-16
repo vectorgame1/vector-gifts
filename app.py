@@ -1293,6 +1293,69 @@ header{max-width:1180px;margin:5px auto 22px}
 .premium-card{border-color:#48698d!important;background:radial-gradient(circle at 100% 0,#3b659255 0,transparent 48%),linear-gradient(145deg,#1a3048,#101c2a)!important}
 @media(min-width:900px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}.cover{height:240px!important}}
 @media(max-width:620px){main{padding-left:14px!important;padding-right:14px!important}.hero{min-height:245px;padding:24px 19px}.hero h1{font-size:39px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px}.productbody{padding:11px!important}.cover{height:145px!important}.profile-hero{padding:26px 15px 21px}.bottom{border-radius:16px 16px 0 0!important}}
+
+/* VECTOR GIFTS — BLUE PREMIUM DESIGN SYSTEM */
+:root{color-scheme:dark;--bg:#07111f;--panel:#101d2e;--panel2:#17283d;--line:#29415e;--muted:#91a7c2;--white:#f2f7ff;--accent:#8dbbff;--ice:#dcecff;--glow:rgba(78,150,255,.16)}
+html,body{min-height:100%;width:100%;background:#07111f!important;color:var(--white)!important;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important}
+body{background:radial-gradient(ellipse at 50% -18%,#1d3d62 0,transparent 48%),radial-gradient(ellipse at 100% 42%,#102b49 0,transparent 32%),#07111f!important}
+body:before,.snow-layer,.holiday-garland,.holiday-banner,.promo-grid,.livebar{display:none!important}
+main{width:100%!important;max-width:1120px!important;margin:0 auto!important;padding:calc(14px + env(safe-area-inset-top)) clamp(14px,3vw,30px) calc(112px + env(safe-area-inset-bottom))!important}
+header{margin:0 0 22px!important;padding:12px 0!important;border:0!important;border-bottom:1px solid #263d57!important;border-radius:0!important;background:transparent!important;box-shadow:none!important}
+.brand{font-size:16px!important;letter-spacing:.2em!important;color:#f2f7ff!important;background:none!important;-webkit-text-fill-color:#f2f7ff!important}
+.brand span{color:#8bbdff!important}
+.avatar{width:43px!important;height:43px!important;border-radius:15px!important;background:linear-gradient(145deg,#2c5685,#14243a)!important;border:1px solid #5b86b5!important;box-shadow:0 7px 22px #0005!important}
+.hero{position:relative;min-height:265px!important;padding:clamp(25px,5vw,46px)!important;margin:0 0 26px!important;border:1px solid #42648a!important;border-radius:28px!important;background:linear-gradient(120deg,#1c3d61 0%,#142a45 52%,#0d1b2e 100%)!important;box-shadow:0 24px 60px #0005,0 0 44px #3177bd18!important;animation:none!important}
+.hero:before{content:"";position:absolute;right:-75px;bottom:-140px;width:340px;height:340px;border-radius:50%;background:radial-gradient(circle,#8ccaff2b,transparent 68%)!important}
+.hero:after{content:"✧";display:block!important;position:absolute;right:clamp(18px,6vw,65px);top:25px;font-size:clamp(100px,17vw,190px)!important;color:#d9ecff19!important;animation:none!important}
+.hero .eyebrow{position:relative;z-index:1;color:#a9d0ff!important;letter-spacing:.2em}
+.hero h1{position:relative;z-index:1;max-width:650px;font-size:clamp(39px,7vw,68px)!important;line-height:.98!important;letter-spacing:-.065em!important;color:#f5f9ff;text-shadow:none!important}
+.hero p{position:relative;z-index:1;max-width:420px!important;color:#c0d2e7!important;font-size:14px!important;line-height:1.65}
+.primary,.smallbtn{min-height:45px!important;border:0!important;border-radius:13px!important;background:linear-gradient(115deg,#e5f1ff,#9fcaff)!important;color:#0b1a2c!important;font-weight:850!important;box-shadow:0 8px 22px #0003!important}
+.smallbtn.dark{background:#1b3049!important;color:#e5f1ff!important;border:1px solid #3c5878!important;box-shadow:none!important}
+.sectionhead{margin:27px 2px 14px!important}.sectionhead h2{font-size:21px!important;letter-spacing:-.04em!important}
+.grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:14px!important}
+.product{overflow:hidden!important;border:1px solid #2b4563!important;border-radius:21px!important;background:linear-gradient(155deg,#14253a,#0e1929)!important;box-shadow:0 12px 32px #0003!important;transition:transform .18s,border-color .18s!important}
+.product:active{transform:scale(.985)!important}
+.cover{height:clamp(145px,25vw,220px)!important;background:radial-gradient(circle at 50% 35%,#355b80,#172b43 65%,#102034)!important}
+.cover img,.modalcover img{width:100%;height:100%;object-fit:cover!important}
+.gift-art{width:100%;height:100%;display:grid;place-items:center;background:radial-gradient(circle at 50% 35%,#4777a4,#1a3552 60%,#102034)}
+.gift-art span{font-size:clamp(55px,9vw,88px);filter:drop-shadow(0 12px 14px #0007)}
+.stocktag{background:#0b1726eF!important;border:1px solid #476789!important;color:#dcecff!important}
+.productbody{padding:15px!important}.product h3{font-size:15px!important;letter-spacing:-.025em!important;color:#f2f7ff}
+.desc{min-height:32px;color:#9eb2ca!important;font-size:11px!important;line-height:1.5}
+.price{border-top:1px solid #2a405a!important;padding-top:11px!important}.price b{color:#e6f2ff!important;font-size:15px!important}
+.search,.field{background:#0c1929!important;border:1px solid #2d4663!important;border-radius:13px!important;color:#f4f8ff!important}
+.search:focus,.field:focus{border-color:#8dbbff!important;box-shadow:0 0 0 3px #8dbbff20!important}
+.chip{background:#12243a!important;border:1px solid #34516f!important;color:#c6d9ef!important}
+.chip.active{background:#dcecff!important;border-color:#dcecff!important;color:#102039!important;box-shadow:none!important}
+.panel{background:linear-gradient(145deg,#14253a,#0e1a2a)!important;border:1px solid #2c4562!important;border-radius:20px!important;box-shadow:0 14px 32px #0003!important}
+.notice{background:#102137!important;border:1px solid #2e4a68!important;color:#b9cce2!important;border-radius:15px!important}
+.badge{background:#1b3551!important;border:1px solid #42658a!important;color:#dcecff!important}
+.bottom{position:fixed!important;z-index:1000!important;left:0!important;right:0!important;bottom:0!important;width:100%!important;padding:9px max(12px,env(safe-area-inset-left)) calc(9px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-right))!important;background:#091522ed!important;border-top:1px solid #29415d!important;backdrop-filter:blur(22px)!important}
+.nav{width:100%!important;max-width:760px!important;margin:0 auto!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:5px!important}
+.nav button{min-width:0!important;min-height:55px!important;border-radius:14px!important;color:#8298b2!important;font-size:10px!important;gap:4px!important}
+.nav button b{font-size:20px!important}
+.nav button.active{background:#1a3049!important;color:#eff6ff!important}
+.nav button.active b{color:#9bc9ff!important;filter:none!important}
+.modalback{background:#020914c9!important;backdrop-filter:blur(7px)!important}
+.modal{background:linear-gradient(155deg,#172b43,#0d1929)!important;border:1px solid #3b5b7c!important;border-radius:26px 26px 0 0!important;box-shadow:0 -20px 70px #0008!important}
+.modalcover{background:radial-gradient(circle,#355a7e,#13263d)!important;border:1px solid #385878}
+#status{background:#102137!important;border:1px solid #2e4a68!important;border-radius:12px!important;color:#b9cce2!important;padding:10px 12px!important}
+.adminstat{background:#14263c!important;border:1px solid #304b69!important;border-radius:16px!important}
+.adminstat b{color:#c8e1ff!important}
+.adminitem{border-color:#2b425c!important}
+.case-roulette{background:#102137!important;border:1px solid #3b5d80!important;box-shadow:none!important}
+.roulette-card{background:#1a3049!important;border:1px solid #426184!important}
+.roulette-card.winner{background:#294b6d!important;border-color:#c7e4ff!important;box-shadow:0 0 25px #8dcaff55!important}
+.roulette-pointer{background:#d4eaff!important;box-shadow:0 0 12px #9dccff!important}
+.support-panel{background:linear-gradient(145deg,#18334f,#102137)!important;border-color:#3a5b7c!important}
+.listrow{border-color:#2a4059!important}
+#profileView .panel:first-of-type{border:1px solid #52769b!important;background:radial-gradient(ellipse at 90% 0%,#2c5276 0,transparent 48%),linear-gradient(145deg,#1a3552,#101d30)!important}
+#profileAvatar{width:82px!important;height:82px!important;display:grid;place-items:center;border-radius:25px!important;background:linear-gradient(145deg,#4c83b6,#1a3552)!important;border:2px solid #9bcaff!important;box-shadow:0 10px 28px #0005,0 0 24px #70baff25!important;font-size:32px!important}
+@media(min-width:760px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:18px!important}.cover{height:210px!important}.hero{min-height:300px!important}}
+@media(max-width:620px){main{padding-left:13px!important;padding-right:13px!important}.hero{min-height:240px!important;padding:25px 19px!important;border-radius:23px!important}.hero h1{font-size:41px!important}.grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}.cover{height:clamp(132px,42vw,178px)!important}.productbody{padding:11px!important}.product h3{font-size:13px!important}.nav button{font-size:9px!important}.nav button b{font-size:19px!important}}
+@media(max-width:360px){.grid{gap:8px!important}.productbody{padding:9px!important}.nav button{font-size:8px!important}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style></head>
 <body><div class="snow-layer" aria-hidden="true"><span>❄</span><span>✦</span><span>❄</span><span>✧</span><span>❄</span><span>✦</span><span>❄</span><span>✧</span></div><main>
 <header><div class="brand">VECTOR <span>/ GIFTS</span></div><div class="avatar" id="avatar">V</div></header><div class="holiday-garland" aria-hidden="true"></div>
