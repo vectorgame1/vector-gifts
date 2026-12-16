@@ -342,6 +342,7 @@ def sponsor_tasks_keyboard(links: list[str], callback_data: str = "check_case_su
 
 @router.message(Command("case"))
 async def open_free_case(message: Message):
+    await save_user(message.from_user)
     if not await check_required_subscriptions(message.from_user.id):
         keyboard = InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="Подписаться на @rangol_m", url="https://t.me/rangol_m")],
@@ -371,7 +372,7 @@ async def open_free_case(message: Message):
                 profile = CaseProfile(telegram_id=message.from_user.id, points=0, last_case_day="")
                 session.add(profile)
             if profile.last_case_day == today:
-                await message.answer("✦ <b>Сегодняшний кейс уже открыт</b>\\n\\nНовая попытка будет доступна завтра. Загляни в магазин или проверь свой баланс звёзд VECTOR.")
+                await message.answer("✦ <b>Сегодняшний кейс уже открыт</b>\n\nНовая попытка будет доступна завтра. Загляни в магазин или проверь свой баланс звёзд VECTOR.")
                 return
             session.add(CaseDailyClaim(telegram_id=message.from_user.id, day_key=today))
             await session.flush()
@@ -394,7 +395,7 @@ async def open_free_case(message: Message):
             await session.commit()
             total = profile.points
     except IntegrityError:
-        await message.answer("✦ <b>Сегодняшний кейс уже открыт</b>\\n\\nОдна бесплатная попытка доступна раз в день. Возвращайся завтра.")
+        await message.answer("✦ <b>Сегодняшний кейс уже открыт</b>\n\nОдна бесплатная попытка доступна раз в день. Возвращайся завтра.")
         return
     await message.answer(f"✦ <b>Результат VECTOR CASE</b>\n\nТвоя награда: <b>{escape(prize)}</b>\nБаланс: <b>⭐ {total} звёзд VECTOR</b>\n\n<i>Звёзды VECTOR — внутренние бонусные единицы проекта. Это не Telegram Stars, не деньги и не средство вывода или обмена. Следующий бесплатный кейс будет доступен завтра.</i>")
 
@@ -1267,6 +1268,8 @@ async def miniapp_check_sponsors(tg_user: dict = Depends(miniapp_user)):
 @app.post("/api/miniapp/case")
 async def miniapp_open_case(tg_user: dict = Depends(miniapp_user)):
     user_id = tg_user["id"]
+    await save_user(SimpleNamespace(id=user_id, username=tg_user.get("username"),
+                                    first_name=tg_user.get("first_name", "")))
     if not await check_required_subscriptions(user_id):
         raise HTTPException(status_code=403, detail="Сначала подпишись на @rangol_m и @vector_gifts, затем нажми «Открыть» ещё раз.")
     if PIARFLOW_ENABLED and PIARFLOW_API_KEY:
