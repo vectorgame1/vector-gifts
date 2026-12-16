@@ -39,6 +39,7 @@ if not MINIAPP_URL.endswith("/miniapp"):
     MINIAPP_URL += "/miniapp"
 APP_ENV = os.getenv("APP_ENV", "development")
 PIARFLOW_API_KEY = os.getenv("PIARFLOW_API_KEY", "").strip()
+PIARFLOW_ENABLED = os.getenv("PIARFLOW_ENABLED", "true").lower() == "true"
 PIARFLOW_API_URL = "https://piarflow.com/v1"
 PIARFLOW_PENDING: dict[int, list[str]] = {}
 # Temporary no-cost bootstrap mode: SQLite is ephemeral on Render and must not be used for important live data.
@@ -278,7 +279,7 @@ async def check_required_subscriptions(user_id: int) -> bool:
 
 
 async def piarflow_post(path: str, payload: dict) -> dict:
-    if not PIARFLOW_API_KEY:
+    if not PIARFLOW_ENABLED or not PIARFLOW_API_KEY:
         raise RuntimeError("PiarFlow API key не настроен в Render.")
 
     def _send():
@@ -340,7 +341,7 @@ async def open_free_case(message: Message):
         ])
         await message.answer("✦ <b>Доступ к ежедневному кейсу</b>\n\nСначала подпишись на оба канала проекта, затем нажми кнопку проверки.", reply_markup=keyboard)
         return
-    if PIARFLOW_API_KEY:
+    if PIARFLOW_ENABLED and PIARFLOW_API_KEY:
         try:
             sponsor_links = await piarflow_get_pending(message.from_user.id, message.chat.id)
         except Exception as exc:
