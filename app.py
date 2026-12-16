@@ -975,20 +975,51 @@ async def request_gift(callback: CallbackQuery):
     except ValueError:
         await callback.answer()
         return
-    async with Session() as session:
-        item = await session.get(GiftItem, gift_id)
-        if not item or not item.active or item.stock <= 0:
-            await callback.answer(tr(user.language, "unavailable"), show_alert=True)
-            return
-        session.add(GiftRequest(telegram_id=user.telegram_id, gift_id=gift_id))
+    try:
+        async with Session() as session:
+            async with session.begin():
+                item = await session.get(GiftItem, gift_id)
+                if not item or not item.active or item.stock <= 0:
+                    raise HTTPException(status_code=409, detail=tr(user.language, "unavailable"))
+                profile = await session.get(CaseProfile, user.telegram_id)
+                balance = profile.points if profile else 0
+                if balance < item.price_stars:
+                    raise HTTPException(status_code=409, detail=f"Недостаточно Звёзд: нужно {item.price_stars}, доступно {balance}.")
+                existing = await session.scalar(select(GiftRequest).where(
+                    GiftRequest.telegram_id == user.telegram_id, GiftRequest.gift_id == item.id
+                ).with_for_update())
+                if existing and existing.status != "rejected":
+                    raise HTTPException(status_code=409, detail=tr(user.language, "duplicate"))
+                if profile is None:
+                    raise HTTPException(status_code=409, detail="На балансе недостаточно Звёзд.")
+                profile.points -= item.price_stars
+                session.add(CaseHistory(telegram_id=user.telegram_id, prize=f"Обмен: {item.title}", points_delta=-item.price_stars))
+                if existing:
+                    existing.status = "pending"
+                    existing.charged_stars = item.price_stars
+                    existing.created_at = datetime.now(timezone.utc)
+                    request_id = existing.id
+                else:
+                    req = GiftRequest(telegram_id=user.telegram_id, gift_id=item.id, status="pending", charged_stars=item.price_stars)
+                    session.add(req)
+                    await session.flush()
+                    request_id = req.id
+                item_title = item.title
+                price = item.price_stars
+        result = tr(user.language, "requested")
+    except HTTPException as exc:
+        await callback.answer(str(exc.detail), show_alert=True)
+        return
+    except IntegrityError:
+        await callback.answer(tr(user.language, "duplicate"), show_alert=True)
+        return
+    if bot and OWNER_ID:
         try:
-            await session.commit()
-            result = tr(user.language, "requested")
-        except IntegrityError:
-            await session.rollback()
-            result = tr(user.language, "duplicate")
-    await callback.message.edit_text(result, reply_markup=main_keyboard(user.language))
-    await callback.answer()
+            await bot.send_message(OWNER_ID, f"🎁 <b>Новая заявка на обмен</b>\nЗаявка #{request_id}\nПользователь: <code>{user.telegram_id}</code>\nПодарок: {escape(item_title)}\nСписано: ⭐ {price}")
+        except Exception:
+            log.warning("Could not notify owner about exchange request %s", request_id)
+    await callback.message.edit_text(result + f"\n\nСписано: ⭐ {price}\nНомер заявки: #{request_id}", reply_markup=main_keyboard(user.language))
+    await callback.answer("Обмен оформлен.")
 
 
 @router.callback_query(F.data == "my")
