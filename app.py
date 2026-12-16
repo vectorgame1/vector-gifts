@@ -7,6 +7,7 @@ import json
 import time
 from types import SimpleNamespace
 from urllib.parse import parse_qsl
+from urllib.request import Request, urlopen
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from html import escape
@@ -37,6 +38,9 @@ MINIAPP_URL = os.getenv("MINIAPP_URL", "https://vector-gifts.onrender.com").stri
 if not MINIAPP_URL.endswith("/miniapp"):
     MINIAPP_URL += "/miniapp"
 APP_ENV = os.getenv("APP_ENV", "development")
+PIARFLOW_API_KEY = os.getenv("PIARFLOW_API_KEY", "").strip()
+PIARFLOW_API_URL = "https://piarflow.com/v1"
+PIARFLOW_PENDING: dict[int, list[str]] = {}
 # Temporary no-cost bootstrap mode: SQLite is ephemeral on Render and must not be used for important live data.
 ALLOW_EPHEMERAL_DB = os.getenv("ALLOW_EPHEMERAL_DB", "false").lower() == "true"
 DATA_READY = bool(os.getenv("DATABASE_URL")) or APP_ENV != "production" or ALLOW_EPHEMERAL_DB
@@ -273,6 +277,59 @@ async def check_required_subscriptions(user_id: int) -> bool:
     return True
 
 
+async def piarflow_post(path: str, payload: dict) -> dict:
+    if not PIARFLOW_API_KEY:
+        raise RuntimeError("PiarFlow API key не настроен в Render.")
+
+    def _send():
+        request = Request(
+            PIARFLOW_API_URL + path,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Authorization": f"Bearer {PIARFLOW_API_KEY}", "Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urlopen(request, timeout=15) as response:
+                return json.loads(response.read().decode("utf-8"))
+        except Exception as exc:
+            raise RuntimeError("PiarFlow временно не отвечает. Попробуй позже.") from exc
+
+    result = await asyncio.to_thread(_send)
+    if not isinstance(result, dict) or result.get("status") == "error":
+        raise RuntimeError("PiarFlow вернул ошибку. Проверь подключение бота.")
+    return result
+
+
+async def piarflow_get_pending(user_id: int, chat_id: int) -> list[str]:
+    if not PIARFLOW_API_KEY:
+        return []
+    result = await piarflow_post("/sponsors", {"user_id": user_id, "chat_id": chat_id, "max_sponsors": 5})
+    links = []
+    for sponsor in result.get("sponsors") or []:
+        link = sponsor.get("link")
+        if sponsor.get("status") == "unsubscribed" and isinstance(link, str) and link.startswith("https://"):
+            links.append(link)
+    PIARFLOW_PENDING[user_id] = links
+    return links
+
+
+async def piarflow_check_pending(user_id: int) -> tuple[bool, list[str]]:
+    links = PIARFLOW_PENDING.get(user_id, [])
+    if not links:
+        return True, []
+    result = await piarflow_post("/sponsors/check", {"user_id": user_id, "links": links})
+    statuses = {item.get("link"): item.get("status") for item in (result.get("sponsors") or [])}
+    unresolved = [link for link in links if statuses.get(link) not in {"subscribed", "not_counted"}]
+    PIARFLOW_PENDING[user_id] = unresolved
+    return not unresolved, unresolved
+
+
+def sponsor_tasks_keyboard(links: list[str], callback_data: str = "check_case_subs") -> InlineKeyboardMarkup:
+    rows = [[InlineKeyboardButton(text=f"Открыть спонсора {i + 1}", url=link)] for i, link in enumerate(links)]
+    rows.append([InlineKeyboardButton(text="Проверить задания", callback_data=callback_data)])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
 @router.message(Command("case"))
 async def open_free_case(message: Message):
     if not await check_required_subscriptions(message.from_user.id):
@@ -283,6 +340,19 @@ async def open_free_case(message: Message):
         ])
         await message.answer("Чтобы открыть бесплатный кейс, подпишись на каналы @rangol_m и @vector_gifts:", reply_markup=keyboard)
         return
+    if PIARFLOW_API_KEY:
+        try:
+            sponsor_links = await piarflow_get_pending(message.from_user.id, message.chat.id)
+        except Exception as exc:
+            log.warning("PiarFlow sponsor fetch failed: %s", exc)
+            await message.answer("Не удалось загрузить задания спонсоров. Попробуй позже командой /case.")
+            return
+        if sponsor_links:
+            await message.answer(
+                "Для доступа к бесплатному кейсу выполни активные задания спонсоров, затем нажми «Проверить задания».",
+                reply_markup=sponsor_tasks_keyboard(sponsor_links),
+            )
+            return
     today = datetime.now(timezone.utc).date().isoformat()
     async with Session() as session:
         profile = await session.get(CaseProfile, message.from_user.id)
@@ -315,11 +385,29 @@ async def open_free_case(message: Message):
 
 @router.callback_query(F.data == "check_case_subs")
 async def recheck_case_subscriptions(callback: CallbackQuery):
-    if await check_required_subscriptions(callback.from_user.id):
-        await callback.answer("Подписка подтверждена!", show_alert=True)
-        await callback.message.answer("Готово! Теперь отправь /case.")
-    else:
-        await callback.answer("Подписка на один из каналов (@rangol_m или @vector_gifts) пока не найдена.", show_alert=True)
+    if not await check_required_subscriptions(callback.from_user.id):
+        await callback.answer("Подписка на @rangol_m или @vector_gifts пока не найдена.", show_alert=True)
+        return
+    if PIARFLOW_API_KEY:
+        try:
+            completed, remaining = await piarflow_check_pending(callback.from_user.id)
+            if not PIARFLOW_PENDING.get(callback.from_user.id):
+                remaining = await piarflow_get_pending(callback.from_user.id, callback.message.chat.id)
+                completed = not bool(remaining)
+            if not completed and remaining:
+                await callback.message.answer(
+                    "Не все активные задания выполнены. Подпишись и проверь ещё раз.",
+                    reply_markup=sponsor_tasks_keyboard(remaining),
+                )
+                await callback.answer("Есть незавершённые задания.", show_alert=True)
+                return
+        except Exception as exc:
+            log.warning("PiarFlow sponsor check failed: %s", exc)
+            await callback.answer("PiarFlow временно недоступен. Попробуй позже.", show_alert=True)
+            return
+    await callback.answer("Проверка пройдена!", show_alert=True)
+    await callback.message.answer("Готово! Теперь отправь /case.")
+
 
 
 @router.message(Command("balance"))
@@ -995,14 +1083,16 @@ body{background:radial-gradient(ellipse at 12% 0%,rgba(108,79,210,.16),transpare
 <script>
 var tg=window.Telegram&&window.Telegram.WebApp;if(tg){tg.ready();tg.expand();try{tg.setHeaderColor("#111318");tg.setBackgroundColor("#090a0d")}catch(e){}}
 var initData=tg?tg.initData:"",statusEl=document.getElementById("status"),allItems=[],cart={},currentUser=null,isOwner=false,activeCategory="Все";
-function api(path,method,body){return fetch(path,{method:method||"GET",headers:{"Content-Type":"application/json","X-Telegram-Init-Data":initData},body:body?JSON.stringify(body):undefined}).then(function(r){return r.json().then(function(d){if(!r.ok)throw Error(d.detail||"Ошибка запроса");return d})})}
+function api(path,method,body){return fetch(path,{method:method||"GET",headers:{"Content-Type":"application/json","X-Telegram-Init-Data":initData},body:body?JSON.stringify(body):undefined}).then(function(r){return r.json().then(function(d){if(!r.ok)throw Error(typeof d.detail==="string"?d.detail:"Ошибка запроса");return d})})}
 function esc(s){return String(s||"").replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function showView(name){var target=document.getElementById(name+"View");if(!target)return;document.querySelectorAll(".view").forEach(function(v){v.classList.toggle("active",v===target)});document.querySelectorAll(".nav [data-view]").forEach(function(b){b.classList.toggle("active",b.dataset.view===name)});if(name==="profile"){loadOrders();loadProfileStats()}if(name==="cart")renderCart();if(name==="catalog")renderCatalog();try{if(tg&&tg.HapticFeedback)tg.HapticFeedback.selectionChanged()}catch(e){}window.scrollTo({top:0,behavior:"instant"})}
 function rouletteInfo(prize){var p=String(prize||"");if(p.indexOf("Ничего")===0)return {icon:"🙃",label:"Пусто"};if(p.indexOf("+1")===0)return {icon:"⭐",label:"+1 очко"};if(p.indexOf("+5")===0)return {icon:"🌟",label:"+5 очков"};if(p.indexOf("Мишка")>=0)return {icon:"🧸",label:"Мишка"};if(p.indexOf("Ракета")>=0)return {icon:"🚀",label:"Ракета"};if(p.indexOf("Алмаз")>=0)return {icon:"💎",label:"Алмаз"};return {icon:"🎁",label:p}}
 function rouletteCard(item){return '<div class="roulette-card"><span class="roulette-icon">'+item.icon+'</span><span class="roulette-label">'+esc(item.label)+'</span></div>'}
 function waitMs(ms){return new Promise(function(resolve){setTimeout(resolve,ms)})}
 async function spinRoulette(prize){var track=document.getElementById("rouletteTrack"),caption=document.getElementById("caseCaption"),info=rouletteInfo(prize);var pool=[{icon:"🙃",label:"Пусто"},{icon:"⭐",label:"+1 очко"},{icon:"🌟",label:"+5 очков"},{icon:"🧸",label:"Мишка"},{icon:"🚀",label:"Ракета"},{icon:"💎",label:"Алмаз"}];var items=[];for(var i=0;i<18;i++)items.push(pool[Math.floor(Math.random()*pool.length)]);var winIndex=15;items[winIndex]=info;track.innerHTML=items.map(rouletteCard).join("");track.style.transition="none";track.style.transform="translateX(0)";track.children[winIndex].classList.add("winner");track.children[winIndex].classList.remove("winner");void track.offsetWidth;var target=track.children[winIndex];var distance=target.offsetLeft+target.offsetWidth/2-track.parentElement.clientWidth/2;track.style.transition="transform 4.8s cubic-bezier(.08,.72,.12,1)";track.style.transform="translateX(-"+Math.max(0,distance)+"px)";caption.textContent="Рулетка крутится…";await waitMs(4950);target.classList.add("winner");caption.textContent="Выпала награда: "+info.label;if(tg&&tg.HapticFeedback){try{tg.HapticFeedback.notificationOccurred("success")}catch(e){}}}
-async function openMiniCase(){var btn=document.getElementById("openCaseBtn"),box=document.getElementById("caseResult"),caption=document.getElementById("caseCaption");btn.disabled=true;btn.textContent="Запуск…";box.style.display="none";caption.textContent="Проверяем подписку и доступность кейса…";try{var d=await api("/api/miniapp/case","POST",{});await spinRoulette(d.prize);box.style.display="block";box.classList.add("case-result-win");box.textContent="🎁 Выпало: "+d.prize+" · виртуальные очки: "+d.points+" · баланс: "+d.total;loadProfileStats()}catch(e){caption.textContent="Не удалось открыть кейс";box.style.display="block";box.classList.remove("case-result-win");box.textContent=e.message}finally{btn.disabled=false;btn.textContent="Крутить рулетку"}}
+function renderMiniSponsors(links){var box=document.getElementById("caseResult");box.style.display="block";box.classList.remove("case-result-win");box.innerHTML="<b>Задания спонсоров</b><p>Открой активные задания, выполни их и нажми проверку.</p>"+links.map(function(link,i){return '<p><a href="'+esc(link)+'" target="_blank" rel="noopener" style="color:#9fe7ff">Открыть спонсора '+(i+1)+' ↗</a></p>'}).join("")+'<button class="primary" style="width:100%" onclick="checkMiniSponsors()">Проверить задания</button>'}
+async function checkMiniSponsors(){var box=document.getElementById("caseResult");box.textContent="Проверяем задания…";try{var d=await api("/api/miniapp/sponsors/check","POST",{});if(d.completed){box.textContent="Задания подтверждены. Открываем кейс…";await openMiniCase()}else{renderMiniSponsors(d.remaining||[])}}catch(e){box.textContent=e.message}}
+async function openMiniCase(){var btn=document.getElementById("openCaseBtn"),box=document.getElementById("caseResult"),caption=document.getElementById("caseCaption");btn.disabled=true;btn.textContent="Запуск…";box.style.display="none";caption.textContent="Проверяем подписку и доступность кейса…";try{var d=await api("/api/miniapp/case","POST",{});if(d.needs_sponsors){renderMiniSponsors(d.sponsors||[]);caption.textContent="Сначала выполни задания спонсоров";return}await spinRoulette(d.prize);box.style.display="block";box.classList.add("case-result-win");box.textContent="🎁 Выпало: "+d.prize+" · виртуальные очки: "+d.points+" · баланс: "+d.total;loadProfileStats()}catch(e){caption.textContent="Не удалось открыть кейс";box.style.display="block";box.classList.remove("case-result-win");box.textContent=e.message}finally{btn.disabled=false;btn.textContent="Крутить рулетку"}}
 
 function photo(g){return g.image_url?'<img src="'+esc(g.image_url)+'" alt="'+esc(g.title)+'">':"✧"}
 function card(g){return '<article class="product"><div class="cover" onclick="openProduct('+g.id+')">'+photo(g)+'<span class="stocktag">В НАЛИЧИИ · '+g.stock+'</span></div><div class="productbody"><h3>'+esc(g.title)+'</h3><div class="desc">'+esc(g.description)+'</div><div class="price"><b>'+g.price_stars+' ⭐</b><span class="muted">VECTOR PICK</span></div><button class="smallbtn" onclick="openProduct('+g.id+')">Подробнее</button></div></article>'}
@@ -1102,11 +1192,37 @@ async def miniapp_me(tg_user: dict = Depends(miniapp_user)):
             "is_owner":bool(OWNER_ID and tg_user["id"] == OWNER_ID)}
 
 
+@app.post("/api/miniapp/sponsors/check")
+async def miniapp_check_sponsors(tg_user: dict = Depends(miniapp_user)):
+    user_id = tg_user["id"]
+    if not await check_required_subscriptions(user_id):
+        raise HTTPException(status_code=403, detail="Сначала подпишись на @rangol_m и @vector_gifts.")
+    if not PIARFLOW_API_KEY:
+        return {"completed": True, "remaining": []}
+    try:
+        completed, remaining = await piarflow_check_pending(user_id)
+        if not PIARFLOW_PENDING.get(user_id):
+            remaining = await piarflow_get_pending(user_id, user_id)
+            completed = not bool(remaining)
+        return {"completed": completed, "remaining": remaining}
+    except Exception as exc:
+        log.warning("PiarFlow Mini App check failed: %s", exc)
+        raise HTTPException(status_code=503, detail="PiarFlow временно недоступен. Попробуй позже.")
+
+
 @app.post("/api/miniapp/case")
 async def miniapp_open_case(tg_user: dict = Depends(miniapp_user)):
     user_id = tg_user["id"]
     if not await check_required_subscriptions(user_id):
         raise HTTPException(status_code=403, detail="Сначала подпишись на @rangol_m и @vector_gifts, затем нажми «Открыть» ещё раз.")
+    if PIARFLOW_API_KEY:
+        try:
+            links = await piarflow_get_pending(user_id, user_id)
+        except Exception as exc:
+            log.warning("PiarFlow Mini App fetch failed: %s", exc)
+            raise HTTPException(status_code=503, detail="Не удалось загрузить задания спонсоров. Попробуй позже.")
+        if links:
+            return {"needs_sponsors": True, "sponsors": links}
     today = datetime.now(timezone.utc).date().isoformat()
     async with Session() as session:
         profile = await session.get(CaseProfile, user_id)
