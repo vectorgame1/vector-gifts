@@ -46,6 +46,7 @@ PIARFLOW_API_KEY = os.getenv("PIARFLOW_API_KEY", "").strip()
 PIARFLOW_ENABLED = os.getenv("PIARFLOW_ENABLED", "true").lower() == "true"
 PIARFLOW_API_URL = "https://piarflow.com/v1"
 PIARFLOW_PENDING: dict[int, list[str]] = {}
+SUPPORT_PENDING: set[int] = set()
 # Temporary no-cost bootstrap mode: SQLite is ephemeral on Render and must not be used for important live data.
 ALLOW_EPHEMERAL_DB = os.getenv("ALLOW_EPHEMERAL_DB", "false").lower() == "true"
 DATA_READY = bool(os.getenv("DATABASE_URL")) or APP_ENV != "production" or ALLOW_EPHEMERAL_DB
@@ -206,6 +207,7 @@ def reply_main_keyboard(lang: str, telegram_id: int | None = None) -> ReplyKeybo
     keyboard = [
         [KeyboardButton(text="🛍 Магазин"), KeyboardButton(text="🎁 Ежедневный кейс")],
         [KeyboardButton(text="⭐ Мой баланс"), KeyboardButton(text="👥 Пригласить друга")],
+        [KeyboardButton(text="🆘 Поддержка")],
     ]
     if OWNER_ID and telegram_id == OWNER_ID:
         keyboard.append([KeyboardButton(text="🛠 Админ-панель")])
@@ -423,7 +425,24 @@ async def open_free_case(message: Message):
     except IntegrityError:
         await message.answer("✦ <b>Сегодняшний кейс уже открыт</b>\n\nОдна бесплатная попытка доступна раз в день. Возвращайся завтра.")
         return
-    await message.answer(f"✦ <b>Результат VECTOR CASE</b>\n\nТвоя награда: <b>{escape(prize)}</b>\nБаланс: <b>⭐ {total} звёзд VECTOR</b>\n\n<i>Звёзды VECTOR — внутренние бонусные единицы проекта. Это не Telegram Stars, не деньги и не средство вывода или обмена. Следующий бесплатный кейс будет доступен завтра.</i>")
+    result_text = (
+        f"✦ <b>Результат VECTOR CASE</b>\n\n"
+        f"Твоя награда: <b>{escape(prize)}</b>\n"
+        f"Баланс: <b>⭐ {total} звёзд VECTOR</b>\n\n"
+        "<i>Звёзды VECTOR — внутренние бонусные единицы проекта. Это не Telegram Stars, "
+        "не деньги и не средство вывода или обмена. Следующий бесплатный кейс будет доступен завтра.</i>"
+    )
+    animation = await message.answer("🎁 <b>VECTOR CASE</b>\n\n◌ Проверяем капсулу…")
+    try:
+        await asyncio.sleep(0.22)
+        await animation.edit_text("🎁 <b>VECTOR CASE</b>\n\n✧ Капсула открывается…")
+        await asyncio.sleep(0.22)
+        await animation.edit_text("🎁 <b>VECTOR CASE</b>\n\n✦ Награда готова!")
+        await asyncio.sleep(0.16)
+        await animation.edit_text(result_text)
+    except Exception:
+        log.warning("Case reveal animation could not be completed for user %s", message.from_user.id)
+        await message.answer(result_text)
 
 
 @router.callback_query(F.data == "check_case_subs")
@@ -451,6 +470,33 @@ async def recheck_case_subscriptions(callback: CallbackQuery):
     await callback.answer("Проверка пройдена!", show_alert=True)
     await callback.message.answer("✓ <b>Проверка пройдена</b>\n\nВсе условия выполнены. Отправь /case, чтобы открыть ежедневный кейс.")
 
+
+
+@router.message(Command("support"))
+async def start_support(message: Message):
+    if not message.from_user:
+        return
+    SUPPORT_PENDING.add(message.from_user.id)
+    await message.answer(
+        "🆘 <b>Поддержка VECTOR GIFTS</b>\n\n"
+        "Напиши одним сообщением, что произошло: укажи раздел бота и текст ошибки. "
+        "Твоё сообщение будет переслано владельцу проекта для ответа. Не отправляй пароли, коды входа или платёжные данные.\n\n"
+        "Чтобы отменить обращение, отправь /cancel."
+    )
+
+
+@router.message(Command("cancel"))
+async def cancel_support(message: Message):
+    if message.from_user and message.from_user.id in SUPPORT_PENDING:
+        SUPPORT_PENDING.discard(message.from_user.id)
+        await message.answer("Обращение отменено.", reply_markup=reply_main_keyboard("ru", message.from_user.id))
+    else:
+        await message.answer("Сейчас нет активного обращения.")
+
+
+@router.message(F.text == "🆘 Поддержка")
+async def support_menu_button(message: Message):
+    await start_support(message)
 
 
 @router.message(Command("balance"))
@@ -764,6 +810,26 @@ async def reply_menu_router(message: Message):
         return
     text_value = message.text.strip()
     user = await save_user(message.from_user)
+    if message.from_user.id in SUPPORT_PENDING:
+        SUPPORT_PENDING.discard(message.from_user.id)
+        if not OWNER_ID or not bot:
+            await message.answer("Поддержка временно недоступна. Попробуй позже.")
+            return
+        username = f"@{message.from_user.username}" if message.from_user.username else "не указан"
+        ticket = (
+            "🆘 <b>Новое обращение VECTOR GIFTS</b>\n"
+            f"Пользователь: {escape(message.from_user.full_name or 'Без имени')}\n"
+            f"Username: {escape(username)}\n"
+            f"Telegram ID: <code>{message.from_user.id}</code>\n\n"
+            f"{escape(text_value)}"
+        )
+        try:
+            await bot.send_message(OWNER_ID, ticket)
+            await message.answer("✓ Обращение отправлено владельцу проекта. Ответ придёт сюда, если он сможет связаться с тобой.")
+        except Exception:
+            log.exception("Could not forward support ticket from user %s", message.from_user.id)
+            await message.answer("Не удалось отправить обращение. Попробуй ещё раз через /support.")
+        return
     if text_value in {"📊 Статус выдачи", "📊 Giveaway status"}:
         channel_id = await get_bot_setting("giveaway_channel_id", "не подключён")
         gift_id = await get_bot_setting("giveaway_gift_id", "не выбран")
