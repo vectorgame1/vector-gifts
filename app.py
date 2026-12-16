@@ -93,6 +93,7 @@ class GiftRequest(Base):
     telegram_id: Mapped[int] = mapped_column(ForeignKey("users.telegram_id"), index=True)
     gift_id: Mapped[int] = mapped_column(ForeignKey("gift_items.id"), index=True)
     status: Mapped[str] = mapped_column(String(20), default="pending")
+    charged_stars: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 class DailyBoxClaim(Base):
@@ -1385,6 +1386,9 @@ async def lifespan(app: FastAPI):
             await conn.execute(text("ALTER TABLE gift_items ADD COLUMN price_stars INTEGER NOT NULL DEFAULT 13"))
         if "image_url" not in columns:
             await conn.execute(text("ALTER TABLE gift_items ADD COLUMN image_url VARCHAR(1000) NOT NULL DEFAULT ''"))
+        request_columns = await conn.run_sync(lambda sync_conn: [c["name"] for c in inspect(sync_conn).get_columns("gift_requests")])
+        if "charged_stars" not in request_columns:
+            await conn.execute(text("ALTER TABLE gift_requests ADD COLUMN charged_stars INTEGER NOT NULL DEFAULT 0"))
     if ALLOW_EPHEMERAL_DB and not os.getenv("DATABASE_URL"):
         log.warning("TEMPORARY MODE: using ephemeral SQLite storage; data may be lost on redeploy or restart")
     if BOT_TOKEN and DATA_READY:
@@ -1568,10 +1572,11 @@ async def miniapp_request(payload: MiniAppRequestPayload, tg_user: dict = Depend
                 session.add(CaseHistory(telegram_id=user_id, prize=f"Обмен: {item.title}", points_delta=-item.price_stars))
                 if existing:
                     existing.status = "pending"
+                    existing.charged_stars = item.price_stars
                     existing.created_at = datetime.now(timezone.utc)
                     request_id = existing.id
                 else:
-                    req = GiftRequest(telegram_id=user_id, gift_id=item.id, status="pending")
+                    req = GiftRequest(telegram_id=user_id, gift_id=item.id, status="pending", charged_stars=item.price_stars)
                     session.add(req)
                     await session.flush()
                     request_id = req.id
@@ -1749,10 +1754,11 @@ async def update_request(request_id: int, new_status: str):
                 if profile is None:
                     profile = CaseProfile(telegram_id=req.telegram_id, points=0)
                     session.add(profile)
-                price = gift.price_stars if gift else 0
+                price = req.charged_stars or 0
                 profile.points += price
                 refunded = price
-                session.add(CaseHistory(telegram_id=req.telegram_id, prize=f"Возврат за отклонённую заявку: {gift_title}", points_delta=price))
+                if price:
+                    session.add(CaseHistory(telegram_id=req.telegram_id, prize=f"Возврат за отклонённую заявку: {gift_title}", points_delta=price))
             req.status = new_status
     if bot and user_id:
         messages = {
