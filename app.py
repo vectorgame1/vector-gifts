@@ -1830,14 +1830,14 @@ async def telegram_gift_image(gift_id: str):
         headers = {"Cache-Control": "public, max-age=3600", "X-Content-Type-Options": "nosniff"}
         # Telegram may return TGS as gzip or already-unpacked JSON; detect by file path and magic bytes.
         if path.endswith(".tgs") or (sticker_format == "animated" and not path.endswith((".webp", ".png", ".jpg", ".jpeg"))):
-            if data[:2] == b"\\x1f\\x8b":
+            if data[:2] == b"\x1f\\x8b":
                 data = gzip.decompress(data)
             return Response(content=data, media_type="application/json", headers=headers)
         if path.endswith(".webm") or sticker_format == "video":
             return Response(content=data, media_type="video/webm", headers={**headers, "Accept-Ranges": "bytes"})
-        if path.endswith(".png") or data.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+        if path.endswith(".png") or data.startswith(b"\x89PNG\\r\\n\\x1a\\n"):
             mime = "image/png"
-        elif path.endswith((".jpg", ".jpeg")) or data.startswith(b"\\xff\\xd8\\xff"):
+        elif path.endswith((".jpg", ".jpeg")) or data.startswith(b"\xff\\xd8\\xff"):
             mime = "image/jpeg"
         else:
             mime = "image/webp"
