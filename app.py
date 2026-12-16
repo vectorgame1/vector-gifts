@@ -205,7 +205,7 @@ def tr(lang: str, key: str) -> str:
 
 def reply_main_keyboard(lang: str, telegram_id: int | None = None) -> ReplyKeyboardMarkup:
     keyboard = [
-        [KeyboardButton(text="🛍 Магазин"), KeyboardButton(text="🎁 Ежедневный кейс")],
+        [KeyboardButton(text="🛍 Магазин", web_app=WebAppInfo(url=MINIAPP_URL)), KeyboardButton(text="🎁 Ежедневный кейс")],
         [KeyboardButton(text="⭐ Мой баланс"), KeyboardButton(text="👥 Пригласить друга")],
         [KeyboardButton(text="🆘 Поддержка")],
     ]
@@ -290,16 +290,15 @@ async def start(message: Message):
             pass
     welcome = (
         "✦ <b>VECTOR GIFTS</b>\n"
-        "<i>Твой центр коллекций и ежедневных бонусов</i>\n\n"
-        "🎁 Бесплатный кейс — один раз в день\n"
-        "🛍 Каталог — доступные позиции и заявки\n"
-        "⭐ Звёзды VECTOR — внутренние бонусы проекта\n"
-        "👥 Приглашения — делись ботом с друзьями\n\n"
-        "Для доступа к кейсу нужна подписка на @rangol_m и @vector_gifts.\n"
-        "<i>Звёзды VECTOR не являются Telegram Stars или деньгами и не выводятся.</i>"
+        "<i>Подарки, коллекции и ежедневные бонусы</i>\n\n"
+        "╭ 🎁 <b>Ежедневный кейс</b> — бесплатная попытка раз в день\n"
+        "├ 🛍 <b>Магазин</b> — открой каталог в Mini App\n"
+        "├ ⭐ <b>Баланс</b> — твои звёзды VECTOR\n"
+        "╰ 👥 <b>Приглашения</b> — бонусы за друзей\n\n"
+        "Выбирай раздел в нижнем меню. Для кейса нужна подписка на @rangol_m и @vector_gifts.\n"
+        "<i>Звёзды VECTOR — внутренние бонусы проекта, не Telegram Stars и не деньги.</i>"
     )
     await message.answer(welcome, reply_markup=reply_main_keyboard(user.language, user.telegram_id))
-    await message.answer("Выбери нужный раздел. Магазин, каталог, заявки и профиль собраны здесь:", reply_markup=miniapp_launch_keyboard(user.telegram_id))
 
 
 async def check_required_subscriptions(user_id: int) -> bool:
@@ -563,8 +562,7 @@ async def admin_panel_button(message: Message):
 @router.message(F.text == "🛍 Магазин")
 async def shop_menu_button(message: Message):
     user = await save_user(message.from_user)
-    await message.answer("🛍 <b>Магазин VECTOR GIFTS</b>\n\nОткрой Mini App или выбери каталог и свои заявки ниже.",
-                         reply_markup=miniapp_launch_keyboard(user.telegram_id))
+    await message.answer("🛍 <b>Магазин VECTOR GIFTS</b>\n\nНажми кнопку «Магазин» в нижней панели, чтобы открыть каталог. В Mini App собраны подарки, заявки и профиль.")
 
 
 @router.message(F.text == "🎁 Ежедневный кейс")
