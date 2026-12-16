@@ -45,6 +45,26 @@ APP_ENV = os.getenv("APP_ENV", "development")
 PIARFLOW_API_KEY = os.getenv("PIARFLOW_API_KEY", "").strip()
 PIARFLOW_ENABLED = os.getenv("PIARFLOW_ENABLED", "true").lower() == "true"
 PIARFLOW_API_URL = "https://piarflow.com/v1"
+BOT_CUSTOM_EMOJI_ENABLED = os.getenv("BOT_CUSTOM_EMOJI_ENABLED", "false").lower() == "true"
+CUSTOM_EMOJI_IDS = {
+    "gift": ("🎁", "5877536313623711363"),
+    "home": ("🏠", "5807868868886009920"),
+    "success": ("✅", "5920052658743283381"),
+    "cancel": ("❌", "5258226313285607065"),
+    "diamond": ("💎", "5807465992363710697"),
+    "star": ("⭐", "5874948844935974490"),
+    "profile": ("👤", "5258362837411045098"),
+    "users": ("👥", "5258513401784573443"),
+    "coin": ("🪙", "5258368777350816286"),
+    "sparkles": ("✨", "5877318502947229960"),
+    "warning": ("⚠️", "5258474669769497337"),
+    "settings": ("⚙️", "5258420634785947640"),
+}
+
+def em(name: str) -> str:
+    fallback, emoji_id = CUSTOM_EMOJI_IDS[name]
+    return f'<tg-emoji emoji-id="{emoji_id}">{fallback}</tg-emoji>' if BOT_CUSTOM_EMOJI_ENABLED else fallback
+
 PIARFLOW_PENDING: dict[int, list[str]] = {}
 SUPPORT_PENDING: set[int] = set()
 # Temporary no-cost bootstrap mode: SQLite is ephemeral on Render and must not be used for important live data.
@@ -167,7 +187,7 @@ TEXT = {
     "ru": {
         "welcome": "🎁 <b>VECTOR GIFTS</b> — автоматическая выдача подарков победителям розыгрышей.",
         "menu": "Выбери раздел:",
-        "catalog": "🎁 <b>Каталог подарков</b>\nВыбери доступный подарок. Заявки бесплатные и обрабатываются администратором в порядке поступления.",
+        "catalog": "🎁 <b>Каталог подарков</b>\nВыбери доступный подарок. Обмен за внутренние Звёзды: сумма списывается при отправке, администратор проверяет наличие.",
         "empty": "Сейчас каталог пуст. Загляни позже!",
         "my": "📦 <b>Мои заявки</b>\n{items}",
         "none": "У тебя пока нет заявок.",
@@ -175,7 +195,7 @@ TEXT = {
         "about": "VECTOR GIFTS — каталог доступных подарков. Заявка бесплатная, не является покупкой и не гарантирует выдачу: администратор проверяет наличие и подтверждает запрос. Нет платных открытий, ставок или случайного выбора победителей.",
         "language": "Выбери язык / Choose language:",
         "set": "Язык обновлён.",
-        "requested": "Заявка отправлена администратору. Статус можно посмотреть в «Мои заявки».",
+        "requested": "Заявка отправлена администратору. Статус смотри в «Мои заявки».",
         "duplicate": "Ты уже отправлял заявку на этот подарок.",
         "unavailable": "Подарок сейчас недоступен.",
         "not_ready": "Сервис настраивается. Отправка заявок пока отключена."
@@ -183,7 +203,7 @@ TEXT = {
     "en": {
         "welcome": "Welcome to <b>VECTOR GIFTS</b> — a gift and collection catalog.",
         "menu": "Choose a section:",
-        "catalog": "🎁 <b>Gift catalog</b>\nChoose an available item. Requests are free and reviewed by an admin in the order received.",
+        "catalog": "🎁 <b>Gift catalog</b>\nChoose an available item. Exchange with internal Stars: the amount is deducted on submission and an admin checks availability.",
         "empty": "The catalog is empty right now. Check back later!",
         "my": "📦 <b>My requests</b>\n{items}",
         "none": "You have no requests yet.",
@@ -292,11 +312,11 @@ async def start(message: Message):
     welcome = (
         "✦ <b>VECTOR GIFTS</b>\n"
         "<i>Подарки, коллекции и ежедневные бонусы</i>\n\n"
-        "╭ 🎁 <b>Ежедневный кейс</b> — бесплатная попытка раз в день\n"
+        f"╭ {em('gift')} <b>Ежедневный кейс</b> — бесплатная попытка раз в день\n"
         "├ 🛍 <b>Магазин</b> — открой каталог в Mini App\n"
-        "├ ⭐ <b>Баланс</b> — твои звёзды\n"
-        "╰ 👥 <b>Приглашения</b> — бонусы за друзей\n\n"
-        "Выбирай раздел в нижнем меню. Для кейса нужна подписка на @rangol_m и @vector_gifts.\n"
+        f"├ {em('star')} <b>Баланс</b> — внутренние Звёзды проекта\n"
+        f"╰ {em('users')} <b>Приглашения</b> — +1 Звезда за нового участника\n\n"
+        "Выбирай раздел в нижнем меню. Для кейса нужна подписка на @rangol_m и @vector_gifts. Команда /help показывает полные правила.\n"
         "<i>Звёзды — внутренние бонусы проекта, не Telegram Stars и не деньги.</i>"
     )
     await message.answer(welcome, reply_markup=reply_main_keyboard(user.language, user.telegram_id))
@@ -472,6 +492,29 @@ async def recheck_case_subscriptions(callback: CallbackQuery):
 
 
 
+@router.message(Command("help"))
+async def show_help(message: Message):
+    await save_user(message.from_user)
+    help_text = (
+        "<b>VECTOR GIFTS — правила и механика</b>\n\n"
+        "<b>🛍 Магазин и обмен</b>\n"
+        "Открой каталог в Mini App, выбери подарок и проверь цену и наличие. При отправке заявки цена списывается с баланса. Администратор проверяет наличие: при одобрении резервируется одна единица; при отказе списанные Звёзды возвращаются. После фактической передачи администратор отмечает заявку как «Выдана».\n\n"
+        "<b>🎁 Бесплатный ежедневный кейс</b>\n"
+        "Одна попытка в день по UTC после проверки подписки на @rangol_m и @vector_gifts. Платного открытия нет. Вероятности: 79% — без награды; 19% — +1 Звезда; 1% — +5 Звёзд; 1% — коллекционная карточка (три вида с равными шансами внутри этой категории).\n\n"
+        "<b>👥 Приглашения</b>\n"
+        "За нового пользователя, впервые запустившего бота по твоей ссылке, начисляется +1 Звезда. За одного человека бонус начисляется только один раз; самоприглашение не засчитывается.\n\n"
+        "<b>⭐ Звёзды</b>\n"
+        "Это внутренние бонусные единицы проекта, не Telegram Stars и не деньги. Их нельзя продать, перевести или вывести.\n\n"
+        "<b>📦 Статусы заявок</b>\n"
+        "На рассмотрении → одобрена → выдана либо отклонена с возвратом списанных Звёзд.\n\n"
+        "<b>Команды</b>\n"
+        "/case — ежедневный кейс · /balance — баланс · /ref — ссылка приглашения · /support — поддержка · /cancel — отменить обращение."
+    )
+    if is_owner(message):
+        help_text += "\n\n<b>Команды владельца</b>\n/admin — панель · /gifts — список Telegram Gifts · /setchannel — канал · /setgift — подарок · /autogift on|off — автовыдача."
+    await message.answer(help_text, reply_markup=reply_main_keyboard("ru", message.from_user.id))
+
+
 @router.message(Command("support"))
 async def start_support(message: Message):
     if not message.from_user:
@@ -563,7 +606,7 @@ async def admin_panel_button(message: Message):
 @router.message(F.text == "🛍 Магазин")
 async def shop_menu_button(message: Message):
     user = await save_user(message.from_user)
-    await message.answer("🛍 <b>Магазин VECTOR GIFTS</b>\n\nНажми кнопку «Магазин» в нижней панели, чтобы открыть каталог. В Mini App собраны подарки, заявки и профиль.")
+    await message.answer("🛍 <b>Магазин VECTOR GIFTS</b>\n\nОткрой каталог в Mini App. Цена указана в Звёздах; при отправке заявки сумма списывается с баланса. Если заявка отклонена, Звёзды возвращаются. Одобрение резервирует подарок, а фактическую выдачу подтверждает администратор.")
 
 
 @router.message(F.text == "🎁 Ежедневный кейс")
@@ -911,8 +954,8 @@ async def gift_detail(callback: CallbackQuery):
     if not item or not item.active or item.stock <= 0:
         await callback.answer(tr(user.language, "unavailable"), show_alert=True)
         return
-    text = f"🎁 <b>{escape(item.title)}</b>\n{escape(item.description)}\n\nЦена: <b>{item.price_stars} ⭐</b>\nДоступно: {item.stock}" if user.language == "ru" else f"🎁 <b>{escape(item.title)}</b>\n{escape(item.description)}\n\nPrice: <b>{item.price_stars} ⭐</b>\nAvailable: {item.stock}"
-    label = "Отправить бесплатную заявку" if user.language == "ru" else "Submit free request"
+    text = f"🎁 <b>{escape(item.title)}</b>\n{escape(item.description)}\n\nЦена обмена: <b>{item.price_stars} ⭐</b>\nДоступно: {item.stock}" if user.language == "ru" else f"🎁 <b>{escape(item.title)}</b>\n{escape(item.description)}\n\nPrice: <b>{item.price_stars} ⭐</b>\nAvailable: {item.stock}"
+    label = f"Обменять за {item.price_stars} ⭐" if user.language == "ru" else f"Exchange for {item.price_stars} ⭐"
     keyboard = InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text=label, callback_data=f"request_{item.id}")],
         [InlineKeyboardButton(text="← Каталог" if user.language == "ru" else "← Catalog", callback_data="catalog")]
