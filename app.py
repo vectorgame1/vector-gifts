@@ -16,8 +16,8 @@ from aiogram import Bot, Dispatcher, F, Router
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 from aiogram.filters import Command, CommandStart
-from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, KeyboardButton, MenuButtonWebApp, Message, ReplyKeyboardMarkup, WebAppInfo
-from fastapi import Depends, FastAPI, Form, Header, HTTPException, status
+from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, KeyboardButton, MenuButtonWebApp, Message, ReplyKeyboardMarkup, Update, WebAppInfo
+from fastapi import Depends, FastAPI, Form, Header, HTTPException, Request as FastAPIRequest, status
 from fastapi.responses import HTMLResponse, RedirectResponse
 from pydantic import BaseModel
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
@@ -31,6 +31,10 @@ log = logging.getLogger("vector-gifts")
 
 # Accept the legacy mixed-case key shown in the Render dashboard, while preferring the canonical name.
 BOT_TOKEN = (os.getenv("BOT_TOKEN") or os.getenv("Bot_Token") or "").strip()
+WEBHOOK_SECRET = os.getenv("WEBHOOK_SECRET", "").strip() or hashlib.sha256((BOT_TOKEN + ":vector-gifts-webhook").encode()).hexdigest()
+WEBHOOK_BASE_URL = (os.getenv("WEBHOOK_BASE_URL") or os.getenv("RENDER_EXTERNAL_URL") or os.getenv("MINIAPP_URL", "https://vector-gifts.onrender.com")).strip().rstrip("/")
+if WEBHOOK_BASE_URL.endswith("/miniapp"):
+    WEBHOOK_BASE_URL = WEBHOOK_BASE_URL[:-8]
 ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "")
 BOT_USERNAME = os.getenv("BOT_USERNAME", "vctorw").lstrip("@")
 OWNER_ID = int(os.getenv("OWNER_ID", "6403424348") or "6403424348")
@@ -1209,7 +1213,6 @@ async def lifespan(app: FastAPI):
             await conn.execute(text("ALTER TABLE gift_items ADD COLUMN price_stars INTEGER NOT NULL DEFAULT 13"))
         if "image_url" not in columns:
             await conn.execute(text("ALTER TABLE gift_items ADD COLUMN image_url VARCHAR(1000) NOT NULL DEFAULT ''"))
-    polling_task = None
     if ALLOW_EPHEMERAL_DB and not os.getenv("DATABASE_URL"):
         log.warning("TEMPORARY MODE: using ephemeral SQLite storage; data may be lost on redeploy or restart")
     if BOT_TOKEN and DATA_READY:
@@ -1219,20 +1222,48 @@ async def lifespan(app: FastAPI):
             log.info("Telegram Mini App menu button configured: %s", MINIAPP_URL)
         except Exception:
             log.exception("Could not configure Telegram Mini App menu button")
-        polling_task = asyncio.create_task(dp.start_polling(bot, handle_signals=False))
-        log.info("Telegram polling started")
+        webhook_url = WEBHOOK_BASE_URL + "/telegram/webhook"
+        try:
+            await bot.set_webhook(
+                url=webhook_url,
+                secret_token=WEBHOOK_SECRET,
+                allowed_updates=dp.resolve_used_update_types(),
+                drop_pending_updates=False,
+            )
+            log.info("Telegram webhook configured: %s", webhook_url)
+        except Exception:
+            log.exception("Could not configure Telegram webhook")
+            await bot.session.close()
+            bot = None
+            raise
     else:
-        log.warning("BOT_TOKEN or persistent DATABASE_URL is missing; Telegram bot polling is disabled")
+        log.warning("BOT_TOKEN or database readiness is missing; Telegram bot is disabled")
     yield
-    if polling_task:
-        await dp.stop_polling()
-        await polling_task
     if bot:
         await bot.session.close()
-    await engine.dispose()
 
 
 app = FastAPI(title="VECTOR GIFTS", lifespan=lifespan)
+
+
+@app.post("/telegram/webhook")
+async def telegram_webhook(
+    request: FastAPIRequest,
+    x_telegram_bot_api_secret_token: str = Header(default="", alias="X-Telegram-Bot-Api-Secret-Token"),
+):
+    if not bot:
+        raise HTTPException(status_code=503, detail="Telegram bot is not ready.")
+    if not hmac.compare_digest(x_telegram_bot_api_secret_token, WEBHOOK_SECRET):
+        raise HTTPException(status_code=403, detail="Invalid webhook secret.")
+    try:
+        update_data = await request.json()
+        update = Update.model_validate(update_data, context={"bot": bot})
+        await dp.feed_update(bot, update)
+    except Exception:
+        log.exception("Telegram webhook update failed")
+        raise HTTPException(status_code=400, detail="Invalid Telegram update.")
+    return {"ok": True}
+
 
 @app.get("/miniapp", response_class=HTMLResponse)
 async def miniapp():
