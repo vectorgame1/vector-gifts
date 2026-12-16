@@ -68,7 +68,7 @@ def em(name: str) -> str:
 PIARFLOW_PENDING: dict[int, list[str]] = {}
 SUPPORT_PENDING: set[int] = set()
 # Temporary no-cost bootstrap mode: SQLite is ephemeral on Render and must not be used for important live data.
-ALLOW_EPHEMERAL_DB = os.getenv("ALLOW_EPHEMERAL_DB", "false").lower() == "true"
+ALLOW_EPHEMERAL_DB = os.getenv("ALLOW_EPHEMERAL_DB", "true").lower() == "true"
 DATA_READY = bool(os.getenv("DATABASE_URL")) or APP_ENV != "production" or ALLOW_EPHEMERAL_DB
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite+aiosqlite:///./vector_gifts.db")
 if DATABASE_URL.startswith("postgres://"):
