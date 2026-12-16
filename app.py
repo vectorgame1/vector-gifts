@@ -1902,7 +1902,7 @@ async def miniapp_catalog(_: dict = Depends(miniapp_user)):
     async with Session() as session:
         items = (await session.scalars(select(GiftItem).where(GiftItem.active.is_(True),GiftItem.stock>0).order_by(GiftItem.id))).all()
     return {"items":[{"id":g.id,"title":g.title,"description":g.description,"price_stars":g.price_stars,
-                      "stock":g.stock,"image_url":g.image_url} for g in items]}
+                      "stock":g.stock,"image_url":g.image_url,"telegram_sticker_format":g.telegram_sticker_format} for g in items]}
 
 
 @app.post("/api/miniapp/request")
