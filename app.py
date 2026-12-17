@@ -4,6 +4,7 @@ import hmac
 import logging
 import os
 import json
+import secrets
 import io
 import gzip
 import time
@@ -190,6 +191,26 @@ class TaskRewardClaim(Base):
     task_key: Mapped[str] = mapped_column(String(40))
     day_key: Mapped[str] = mapped_column(String(10), index=True)
     points: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
+class CommunityGiveaway(Base):
+    __tablename__ = "community_giveaways"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    title: Mapped[str] = mapped_column(String(180))
+    winners_count: Mapped[int] = mapped_column(Integer, default=1)
+    status: Mapped[str] = mapped_column(String(16), default="active")
+    winners_json: Mapped[str] = mapped_column(String(4000), default="[]")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class GiveawayParticipant(Base):
+    __tablename__ = "giveaway_participants"
+    __table_args__ = (UniqueConstraint("giveaway_id", "telegram_id", name="uq_community_giveaway_participant"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    giveaway_id: Mapped[int] = mapped_column(ForeignKey("community_giveaways.id"), index=True)
+    telegram_id: Mapped[int] = mapped_column(ForeignKey("users.telegram_id"), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 
@@ -735,16 +756,18 @@ async def admin_panel_sections(callback: CallbackQuery):
         text = ("🎁 <b>Бесплатный кейс</b>\nОдин кейс в день. Обязательной подписки на каналы сейчас нет.\n"
                 "Текущие вероятности и призы пока заданы в коде; менять их можно после добавления отдельных настроек.")
     elif section == "subs":
-        text = ("📢 <b>Обязательные подписки</b>\nСейчас обязательные каналы отключены. Новые каналы можно будет добавить позже.")
+        channel = await get_bot_setting("giveaway_channel_id", "не подключён")
+        required = await get_bot_setting("required_channel", "не задан")
+        text = f"📢 <b>Каналы и группы</b>\nКанал Telegram Gifts: <code>{escape(channel)}</code>\nКанал подписки: <code>{escape(required)}</code>\nПодключить: <code>/setchannel @channel</code>. Проверить права: <code>/checkchannel</code>."
     elif section == "refs":
         async with Session() as session:
             count = await session.scalar(select(func.count(ReferralAttribution.referred_id))) or 0
         text = f"👥 <b>Реферальная система</b>\nЗа каждого нового участника начисляется 1 очко.\nВсего приглашений: <b>{count}</b>."
     elif section == "giveaway":
-        enabled = await get_bot_setting("giveaway_auto_enabled", "false")
-        channel = await get_bot_setting("giveaway_channel_id", "не выбран")
-        gift = await get_bot_setting("giveaway_gift_id", "не выбран")
-        text = f"✨ <b>Автовыдача публичных розыгрышей</b>\nСтатус: {'включена' if enabled == 'true' else 'выключена'}\nКанал ID: <code>{escape(channel)}</code>\nGift ID: <code>{escape(gift)}</code>\nКоманды: /setchannel, /gifts, /setgift, /autogift on|off."
+        async with Session() as session:
+            active = await session.scalar(select(func.count(CommunityGiveaway.id)).where(CommunityGiveaway.status == "active")) or 0
+            finished = await session.scalar(select(func.count(CommunityGiveaway.id)).where(CommunityGiveaway.status == "completed")) or 0
+        text = f"🏆 <b>Розыгрыши VECTOR DROP</b>\nАктивных: {active} · Завершённых: {finished}\n\nСоздать: <code>/newgiveaway 1 Название</code>\nЗавершить и выбрать победителей: <code>/drawgiveaway</code> или <code>/drawgiveaway ID</code>.\nУчастие бесплатное; один аккаунт — одна заявка."
     elif section == "users":
         async with Session() as session:
             users = (await session.execute(select(User.first_name, User.username, User.telegram_id).order_by(User.created_at.desc()).limit(12))).all()
@@ -757,9 +780,11 @@ async def admin_panel_sections(callback: CallbackQuery):
             pending = await session.scalar(select(func.count(GiftRequest.id)).where(GiftRequest.status == "pending")) or 0
             all_requests = await session.scalar(select(func.count(GiftRequest.id))) or 0
         text = f"🎁 <b>Каталог и заявки</b>\nПодарков: {gifts}\nЗаявок всего: {all_requests}\nОжидают проверки: {pending}\nУправление подарками: /gifts. Заявки проверяются через веб-панель администратора."
-    elif section in {"broadcast", "moderation", "settings"}:
-        labels = {"broadcast": "Рассылки", "moderation": "Модерация", "settings": "Настройки"}
-        text = f"⚙️ <b>{labels[section]}</b>\nРаздел добавлен в структуру панели. Функции подключим следующим этапом; сейчас кнопки действий здесь не запускаются."
+    elif section == "broadcast":
+        text = "📣 <b>Рассылки</b>\nЗапустить: <code>/broadcast</code>. Следующим сообщением отправь текст. Отмена: <code>/cancelbroadcast</code>. Результат покажет число доставленных сообщений."
+    elif section in {"moderation", "settings"}:
+        labels = {"moderation": "Модерация", "settings": "Настройки"}
+        text = f"⚙️ <b>{labels[section]}</b>\nБезопасные базовые инструменты. Массовые блокировки и ручное изменение балансов пока не включены."
     else:
         async with Session() as session:
             users = await session.scalar(select(func.count(User.telegram_id))) or 0
@@ -965,8 +990,147 @@ async def process_giveaway_winners(message: Message):
         )
 
 
+BROADCAST_PENDING: set[int] = set()
+
+
+@router.message(Command("newgiveaway"))
+async def admin_create_community_giveaway(message: Message):
+    if not is_owner(message):
+        await message.answer("Эта команда доступна только владельцу.")
+        return
+    parts = (message.text or "").split(maxsplit=2)
+    if len(parts) < 3 or not parts[1].isdigit():
+        await message.answer("Формат: <code>/newgiveaway 1 Название</code>. Участие бесплатное.")
+        return
+    winners_count, title = int(parts[1]), parts[2].strip()
+    if not 1 <= winners_count <= 20 or not title or len(title) > 180:
+        await message.answer("От 1 до 20 победителей; название — до 180 символов.")
+        return
+    async with Session() as session:
+        giveaway = CommunityGiveaway(title=title, winners_count=winners_count, status="active")
+        session.add(giveaway)
+        await session.commit()
+        await session.refresh(giveaway)
+        giveaway_id = giveaway.id
+    keyboard = InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text="🎉 Участвовать", callback_data=f"giveaway_join:{giveaway_id}")
+    ]])
+    await message.answer(
+        f"🏆 <b>{escape(title)}</b>\n\nУчастие бесплатное. Нажми кнопку ниже для регистрации.\nПобедителей: <b>{winners_count}</b>\nID: <code>{giveaway_id}</code>",
+        reply_markup=keyboard,
+    )
+    await message.answer(f"Создан розыгрыш #{giveaway_id}. Завершить: <code>/drawgiveaway {giveaway_id}</code>.")
+
+
+@router.callback_query(F.data.startswith("giveaway_join:"))
+async def join_community_giveaway(callback: CallbackQuery):
+    try:
+        giveaway_id = int(callback.data.split(":", 1)[1])
+    except (ValueError, IndexError):
+        await callback.answer("Некорректный розыгрыш.", show_alert=True)
+        return
+    await save_user(callback.from_user)
+    async with Session() as session:
+        giveaway = await session.get(CommunityGiveaway, giveaway_id)
+        if giveaway is None or giveaway.status != "active":
+            await callback.answer("Регистрация закрыта.", show_alert=True)
+            return
+        existing = await session.scalar(select(GiveawayParticipant.id).where(
+            GiveawayParticipant.giveaway_id == giveaway_id,
+            GiveawayParticipant.telegram_id == callback.from_user.id,
+        ))
+        if existing:
+            await callback.answer("Ты уже участвуешь!", show_alert=True)
+            return
+        session.add(GiveawayParticipant(giveaway_id=giveaway_id, telegram_id=callback.from_user.id))
+        try:
+            await session.commit()
+        except IntegrityError:
+            await session.rollback()
+            await callback.answer("Ты уже участвуешь!", show_alert=True)
+            return
+    await callback.answer("Готово! Ты зарегистрирован.", show_alert=True)
+
+
+@router.message(Command("drawgiveaway"))
+async def admin_draw_community_giveaway(message: Message):
+    if not is_owner(message):
+        await message.answer("Эта команда доступна только владельцу.")
+        return
+    parts = (message.text or "").split(maxsplit=1)
+    async with Session() as session:
+        if len(parts) == 2 and parts[1].isdigit():
+            giveaway = await session.get(CommunityGiveaway, int(parts[1]))
+        else:
+            giveaway = await session.scalar(select(CommunityGiveaway).where(
+                CommunityGiveaway.status == "active"
+            ).order_by(CommunityGiveaway.id.desc()).limit(1))
+        if giveaway is None or giveaway.status != "active":
+            await message.answer("Активный розыгрыш не найден.")
+            return
+        participants = list((await session.scalars(select(GiveawayParticipant.telegram_id).where(
+            GiveawayParticipant.giveaway_id == giveaway.id
+        ))).all())
+        if not participants:
+            await message.answer("Участников пока нет. Розыгрыш оставлен активным.")
+            return
+        winners = secrets.SystemRandom().sample(participants, min(giveaway.winners_count, len(participants)))
+        giveaway.status = "completed"
+        giveaway.winners_json = json.dumps(winners)
+        giveaway.closed_at = datetime.now(timezone.utc)
+        title, giveaway_id, total = giveaway.title, giveaway.id, len(participants)
+        await session.commit()
+    for winner_id in winners:
+        if bot:
+            try:
+                await bot.send_message(winner_id, f"🏆 Поздравляем! Ты выиграл в розыгрыше «{escape(title)}». Организатор свяжется с тобой.")
+            except Exception:
+                log.info("Could not notify giveaway winner %s", winner_id)
+    await message.answer(
+        f"🏆 <b>Итоги розыгрыша #{giveaway_id}</b>\n{escape(title)}\nУчастников: {total}\nПобедителей: {len(winners)}\n\n" +
+        "\n".join(f"• <code>{winner_id}</code>" for winner_id in winners)
+    )
+
+
+@router.message(Command("broadcast"))
+async def admin_start_broadcast(message: Message):
+    if not is_owner(message):
+        await message.answer("Эта команда доступна только владельцу.")
+        return
+    BROADCAST_PENDING.add(message.from_user.id)
+    await message.answer("📣 Отправь следующим сообщением текст рассылки всем пользователям. Отмена: /cancelbroadcast.")
+
+
+@router.message(Command("cancelbroadcast"))
+async def admin_cancel_broadcast(message: Message):
+    BROADCAST_PENDING.discard(message.from_user.id)
+    await message.answer("Рассылка отменена.")
+
+
 @router.message(F.text)
 async def reply_menu_router(message: Message):
+    if message.from_user and message.from_user.id in BROADCAST_PENDING:
+        if not is_owner(message):
+            BROADCAST_PENDING.discard(message.from_user.id)
+            return
+        content = (message.text or "").strip()
+        if not content:
+            await message.answer("Нужен текст. Попробуй ещё раз или /cancelbroadcast.")
+            return
+        BROADCAST_PENDING.discard(message.from_user.id)
+        async with Session() as session:
+            user_ids = list((await session.scalars(select(User.telegram_id))).all())
+        sent = failed = 0
+        await message.answer(f"Начинаю рассылку для {len(user_ids)} пользователей…")
+        for user_id in user_ids:
+            try:
+                await bot.send_message(user_id, content)
+                sent += 1
+            except Exception:
+                failed += 1
+            await asyncio.sleep(0.05)
+        await message.answer(f"Рассылка завершена. Доставлено: {sent}. Не доставлено: {failed}.")
+        return
     if not message.from_user or not message.text:
         return
     text_value = message.text.strip()
