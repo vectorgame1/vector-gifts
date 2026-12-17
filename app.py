@@ -262,17 +262,10 @@ def tr(lang: str, key: str) -> str:
 
 
 def reply_main_keyboard(lang: str, telegram_id: int | None = None) -> ReplyKeyboardMarkup:
-    keyboard = [
-        [KeyboardButton(text="🎁 Каталог"), KeyboardButton(text="🎁 Ежедневный кейс")],
-        [KeyboardButton(text="💠 Мой баланс"), KeyboardButton(text="📋 Задания")],
-        [KeyboardButton(text="👥 Пригласить друга")],
-        [KeyboardButton(text="🆘 Поддержка")],
-    ]
-    if OWNER_ID and telegram_id == OWNER_ID:
-        keyboard.append([KeyboardButton(text="🛠 Админ-панель")])
     return ReplyKeyboardMarkup(
-        keyboard=keyboard, resize_keyboard=True, is_persistent=True,
-        input_field_placeholder="Выбери раздел VECTOR GIFTS"
+        keyboard=[[KeyboardButton(text="🏠 Главное меню")]],
+        resize_keyboard=True, is_persistent=True,
+        input_field_placeholder="Открой главное меню VECTOR DROP"
     )
 
 
@@ -288,21 +281,21 @@ def miniapp_launch_keyboard(telegram_id: int) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-def main_keyboard(lang: str) -> InlineKeyboardMarkup:
-    labels = [
-        (("🎁 Каталог" if lang == "ru" else "🎁 Catalog"), "catalog"),
-        (("📦 Мои заявки" if lang == "ru" else "📦 My requests"), "my"),
-        (("👤 Профиль" if lang == "ru" else "👤 Profile"), "profile"),
-        (("ℹ️ О проекте" if lang == "ru" else "ℹ️ About"), "about"),
-        (("🌐 Язык" if lang == "ru" else "🌐 Language"), "language"),
-    ]
+def main_keyboard(lang: str, telegram_id: int | None = None) -> InlineKeyboardMarkup:
     rows = [
-        [InlineKeyboardButton(text=labels[0][0], callback_data=labels[0][1]),
-         InlineKeyboardButton(text=labels[1][0], callback_data=labels[1][1])],
-        [InlineKeyboardButton(text=labels[2][0], callback_data=labels[2][1]),
-         InlineKeyboardButton(text=labels[3][0], callback_data=labels[3][1])],
-        [InlineKeyboardButton(text=labels[4][0], callback_data=labels[4][1])],
+        [InlineKeyboardButton(text="🎁 Каталог подарков", callback_data="catalog")],
+        [InlineKeyboardButton(text="🎲 Ежедневный кейс", callback_data="menu_case"),
+         InlineKeyboardButton(text="📋 Задания", callback_data="menu_tasks")],
+        [InlineKeyboardButton(text="⭐ Мой баланс", callback_data="menu_balance"),
+         InlineKeyboardButton(text="👥 Пригласить друга", callback_data="menu_ref")],
+        [InlineKeyboardButton(text="📦 Мои заявки", callback_data="my"),
+         InlineKeyboardButton(text="👤 Профиль", callback_data="profile")],
+        [InlineKeyboardButton(text="🏆 Розыгрыши", callback_data="menu_giveaways"),
+         InlineKeyboardButton(text="🆘 Поддержка", callback_data="menu_support")],
+        [InlineKeyboardButton(text="ℹ️ О проекте", callback_data="about")],
     ]
+    if OWNER_ID and telegram_id == OWNER_ID:
+        rows.append([InlineKeyboardButton(text="🛠 Админ-панель", callback_data="admin_home")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
@@ -362,15 +355,15 @@ async def start(message: Message):
     )
     keyboard = reply_main_keyboard(user.language, user.telegram_id)
     try:
-        await message.answer_animation(
-            START_ANIMATION_FILE_ID,
-            caption=welcome,
-            reply_markup=keyboard,
-        )
+        await message.answer_animation(START_ANIMATION_FILE_ID, caption=welcome)
     except Exception:
-        # A bad/expired animation file_id must never make /start silent.
         log.exception("Could not send VECTOR DROP start animation; falling back to text")
-        await message.answer(welcome, reply_markup=keyboard)
+        await message.answer(welcome)
+    await message.answer(
+        "🏰 <b>ГЛАВНОЕ МЕНЮ · VECTOR DROP</b>\nВыбери нужный раздел — всё управление теперь здесь.",
+        reply_markup=main_keyboard(user.language, user.telegram_id),
+    )
+    await message.answer("Нажми «🏠 Главное меню», чтобы открыть разделы снова.", reply_markup=keyboard)
 
 
 async def check_required_subscriptions(user_id: int) -> bool:
@@ -524,6 +517,132 @@ async def recheck_case_subscriptions(callback: CallbackQuery):
     await callback.answer("Проверка пройдена!", show_alert=True)
     await callback.message.answer("✅ <b>Проверка пройдена</b>\n\nВсе условия выполнены. Отправь /case, чтобы открыть ежедневный кейс.")
 
+
+
+@router.message(F.text == "🏠 Главное меню")
+async def open_main_menu(message: Message):
+    user = await save_user(message.from_user)
+    try:
+        await message.answer_animation(
+            START_ANIMATION_FILE_ID,
+            caption="🐻 <b>VECTOR DROP</b>\nВыбирай раздел — мишка покажет путь к подаркам!",
+        )
+    except Exception:
+        log.exception("Main menu animation unavailable")
+    await message.answer(
+        "🏰 <b>ГЛАВНОЕ МЕНЮ</b>\nВсе разделы бота в одном месте:",
+        reply_markup=main_keyboard(user.language, user.telegram_id),
+    )
+
+
+@router.callback_query(F.data == "menu")
+async def callback_main_menu(callback: CallbackQuery):
+    user = await save_user(callback.from_user)
+    try:
+        await callback.message.answer_animation(
+            START_ANIMATION_FILE_ID,
+            caption="🐻 <b>VECTOR DROP</b>\nГлавное меню открыто!",
+        )
+    except Exception:
+        log.exception("Menu animation unavailable")
+    await callback.message.answer(
+        "🏰 <b>ГЛАВНОЕ МЕНЮ</b>\nВыбери раздел:",
+        reply_markup=main_keyboard(user.language, user.telegram_id),
+    )
+    await callback.answer()
+
+
+@router.callback_query(F.data == "menu_case")
+async def menu_case(callback: CallbackQuery):
+    await callback.answer()
+    await callback.message.answer_animation(START_ANIMATION_FILE_ID, caption="🎲 <b>ЕЖЕДНЕВНЫЙ КЕЙС</b>\n🐻 Удачи! Бесплатное открытие доступно раз в день.")
+    await callback.message.answer("Нажми кнопку ниже, чтобы открыть бесплатный кейс.", reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="🎁 Открыть кейс", callback_data="menu_case_open")],
+        [InlineKeyboardButton(text="← Главное меню", callback_data="menu")],
+    ]))
+
+
+@router.callback_query(F.data == "menu_case_open")
+async def menu_case_open(callback: CallbackQuery):
+    await callback.answer()
+    await open_free_case(callback.message)
+
+
+@router.callback_query(F.data == "menu_tasks")
+async def menu_tasks(callback: CallbackQuery):
+    user = await save_user(callback.from_user)
+    async with Session() as session:
+        cases = await session.scalar(select(func.count(CaseDailyClaim.id)).where(CaseDailyClaim.telegram_id == user.telegram_id)) or 0
+        referrals = await session.scalar(select(func.count(ReferralAttribution.referred_id)).where(ReferralAttribution.referrer_id == user.telegram_id)) or 0
+        delivered = await session.scalar(select(func.count(GiftRequest.id)).where(GiftRequest.telegram_id == user.telegram_id, GiftRequest.status == "delivered")) or 0
+    await callback.answer()
+    await callback.message.answer_animation(START_ANIMATION_FILE_ID, caption="📋 <b>ЗАДАНИЯ VECTOR DROP</b>\nВыполняй активности и собирай прогресс.")
+    await callback.message.answer(
+        f"🎁 Ежедневный кейс — открыто: <b>{cases}</b>\n👥 Приглашения — друзей: <b>{referrals}</b>\n🎀 Получение подарка — выдано: <b>{delivered}</b>\n\nПрогресс обновляется автоматически.",
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="🎲 Открыть кейс", callback_data="menu_case_open")],
+            [InlineKeyboardButton(text="👥 Пригласить друга", callback_data="menu_ref")],
+            [InlineKeyboardButton(text="← Главное меню", callback_data="menu")],
+        ]),
+    )
+
+
+@router.callback_query(F.data == "menu_balance")
+async def menu_balance(callback: CallbackQuery):
+    user = await save_user(callback.from_user)
+    async with Session() as session:
+        profile = await session.get(CaseProfile, user.telegram_id)
+        referrals = await session.scalar(select(func.count(ReferralAttribution.referred_id)).where(ReferralAttribution.referrer_id == user.telegram_id)) or 0
+    points = profile.points if profile else 0
+    await callback.answer()
+    await callback.message.answer_animation(START_ANIMATION_FILE_ID, caption="⭐ <b>ТВОЙ БАЛАНС</b>\n🐻 Твои накопления в VECTOR DROP.")
+    await callback.message.answer(
+        f"⭐ Звёзды: <b>{points}</b>\n👥 Приглашено друзей: <b>{referrals}</b>",
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="👥 Пригласить друга", callback_data="menu_ref")],
+            [InlineKeyboardButton(text="← Главное меню", callback_data="menu")],
+        ]),
+    )
+
+
+@router.callback_query(F.data == "menu_ref")
+async def menu_ref(callback: CallbackQuery):
+    user = await save_user(callback.from_user)
+    me = await bot.get_me()
+    link = f"https://t.me/{me.username}?start=ref_{user.telegram_id}"
+    async with Session() as session:
+        referrals = await session.scalar(select(func.count(ReferralAttribution.referred_id)).where(ReferralAttribution.referrer_id == user.telegram_id)) or 0
+    await callback.answer()
+    await callback.message.answer_animation(START_ANIMATION_FILE_ID, caption="👥 <b>ПРИГЛАШЕНИЯ</b>\n🐻 Поделись ссылкой с друзьями!")
+    await callback.message.answer(
+        f"Твоя ссылка:\n<code>{link}</code>\n\nПриглашено друзей: <b>{referrals}</b>",
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="📤 Поделиться ссылкой", url=link)],
+            [InlineKeyboardButton(text="← Главное меню", callback_data="menu")],
+        ]),
+    )
+
+
+@router.callback_query(F.data == "menu_giveaways")
+async def menu_giveaways(callback: CallbackQuery):
+    async with Session() as session:
+        active = (await session.scalars(select(CommunityGiveaway).where(CommunityGiveaway.status == "active").order_by(CommunityGiveaway.id.desc()).limit(10))).all()
+    await callback.answer()
+    await callback.message.answer_animation(START_ANIMATION_FILE_ID, caption="🏆 <b>РОЗЫГРЫШИ VECTOR DROP</b>\n🐻 Участвуй в бесплатных розыгрышах.")
+    if not active:
+        await callback.message.answer("Сейчас активных розыгрышей нет.", reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="← Главное меню", callback_data="menu")]]))
+        return
+    rows = [[InlineKeyboardButton(text=f"🎉 {g.title[:45]}", callback_data=f"giveaway_join:{g.id}")] for g in active]
+    rows.append([InlineKeyboardButton(text="← Главное меню", callback_data="menu")])
+    await callback.message.answer("Выбери розыгрыш для бесплатного участия:", reply_markup=InlineKeyboardMarkup(inline_keyboard=rows))
+
+
+@router.callback_query(F.data == "menu_support")
+async def menu_support(callback: CallbackQuery):
+    SUPPORT_PENDING.add(callback.from_user.id)
+    await callback.answer()
+    await callback.message.answer_animation(START_ANIMATION_FILE_ID, caption="🆘 <b>ПОДДЕРЖКА</b>\n🐻 Напиши, что случилось — поможем разобраться.")
+    await callback.message.answer("Отправь следующим сообщением описание проблемы. Для отмены: /cancel.")
 
 
 @router.message(Command("help"))
