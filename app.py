@@ -289,13 +289,7 @@ async def save_user(tg_user, language: str | None = None) -> User:
         return user
 
 
-@router.message(F.animation)
-async def capture_start_animation(message: Message):
-    if not OWNER_ID or message.from_user.id != OWNER_ID:
-        return
-    file_id = message.animation.file_id
-    log.info("OWNER_START_ANIMATION_FILE_ID=%s", file_id)
-    await message.answer("🐻 GIF получена! Сейчас подключу её к приветствию VECTOR DROP.")
+START_ANIMATION_FILE_ID = "CgACAgIAAxkBAAICz2sj_revjawmEVJTZthCzPz7eOZNAALMtAACanYgSVK3pdUPg9YXPQQ"
 
 
 @router.message(CommandStart())
@@ -333,7 +327,7 @@ async def start(message: Message):
         "Выбери раздел в меню ниже.\n"
         "<i>Звёзды проекта — внутренние бонусные баллы, не деньги и не Telegram Stars.</i>"
     )
-    await message.answer(welcome, reply_markup=reply_main_keyboard(user.language, user.telegram_id))
+    await message.answer_animation(START_ANIMATION_FILE_ID, caption=welcome, reply_markup=reply_main_keyboard(user.language, user.telegram_id))
 
 
 async def check_required_subscriptions(user_id: int) -> bool:
