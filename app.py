@@ -1650,6 +1650,85 @@ header{background:#111116eF!important;border:1px solid #3a252c!important;box-sha
 @media(min-width:760px){.hero{min-height:320px!important}.grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:18px!important}}
 @media(max-width:620px){.hero{min-height:250px!important}.promo-main,.promo-side{border-radius:18px!important}.product{border-radius:19px!important}}
 @media(prefers-reduced-motion:reduce){body:before{animation:none!important}}
+
+/* VECTOR — restrained editorial dark UI, no cartoon/neon treatment */
+:root{--bg:#0b0c0f;--panel:#15171b;--panel2:#1c1e23;--line:#292c32;--muted:#9297a1;--white:#f1f2f4;--accent:#c9233b;--cyan:#e34b5e;--vector-red:#c9233b;--vector-deep:#741323}
+html,body{background:#0b0c0f!important;color:#f1f2f4!important;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important}
+body{background:#0b0c0f!important}
+body:before{display:none!important;content:none!important}
+header{background:#111317!important;border:1px solid #25282e!important;box-shadow:0 5px 18px #0005!important;backdrop-filter:blur(14px)!important}
+.brand{background:none!important;color:#f4f4f5!important;-webkit-text-fill-color:#f4f4f5!important;letter-spacing:-.04em!important;font-weight:800!important}
+.avatar{background:#271116!important;border:1px solid #71303d!important;box-shadow:none!important;color:#f2dce0!important}
+.hero{background:#17191e!important;border:1px solid #30333a!important;border-left:3px solid #c9233b!important;box-shadow:0 8px 24px #0004!important}
+.hero:after{display:none!important;content:none!important}
+.hero .eyebrow,.profile-kicker{color:#d75b6c!important;letter-spacing:.12em!important}
+.hero h1{color:#f5f5f6!important;text-shadow:none!important;letter-spacing:-.045em!important}
+.hero p{color:#aeb2ba!important}
+.primary,.smallbtn{background:#c9233b!important;color:#fff!important;border:1px solid #d9475b!important;box-shadow:none!important;border-radius:10px!important;font-weight:650!important}
+.primary:hover,.smallbtn:hover{background:#a91c30!important;filter:none!important}
+.promo-main,.promo-side{background:#17191e!important;border:1px solid #30333a!important;box-shadow:none!important}
+.promo-main:after,.promo-side:after{display:none!important}
+.promo-main span,.promo-side span{color:#aeb2ba!important}
+.promo-side b{color:#f1f2f4!important}
+.livepill{background:#17191e!important;border:1px solid #343840!important;color:#c6c9cf!important}
+.livepill i{background:#c9233b!important;box-shadow:none!important}
+.sectionhead h2{color:#f2f3f5!important;letter-spacing:-.025em!important}
+.muted{color:#9297a1!important}
+.search,.field{background:#101216!important;border:1px solid #30343b!important;color:#f1f2f4!important;border-radius:10px!important}
+.search:focus,.field:focus{border-color:#b82b40!important;box-shadow:0 0 0 2px #c9233b20!important}
+.chip{background:#17191e!important;border:1px solid #30343b!important;color:#b9bdc5!important;border-radius:9px!important}
+.chip.active{background:#35151c!important;color:#f3dfe2!important;border-color:#873242!important}
+.product{background:#15171b!important;border:1px solid #2d3037!important;box-shadow:0 5px 16px #0003!important;border-radius:14px!important}
+.product:hover{border-color:#82404b!important;box-shadow:0 8px 22px #0005!important}
+.cover{background:#1b1d22!important}
+.stocktag{background:#101216!important;border:1px solid #383b42!important;color:#d6d8dd!important}
+.price b{color:#e15a6c!important}
+.panel{background:#15171b!important;border:1px solid #2d3037!important;box-shadow:none!important;border-radius:14px!important}
+.notice{background:#191519!important;border:1px solid #4a2b32!important;color:#c8b7bb!important}
+.badge{background:#32151c!important;border:1px solid #71303d!important;color:#e8b8c0!important}
+.bottom{background:#101216f5!important;border-color:#292c32!important;box-shadow:0 -5px 18px #0006!important;backdrop-filter:blur(16px)!important}
+.nav button{color:#858b95!important}
+.nav button.active{color:#f5f5f6!important;background:#241419!important;border-radius:10px!important;box-shadow:inset 0 -2px #c9233b!important}
+.nav button.active b{color:#e34b5e!important;filter:none!important}
+.modal{background:#17191e!important;border:1px solid #383039!important;box-shadow:0 20px 70px #000b!important}
+.modalback{background:#000c!important}
+.empty-state,.cart-empty{border:1px solid #343039!important;background:#151419!important;color:#e6e6e8!important}
+.empty-state .empty-symbol{background:#29151a!important;border:1px solid #73303e!important;box-shadow:none!important}
+.empty-state strong,.cart-empty b{color:#f4f4f5!important}
+.empty-state p,.cart-empty p{color:#a7a5aa!important}
+.cart-hero,.profile-hero,.premium-card,.support-panel,.sticker-teaser{background:#17191e!important;border:1px solid #353039!important;border-left:2px solid #bd263b!important}
+.cart-profile{background:#111317!important;border:1px solid #30333a!important}
+.cart-profile-avatar{background:#32151d!important;color:#f4e7e9!important}
+.cart-balance b,.cart-summary .row b{color:#e15a6c!important}
+.cart-item{background:#17191e!important;border:1px solid #30333a!important}
+.cart-item-art{background:#24151a!important}
+.cart-summary{background:#17191e!important;border:1px solid #383039!important}
+.cart-summary-note,.cart-profile-copy span{color:#a5a8b0!important}
+.cart-remove{color:#e15a6c!important}
+.profile-orbit,.cart-bag{filter:none!important}
+.achievement-card{background:#17191e!important;border:1px solid #343039!important}
+.achievement-card:after{display:none!important}
+.achievement-card.locked{opacity:.55!important}
+.achievement-progress{background:#0d0f12!important;border:1px solid #30333a!important}
+.achievement-progress i{background:#c9233b!important;box-shadow:none!important}
+.task-card{background:#17191e!important;border:1px solid #343039!important}
+.task-card.task-done{background:#1a171a!important;border-color:#6b343e!important}
+.task-icon{background:#2a171c!important}
+.task-status,.leader-points{color:#df6877!important}
+.leader-row{border-color:#292c32!important}
+.leader-rank{background:#2b171c!important;color:#e7c2c7!important}
+.case-roulette{border:1px solid #393039!important;background:#141519!important;box-shadow:none!important}
+.case-roulette:before,.case-roulette:after{opacity:.4!important}
+.roulette-pointer{background:#d33449!important;box-shadow:none!important}
+.roulette-card{background:#1a1c21!important;border:1px solid #373a42!important;color:#eee!important}
+.roulette-card.winner{border-color:#bd3448!important;background:#2b171d!important;box-shadow:inset 0 0 0 1px #8f2939!important}
+.case-caption{color:#a7aab1!important}
+.adminstat{background:#17191e!important;border:1px solid #343039!important}
+.adminstat b{color:#e15a6c!important}
+.adminitem{border-color:#30333a!important}
+button,.primary,.smallbtn,.chip,.product,.panel,.modal{transition:background-color .16s ease,border-color .16s ease,transform .16s ease!important}
+@media(min-width:760px){.hero{min-height:290px!important}.grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:16px!important}}
+@media(max-width:620px){.hero{min-height:230px!important}.promo-main,.promo-side{border-radius:14px!important}.product{border-radius:13px!important}}
 </style></head>
 <body><div class="snow-layer" aria-hidden="true"><span>💎</span><span>⭐</span><span>💎</span><span>✨</span><span>💎</span><span>⭐</span><span>💎</span><span>✨</span></div><main>
 <header><div class="brand">VECTOR <span>/ GIFTS</span></div><div class="avatar" id="avatar">V</div></header><section class="hero"><div class="eyebrow">CURATED GIFT COLLECTION</div><h1>Подарки,<br>которые впечатляют.</h1><p>Коллекция особенных подарков в одном месте. Выбирай, изучай и отправляй заявку прямо в Telegram.</p><button class="primary" onclick="showView('catalog')">Открыть каталог&nbsp; 💎</button></section>
