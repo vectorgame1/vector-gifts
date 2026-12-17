@@ -203,12 +203,12 @@ TEXT = {
     "ru": {
         "welcome": "🎁 <b>VECTOR GIFTS</b> — автоматическая выдача подарков победителям розыгрышей.",
         "menu": "Выбери раздел:",
-        "catalog": "🎁 <b>Каталог подарков</b>\nВыбери доступный подарок. Обмен за внутренние Звёзды: сумма списывается при отправке, администратор проверяет наличие.",
+        "catalog": "🎁 <b>Каталог подарков</b>\nВыбери доступный подарок. Стоимость указана в очках. Администратор проверит заявку и наличие.",
         "empty": "Сейчас каталог пуст. Загляни позже!",
         "my": "📦 <b>Мои заявки</b>\n{items}",
         "none": "У тебя пока нет заявок.",
         "profile": "👤 <b>Профиль</b>\nID: <code>{id}</code>\nЯзык: {lang}\nЗаявок: {count}",
-        "about": "VECTOR GIFTS — каталог доступных подарков. Заявка бесплатная, не является покупкой и не гарантирует выдачу: администратор проверяет наличие и подтверждает запрос. Нет платных открытий, ставок или случайного выбора победителей.",
+        "about": "VECTOR DROP — каталог подарков, ежедневные задания, коллекции и розыгрыши сообщества.",
         "language": "Выбери язык / Choose language:",
         "set": "Язык обновлён.",
         "requested": "Заявка отправлена администратору. Статус смотри в «Мои заявки».",
@@ -219,12 +219,12 @@ TEXT = {
     "en": {
         "welcome": "Welcome to <b>VECTOR GIFTS</b> — a gift and collection catalog.",
         "menu": "Choose a section:",
-        "catalog": "🎁 <b>Gift catalog</b>\nChoose an available item. Exchange with internal Stars: the amount is deducted on submission and an admin checks availability.",
+        "catalog": "🎁 <b>Gift catalog</b>\nChoose an available item. The cost is shown in points. An admin reviews each request and checks availability.",
         "empty": "The catalog is empty right now. Check back later!",
         "my": "📦 <b>My requests</b>\n{items}",
         "none": "You have no requests yet.",
         "profile": "👤 <b>Profile</b>\nID: <code>{id}</code>\nLanguage: {lang}\nRequests: {count}",
-        "about": "VECTOR GIFTS is a catalog of available gifts. Requests are free, are not purchases, and do not guarantee fulfillment: an admin checks availability and approves each request. No paid openings, wagers, or random winner selection.",
+        "about": "VECTOR DROP is a gift catalog with daily tasks, collections, and community giveaways.",
         "language": "Choose language / Выбери язык:",
         "set": "Language updated.",
         "requested": "Your request was sent to the admin. Check its status in My Requests.",
@@ -243,7 +243,8 @@ def tr(lang: str, key: str) -> str:
 def reply_main_keyboard(lang: str, telegram_id: int | None = None) -> ReplyKeyboardMarkup:
     keyboard = [
         [KeyboardButton(text="🎁 Каталог"), KeyboardButton(text="🎁 Ежедневный кейс")],
-        [KeyboardButton(text="💠 Мой баланс"), KeyboardButton(text="👥 Пригласить друга")],
+        [KeyboardButton(text="💠 Мой баланс"), KeyboardButton(text="📋 Задания")],
+        [KeyboardButton(text="👥 Пригласить друга")],
         [KeyboardButton(text="🆘 Поддержка")],
     ]
     if OWNER_ID and telegram_id == OWNER_ID:
@@ -733,18 +734,33 @@ async def admin_panel_sections(callback: CallbackQuery):
     elif section == "refs":
         async with Session() as session:
             count = await session.scalar(select(func.count(ReferralAttribution.referred_id))) or 0
-        text = f"👥 <b>Реферальная система</b>\nЗа нового участника начисляется 1 звезда — внутренний бонус проекта, не Telegram Stars.\nВсего приглашений: <b>{count}</b>."
+        text = f"👥 <b>Реферальная система</b>\nЗа каждого нового участника начисляется 1 очко.\nВсего приглашений: <b>{count}</b>."
     elif section == "giveaway":
         enabled = await get_bot_setting("giveaway_auto_enabled", "false")
         channel = await get_bot_setting("giveaway_channel_id", "не выбран")
         gift = await get_bot_setting("giveaway_gift_id", "не выбран")
         text = f"✨ <b>Автовыдача публичных розыгрышей</b>\nСтатус: {'включена' if enabled == 'true' else 'выключена'}\nКанал ID: <code>{escape(channel)}</code>\nGift ID: <code>{escape(gift)}</code>\nКоманды: /setchannel, /gifts, /setgift, /autogift on|off."
+    elif section == "users":
+        async with Session() as session:
+            users = (await session.execute(select(User.first_name, User.username, User.telegram_id).order_by(User.created_at.desc()).limit(12))).all()
+            total = await session.scalar(select(func.count(User.telegram_id))) or 0
+        lines = [f"• {escape(name or 'Без имени')} · @{escape(username)} · <code>{uid}</code>" if username else f"• {escape(name or 'Без имени')} · <code>{uid}</code>" for name, username, uid in users]
+        text = "👥 <b>Последние пользователи</b>\\nВсего: " + str(total) + "\\n\\n" + ("\\n".join(lines) if lines else "Пользователей пока нет.")
+    elif section == "catalog":
+        async with Session() as session:
+            gifts = await session.scalar(select(func.count(GiftItem.id))) or 0
+            pending = await session.scalar(select(func.count(GiftRequest.id)).where(GiftRequest.status == "pending")) or 0
+            all_requests = await session.scalar(select(func.count(GiftRequest.id))) or 0
+        text = f"🎁 <b>Каталог и заявки</b>\\nПодарков: {gifts}\\nЗаявок всего: {all_requests}\\nОжидают проверки: {pending}\\nУправление подарками: /gifts. Заявки проверяются через веб-панель администратора."
+    elif section in {"broadcast", "moderation", "settings"}:
+        labels = {"broadcast": "Рассылки", "moderation": "Модерация", "settings": "Настройки"}
+        text = f"⚙️ <b>{labels[section]}</b>\\nРаздел добавлен в структуру панели. Функции подключим следующим этапом; сейчас кнопки действий здесь не запускаются."
     else:
         async with Session() as session:
             users = await session.scalar(select(func.count(User.telegram_id))) or 0
             invited = await session.scalar(select(func.count(ReferralAttribution.referred_id))) or 0
             cases = await session.scalar(select(func.count(CaseHistory.id))) or 0
-        text = f"📊 <b>Статистика</b>\nПользователей: {users}\nПриглашений: {invited}\nОткрытий кейса: {cases}"
+        text = f"📊 <b>Статистика</b>\\nПользователей: {users}\\nПриглашений: {invited}\\nЗаписей истории: {cases}"
     keyboard = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="← Админ-меню", callback_data="admin_home")]])
     await callback.message.edit_text(text, reply_markup=keyboard)
     await callback.answer()
