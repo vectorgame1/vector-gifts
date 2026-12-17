@@ -13,7 +13,7 @@ AI_API_KEY = os.getenv("AI_API_KEY", "").strip()
 AI_BASE_URL = os.getenv("AI_BASE_URL", "https://api.mistral.ai/v1").strip()
 AI_MODEL = os.getenv("AI_MODEL", "mistral-small-latest").strip()
 
-# Telegram Stars prices (whole Stars). Keep 0 to disable a plan until pricing is chosen.
-PLUS_PRICE_STARS = max(0, int(os.getenv("PLUS_PRICE_STARS", "0") or "0"))
-PRO_PRICE_STARS = max(0, int(os.getenv("PRO_PRICE_STARS", "0") or "0"))
+# Telegram Stars prices (whole Stars).
+PLUS_PRICE_STARS = max(0, int(os.getenv("PLUS_PRICE_STARS", "100") or "100"))
+PRO_PRICE_STARS = max(0, int(os.getenv("PRO_PRICE_STARS", "250") or "250"))
 SUPPORT_USERNAME = os.getenv("SUPPORT_USERNAME", "").strip().lstrip("@")
