@@ -127,13 +127,6 @@ async def menu_action(callback: CallbackQuery):
     await callback.answer()
 
 
-@dp.message()
-async def chat_fallback(message: Message):
-    lang = await get_language(message.from_user.id)
-    t = TEXTS[lang]
-    await message.answer(t["ai_not_connected"])
-
-
 @dp.message(Command("admin"))
 async def admin_command(message: Message):
     if message.from_user.id not in ADMIN_IDS:
@@ -144,6 +137,12 @@ async def admin_command(message: Message):
     lang = await get_language(message.from_user.id)
     await message.answer(TEXTS[lang]["admin_stats"].format(users=count))
 
+
+@dp.message()
+async def chat_fallback(message: Message):
+    lang = await get_language(message.from_user.id)
+    t = TEXTS[lang]
+    await message.answer(t["ai_not_connected"])
 
 async def main():
     if not BOT_TOKEN:
