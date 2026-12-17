@@ -327,7 +327,17 @@ async def start(message: Message):
         "Выбери раздел в меню ниже.\n"
         "<i>Звёзды проекта — внутренние бонусные баллы, не деньги и не Telegram Stars.</i>"
     )
-    await message.answer_animation(START_ANIMATION_FILE_ID, caption=welcome, reply_markup=reply_main_keyboard(user.language, user.telegram_id))
+    keyboard = reply_main_keyboard(user.language, user.telegram_id)
+    try:
+        await message.answer_animation(
+            START_ANIMATION_FILE_ID,
+            caption=welcome,
+            reply_markup=keyboard,
+        )
+    except Exception:
+        # A bad/expired animation file_id must never make /start silent.
+        log.exception("Could not send VECTOR DROP start animation; falling back to text")
+        await message.answer(welcome, reply_markup=keyboard)
 
 
 async def check_required_subscriptions(user_id: int) -> bool:
