@@ -1790,6 +1790,10 @@ async def telegram_webhook(
 async def miniapp():
     return HTMLResponse(MINIAPP_HTML)
 
+@app.head("/miniapp")
+async def miniapp_head():
+    return Response(status_code=200, headers={"Cache-Control": "no-cache"})
+
 
 @app.get("/api/telegram-gifts/{gift_id}/image")
 async def telegram_gift_image(gift_id: str):
