@@ -1570,6 +1570,86 @@ body:before{background-image:radial-gradient(#9be8ff 1px,transparent 1.6px),radi
 .leader-row:last-child{border:0}.leader-rank{width:30px;height:30px;display:grid;place-items:center;border-radius:10px;background:#1d5480;color:#dff8ff;font-weight:900;font-size:12px}
 .leader-name{flex:1;min-width:0;font-size:12px;font-weight:750}.leader-points{font-size:12px;color:#8ce5ff;font-weight:900}
 @media(max-width:420px){.achievement-grid{gap:8px}.achievement-card{padding:12px;min-height:106px}}
+
+/* VECTOR BLACK / CRIMSON — unified visual system */
+:root{color-scheme:dark;--bg:#08090c;--panel:#14151a;--panel2:#1d1e24;--line:#39343a;--muted:#aaa3aa;--white:#f7f3f5;--accent:#ed233b;--cyan:#ff6677;--vector-red:#ed233b;--vector-deep:#760d20}
+html,body{background:#08090c!important;color:#f7f3f5!important}
+body{background:radial-gradient(ellipse at 50% -18%,#64101f66 0,transparent 38%),radial-gradient(ellipse at 100% 30%,#3a0c1744 0,transparent 32%),linear-gradient(180deg,#0b0a0d,#09090c 55%,#060609)!important}
+body:before{background-image:radial-gradient(#ff344b 1px,transparent 1.7px),radial-gradient(#fff 1px,transparent 1.8px)!important;opacity:.10!important}
+header{background:#111116eF!important;border:1px solid #3a252c!important;box-shadow:0 12px 32px #0008!important}
+.brand{background:linear-gradient(90deg,#fff 0%,#ffb2bc 45%,#ed233b 100%)!important;background-clip:text!important;-webkit-background-clip:text!important;color:transparent!important}
+.avatar{background:linear-gradient(145deg,#ed233b,#4c0b19)!important;border-color:#ff6577!important;box-shadow:0 0 20px #ed233b55!important}
+.hero{background:radial-gradient(circle at 85% 30%,#ed233b38,transparent 29%),linear-gradient(120deg,#5b0d1b,#211016 58%,#111014)!important;border:1px solid #a72a40!important;box-shadow:0 22px 65px #000a,0 0 38px #d21b3530!important}
+.hero:after{content:"✦"!important;color:#ff526b28!important;text-shadow:0 0 45px #ed233b55!important}
+.hero .eyebrow,.profile-kicker{color:#ff8290!important}
+.hero h1{color:#fff!important;text-shadow:0 5px 30px #000!important}
+.hero p{color:#e0cbd0!important}
+.primary,.smallbtn{background:linear-gradient(110deg,#ff5269,#d90f2e 58%,#8d1027)!important;color:#fff!important;border:1px solid #ff8290!important;box-shadow:0 8px 26px #e7193d44!important}
+.primary:hover,.smallbtn:hover{filter:brightness(1.12)!important}
+.promo-main,.promo-side{background:radial-gradient(circle at 90% 15%,#ff526b33,transparent 34%),linear-gradient(125deg,#5c1020,#2a1019 62%,#151116)!important;border:1px solid #9f3044!important;box-shadow:0 15px 38px #0008!important}
+.promo-main:after,.promo-side:after{color:#ff8b9a2b!important}
+.promo-main span,.promo-side span{color:#e9cbd1!important}
+.promo-side b{color:#fff!important}
+.livepill{background:#1b1015!important;border-color:#763044!important;color:#f5dce1!important}
+.livepill i{background:#ff344f!important;box-shadow:0 0 10px #ff344f!important}
+.sectionhead h2{color:#fff!important}
+.muted{color:#aaa0a5!important}
+.search,.field{background:#0d0d11!important;border-color:#413039!important;color:#fff!important}
+.search:focus,.field:focus{border-color:#ed5268!important;box-shadow:0 0 0 3px #ed233b20!important}
+.chip{background:#191419!important;border-color:#49313a!important;color:#d9cbd0!important}
+.chip.active{background:linear-gradient(110deg,#ff536a,#c9102d)!important;color:#fff!important;border-color:#ff7c8e!important}
+.product{background:linear-gradient(155deg,#24151b,#111014 76%)!important;border:1px solid #542633!important;box-shadow:0 12px 32px #0008!important}
+.product:hover{border-color:#ef536a!important;box-shadow:0 16px 38px #d7193b30!important}
+.cover{background:radial-gradient(circle at 50% 34%,#76263a,#32131f 55%,#100d12)!important}
+.stocktag{background:#100b0fef!important;border-color:#a53a50!important;color:#ffe4e8!important}
+.price b{color:#ff8293!important}
+.panel{background:linear-gradient(145deg,#21151a,#111014)!important;border-color:#4b2933!important;box-shadow:0 12px 32px #0007!important}
+.notice{background:#1a1116!important;border-color:#63303e!important;color:#d0b9c0!important}
+.badge{background:#32141d!important;border-color:#8f3449!important;color:#ffc1ca!important}
+.bottom{background:#0b090cf2!important;border-color:#51212e!important;box-shadow:0 -12px 35px #000b!important;backdrop-filter:blur(22px)!important}
+.nav button{color:#91848a!important}
+.nav button.active{color:#fff!important;background:linear-gradient(180deg,#47121f,#210e15)!important;border-radius:13px!important;box-shadow:inset 0 0 0 1px #8f3043!important}
+.nav button.active b{color:#ff536b!important;filter:drop-shadow(0 0 9px #ed233b99)!important}
+.modal{background:linear-gradient(145deg,#24151b,#100e12)!important;border-color:#743044!important}
+.modalback{background:#000d!important}
+.empty-state,.cart-empty{border-color:#713043!important;background:radial-gradient(circle at 50% 0,#481523,#171015 68%)!important;color:#f5e8eb!important}
+.empty-state .empty-symbol{background:linear-gradient(145deg,#b51b37,#4b0d1c)!important;border-color:#ff6178!important;box-shadow:0 10px 35px #e7193d44!important}
+.empty-state strong,.cart-empty b{color:#fff!important}
+.empty-state p,.cart-empty p{color:#d0b2ba!important}
+.cart-hero,.profile-hero,.premium-card,.support-panel,.sticker-teaser{background:radial-gradient(circle at 85% 10%,#ed233b35,transparent 34%),linear-gradient(125deg,#56101e,#241219 58%,#111014)!important;border-color:#8b3043!important}
+.cart-profile{background:#100b0fbb!important;border-color:#713044!important}
+.cart-profile-avatar{background:linear-gradient(145deg,#ff536b,#690d23)!important;color:#fff!important}
+.cart-balance b,.cart-summary .row b{color:#ff8999!important}
+.cart-item{background:linear-gradient(145deg,#24151b,#120f13)!important;border-color:#4c2934!important}
+.cart-item-art{background:#32141e!important}
+.cart-summary{background:linear-gradient(145deg,#29141c,#120f13)!important;border-color:#733044!important}
+.cart-summary-note,.cart-profile-copy span{color:#c6aab2!important}
+.cart-remove{color:#ff7c8e!important}
+.profile-orbit,.cart-bag{filter:drop-shadow(0 0 16px #ed233b88)!important}
+.achievement-card{background:linear-gradient(145deg,#391622,#171015)!important;border-color:#7c3042!important}
+.achievement-card:after{background:#ff4d6820!important}
+.achievement-card.locked{opacity:.62!important}
+.achievement-progress{background:#100b0f!important;border-color:#8d3c4b55!important}
+.achievement-progress i{background:linear-gradient(90deg,#b30f2d,#ff6479)!important;box-shadow:0 0 10px #ed233b88!important}
+.task-card{background:linear-gradient(120deg,#28131b,#130f13)!important;border-color:#663042!important}
+.task-card.task-done{background:linear-gradient(120deg,#3b111d,#1b1015)!important;border-color:#c63c54!important}
+.task-icon{background:#ed233b20!important}
+.task-status,.leader-points{color:#ff7589!important}
+.leader-row{border-color:#ffffff12!important}
+.leader-rank{background:linear-gradient(145deg,#a91632,#4a101d)!important;color:#fff!important}
+.case-roulette{border-color:#8f3045!important;background:radial-gradient(ellipse at 50% 45%,#4a1828,#160e14 70%)!important;box-shadow:inset 0 0 32px #ed233b18,0 12px 30px #0008!important}
+.case-roulette:before{background:linear-gradient(90deg,#160e14,transparent)!important}
+.case-roulette:after{background:linear-gradient(270deg,#160e14,transparent)!important}
+.roulette-pointer{background:#ff526b!important;box-shadow:0 0 9px #ff526b,0 0 20px #ff526baa!important}
+.roulette-card{background:linear-gradient(160deg,#381622,#1a1116)!important;border-color:#713044!important;color:#fff!important}
+.roulette-card.winner{border-color:#ff7386!important;background:linear-gradient(160deg,#71182d,#2d111b)!important;box-shadow:0 0 25px #ed233b88,inset 0 0 18px #ff647540!important}
+.case-caption{color:#d4b8c0!important}
+.adminstat{background:linear-gradient(145deg,#30151f,#171015)!important;border-color:#783044!important}
+.adminstat b{color:#ff8192!important}
+.adminitem{border-color:#512b36!important}
+@media(min-width:760px){.hero{min-height:320px!important}.grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:18px!important}}
+@media(max-width:620px){.hero{min-height:250px!important}.promo-main,.promo-side{border-radius:18px!important}.product{border-radius:19px!important}}
+@media(prefers-reduced-motion:reduce){body:before{animation:none!important}}
 </style></head>
 <body><div class="snow-layer" aria-hidden="true"><span>💎</span><span>⭐</span><span>💎</span><span>✨</span><span>💎</span><span>⭐</span><span>💎</span><span>✨</span></div><main>
 <header><div class="brand">VECTOR <span>/ GIFTS</span></div><div class="avatar" id="avatar">V</div></header><section class="hero"><div class="eyebrow">CURATED GIFT COLLECTION</div><h1>Подарки,<br>которые впечатляют.</h1><p>Коллекция особенных подарков в одном месте. Выбирай, изучай и отправляй заявку прямо в Telegram.</p><button class="primary" onclick="showView('catalog')">Открыть каталог&nbsp; 💎</button></section>
