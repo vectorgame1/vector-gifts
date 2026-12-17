@@ -442,9 +442,9 @@ async def open_free_case(message: Message):
             if roll < 79:
                 prize, points = "Ничего", 0
             elif roll < 98:
-                prize, points = "+1 звезда", 1
+                prize, points = "+1 очко", 1
             elif roll < 99:
-                prize, points = "+5 звёзд", 5
+                prize, points = "+5 очков", 5
             elif roll < 99.333333:
                 prize, points = "Коллекционная карточка «Мишка»", 0
             elif roll < 99.666666:
@@ -627,8 +627,13 @@ async def claim_daily_task(callback: CallbackQuery):
 
 @router.callback_query(F.data == "task_ref")
 async def task_referral_link(callback: CallbackQuery):
+    me = await bot.get_me() if bot else None
+    if not me:
+        await callback.answer("Бот временно недоступен.", show_alert=True)
+        return
+    link = f"https://t.me/{me.username}?start=ref_{callback.from_user.id}"
     await callback.answer()
-    await show_referral_link(callback.message)
+    await callback.message.answer(f"👥 Твоя ссылка для приглашений:\n{link}")
 
 
 @router.message(Command("ref"))
@@ -745,22 +750,22 @@ async def admin_panel_sections(callback: CallbackQuery):
             users = (await session.execute(select(User.first_name, User.username, User.telegram_id).order_by(User.created_at.desc()).limit(12))).all()
             total = await session.scalar(select(func.count(User.telegram_id))) or 0
         lines = [f"• {escape(name or 'Без имени')} · @{escape(username)} · <code>{uid}</code>" if username else f"• {escape(name or 'Без имени')} · <code>{uid}</code>" for name, username, uid in users]
-        text = "👥 <b>Последние пользователи</b>\\nВсего: " + str(total) + "\\n\\n" + ("\\n".join(lines) if lines else "Пользователей пока нет.")
+        text = "👥 <b>Последние пользователи</b>\nВсего: " + str(total) + "\n\n" + ("\n".join(lines) if lines else "Пользователей пока нет.")
     elif section == "catalog":
         async with Session() as session:
             gifts = await session.scalar(select(func.count(GiftItem.id))) or 0
             pending = await session.scalar(select(func.count(GiftRequest.id)).where(GiftRequest.status == "pending")) or 0
             all_requests = await session.scalar(select(func.count(GiftRequest.id))) or 0
-        text = f"🎁 <b>Каталог и заявки</b>\\nПодарков: {gifts}\\nЗаявок всего: {all_requests}\\nОжидают проверки: {pending}\\nУправление подарками: /gifts. Заявки проверяются через веб-панель администратора."
+        text = f"🎁 <b>Каталог и заявки</b>\nПодарков: {gifts}\nЗаявок всего: {all_requests}\nОжидают проверки: {pending}\nУправление подарками: /gifts. Заявки проверяются через веб-панель администратора."
     elif section in {"broadcast", "moderation", "settings"}:
         labels = {"broadcast": "Рассылки", "moderation": "Модерация", "settings": "Настройки"}
-        text = f"⚙️ <b>{labels[section]}</b>\\nРаздел добавлен в структуру панели. Функции подключим следующим этапом; сейчас кнопки действий здесь не запускаются."
+        text = f"⚙️ <b>{labels[section]}</b>\nРаздел добавлен в структуру панели. Функции подключим следующим этапом; сейчас кнопки действий здесь не запускаются."
     else:
         async with Session() as session:
             users = await session.scalar(select(func.count(User.telegram_id))) or 0
             invited = await session.scalar(select(func.count(ReferralAttribution.referred_id))) or 0
             cases = await session.scalar(select(func.count(CaseHistory.id))) or 0
-        text = f"📊 <b>Статистика</b>\\nПользователей: {users}\\nПриглашений: {invited}\\nЗаписей истории: {cases}"
+        text = f"📊 <b>Статистика</b>\nПользователей: {users}\nПриглашений: {invited}\nЗаписей истории: {cases}"
     keyboard = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="← Админ-меню", callback_data="admin_home")]])
     await callback.message.edit_text(text, reply_markup=keyboard)
     await callback.answer()
