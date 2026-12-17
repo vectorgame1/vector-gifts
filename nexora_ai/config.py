@@ -7,3 +7,8 @@ ADMIN_IDS = {
     for value in os.getenv("ADMIN_IDS", "").split(",")
     if value.strip().isdigit()
 }
+
+# Optional OpenAI-compatible AI provider settings
+AI_API_KEY = os.getenv("AI_API_KEY", "").strip()
+AI_BASE_URL = os.getenv("AI_BASE_URL", "").strip()
+AI_MODEL = os.getenv("AI_MODEL", "").strip()
