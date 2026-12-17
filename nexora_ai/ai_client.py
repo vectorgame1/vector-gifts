@@ -4,8 +4,8 @@ from collections import defaultdict, deque
 import aiohttp
 
 AI_API_KEY = os.getenv("AI_API_KEY", "").strip()
-AI_BASE_URL = os.getenv("AI_BASE_URL", "").strip().rstrip("/")
-AI_MODEL = os.getenv("AI_MODEL", "").strip()
+AI_BASE_URL = os.getenv("AI_BASE_URL", "https://api.mistral.ai/v1").strip().rstrip("/")
+AI_MODEL = os.getenv("AI_MODEL", "mistral-small-latest").strip()
 
 SYSTEM_PROMPT = """You are NEXORA AI, a helpful multilingual assistant.
 Reply in the language used by the user: Russian, Belarusian, English, or Polish.
@@ -37,6 +37,7 @@ async def generate_reply(user_id: int, user_text: str) -> str:
         "messages": messages,
         "temperature": 0.7,
         "max_tokens": 900,
+        "safe_prompt": True,
     }
 
     async with aiohttp.ClientSession(timeout=timeout) as session:
