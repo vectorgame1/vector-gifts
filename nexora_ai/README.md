@@ -1,67 +1,54 @@
-# NEXORA AI — Telegram bot starter
+# NEXORA AI — Telegram AI assistant
 
-Multilingual Telegram bot foundation in the VECTOR-inspired black/gold brand direction.
+Python 3.11+ · aiogram 3 · SQLite (starter) · Mistral-compatible Chat Completions · Telegram Stars
 
-## Included
-- /start welcome and inline main menu
-- Russian, Belarusian, English, and Polish interface
-- Automatic language detection and manual language selection
-- SQLite user registry and saved language
-- Basic admin user count via /admin
-- Mistral AI chat adapter configured (API key still required)
+## Features in this branch
 
-## Run locally
-Python 3.11+ recommended.
+- Multilingual Telegram interface: Russian, Belarusian, English, and Polish.
+- AI Chat and AI Writer modes using the configured Mistral-compatible API.
+- Short in-process conversation context; `/newchat` clears it.
+- Daily request quotas: FREE 10, PLUS 100, PRO 300.
+- Telegram Stars invoices (`XTR`) for PLUS and PRO digital AI service plans.
+- Server-side pre-checkout validation, successful-payment verification, duplicate-charge protection, and payment history.
+- 30-day plans are one-time purchases and do **not** auto-renew.
+- `/terms` and `/paysupport` commands.
+
+Image generation is not connected in this branch. It needs a separate image provider, API key, and usage-cost limits.
+
+## Local setup
 
 ```bash
 python -m venv .venv
-source .venv/bin/activate
-pip install -r nexora_ai/requirements.txt
-cp nexora_ai/.env.example nexora_ai/.env
+# Windows: .venv\\Scripts\\activate
+# macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
 ```
 
-Set BOT_TOKEN and ADMIN_IDS in the environment, then run:
+Set `BOT_TOKEN`, `AI_API_KEY`, and optionally `ADMIN_IDS` in `.env`. Never commit real secrets.
+
+To enable checkout, choose prices and set:
+- `PLUS_PRICE_STARS` — whole Telegram Stars, e.g. a positive integer.
+- `PRO_PRICE_STARS` — whole Telegram Stars, e.g. a positive integer.
+
+Prices are intentionally disabled by default (0) until the operator chooses and reviews them. Digital goods and services inside Telegram must be sold in Telegram Stars with currency `XTR`.
+
+Run:
 
 ```bash
-cd nexora_ai
 python main.py
 ```
 
-Never commit a real bot token. SQLite is suitable for local development only; use a persistent database for production.
+## Important production checklist
 
-## Next steps
-1. Select an AI provider that officially serves the operator's country.
-2. Add secure API integration and per-user usage limits.
-3. Add image generation after selecting a supported image provider.
-4. Add subscription billing only after reviewing Telegram and local legal requirements.
+1. Configure secrets only in the hosting provider's environment settings.
+2. Attach persistent storage or migrate SQLite to PostgreSQL before a public launch.
+3. Set PLUS/PRO prices only after calculating AI costs and reviewing applicable rules.
+4. Test invoices and payment handling before accepting live payments.
+5. Keep `/paysupport` available and respond to payment issues.
+6. Review Telegram's current Stars requirements: https://core.telegram.org/bots/payments-stars
+7. Add a dedicated image-generation provider before advertising AI Images as available.
 
+## Environment variables
 
-## Connecting an AI provider
-
-The bot is configured for Mistral AI Chat Completions.
-Set these environment variables in your hosting dashboard (never commit real secrets):
-
-- `AI_API_KEY`: secret API key
-- `AI_BASE_URL`: defaults to `https://api.mistral.ai/v1`
-- `AI_MODEL`: defaults to `mistral-small-latest`
-
-The bot keeps a short conversation history in memory while the process is running.
-This is a Mistral API integration, not an embedded copy of ChatGPT. A real API key is still required.
-The account holder must confirm age, country availability, terms, and billing before use. API usage may be billed.
-
-
-## Render deployment (Telegram polling worker)
-
-This bot uses Telegram long polling, so deploy it as a **Background Worker**, not as a public web service.
-
-In Render, connect this repository and select branch `nexora-ai`, set Root Directory to `nexora_ai`, Build Command to `pip install -r requirements.txt`, and Start Command to `python main.py`.
-
-Add these environment variables in the Render Dashboard:
-- `BOT_TOKEN` — Telegram bot token
-- `ADMIN_IDS` — your Telegram numeric user ID(s), comma-separated
-- `AI_API_KEY` — Mistral API key
-- `AI_BASE_URL` — `https://api.mistral.ai/v1`
-- `AI_MODEL` — `mistral-small-latest`
-- `DB_PATH` — `/var/data/nexora.sqlite3` only if a persistent disk is attached; otherwise use `nexora.sqlite3` for a temporary prototype
-
-**Important:** Render may charge for a continuously running worker. Review the current price in the Dashboard before applying. Without a persistent disk or external database, SQLite data can be lost when the service is recreated. Do not enter secrets in GitHub or in chat.
+See `.env.example`.
