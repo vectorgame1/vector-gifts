@@ -10,6 +10,7 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 from config import BOT_TOKEN, DB_PATH, ADMIN_IDS
 from i18n import LANGUAGES, TEXTS, detect_language
+from ai_client import AIConfigurationError, generate_reply
 
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("nexora")
@@ -140,9 +141,25 @@ async def admin_command(message: Message):
 
 @dp.message()
 async def chat_fallback(message: Message):
+    if not message.text:
+        return
     lang = await get_language(message.from_user.id)
     t = TEXTS[lang]
-    await message.answer(t["ai_not_connected"])
+    waiting = await message.answer("⏳")
+    try:
+        answer = await generate_reply(message.from_user.id, message.text)
+        await waiting.edit_text(answer)
+    except AIConfigurationError:
+        await waiting.edit_text(t["ai_not_connected"])
+    except Exception:
+        log.exception("AI request failed")
+        error_text = {
+            "ru": "Не удалось получить ответ от ИИ. Попробуй немного позже.",
+            "be": "Не ўдалося атрымаць адказ ад ІІ. Паспрабуй пазней.",
+            "en": "The AI service could not respond. Please try again later.",
+            "pl": "Nie udało się uzyskać odpowiedzi AI. Spróbuj ponownie później.",
+        }
+        await waiting.edit_text(error_text[lang])
 
 async def main():
     if not BOT_TOKEN:
