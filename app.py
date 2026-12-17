@@ -867,6 +867,27 @@ async def configure_giveaway_channel(message: Message):
         await message.answer(f"Не удалось подключить канал: {escape(str(exc)[:250])}")
 
 
+@router.message(Command("checkchannel"))
+async def check_giveaway_channel(message: Message):
+    if not is_owner(message):
+        await message.answer("Эта команда доступна только владельцу.")
+        return
+    channel_id = await get_bot_setting("giveaway_channel_id")
+    if not channel_id or not bot:
+        await message.answer("Канал не подключён. Сначала выполни /setchannel @имя_канала.")
+        return
+    try:
+        chat = await bot.get_chat(int(channel_id))
+        member = await bot.get_chat_member(chat.id, bot.id)
+        is_admin = member.status in {"administrator", "creator"}
+        can_post = getattr(member, "can_post_messages", None)
+        status_text = "администратор" if is_admin else "не администратор"
+        post_text = "право публикации есть" if can_post is True else ("право публикации отсутствует" if can_post is False else "право публикации отдельно не возвращено Telegram")
+        await message.answer(f"📢 <b>Проверка канала</b>\n{escape(chat.title or str(chat.id))}\nБот: {status_text}\nПубликация: {post_text}")
+    except Exception as exc:
+        await message.answer(f"Не удалось проверить канал: {escape(str(exc)[:220])}")
+
+
 @router.message(Command("setgift"))
 async def configure_giveaway_gift(message: Message):
     if not is_owner(message):
@@ -1124,7 +1145,7 @@ async def reply_menu_router(message: Message):
         await message.answer(f"Начинаю рассылку для {len(user_ids)} пользователей…")
         for user_id in user_ids:
             try:
-                await bot.send_message(user_id, content)
+                await bot.send_message(user_id, escape(content))
                 sent += 1
             except Exception:
                 failed += 1
