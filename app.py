@@ -1729,6 +1729,44 @@ header{background:#111317!important;border:1px solid #25282e!important;box-shado
 button,.primary,.smallbtn,.chip,.product,.panel,.modal{transition:background-color .16s ease,border-color .16s ease,transform .16s ease!important}
 @media(min-width:760px){.hero{min-height:290px!important}.grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:16px!important}}
 @media(max-width:620px){.hero{min-height:230px!important}.promo-main,.promo-side{border-radius:14px!important}.product{border-radius:13px!important}}
+
+/* Full-viewport layout across every Mini App screen */
+html,body{width:100%!important;max-width:100%!important;min-height:100%!important;margin:0!important;overflow-x:hidden!important}
+body{min-height:100dvh!important}
+main{display:block!important;width:100%!important;max-width:none!important;min-height:100dvh!important;margin:0!important;padding:clamp(12px,2vw,26px) clamp(12px,2.4vw,34px) calc(92px + env(safe-area-inset-bottom))!important}
+main>header,main>.hero,main>#status,main>.promo-grid,main>.livebar,main>.view{width:100%!important;max-width:none!important}
+main>header{margin:0 0 16px!important;border-radius:12px!important}
+main>.hero{margin:0 0 16px!important;min-height:clamp(190px,26vh,310px)!important;padding:clamp(22px,3vw,42px)!important;border-radius:14px!important}
+main>.hero p{max-width:min(620px,80%)!important}
+main>.promo-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:14px!important}
+main>.promo-main{grid-column:span 1!important;grid-row:auto!important;min-height:150px!important}
+main>.promo-side{min-height:150px!important}
+main>.livebar{margin:0 0 16px!important}
+.view{width:100%!important;max-width:none!important;min-height:calc(100dvh - 190px)!important;margin:0!important}
+.view>.grid{width:100%!important;max-width:none!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))!important;gap:16px!important}
+.view>.panel,.view>.profile-hero,.view>.cart-hero,.view>.premium-card,.view>.support-panel,.view>.sticker-teaser,.view>.sectionhead,.view>.adminstats,.view>.adminitem,.view>.task-list,.view>.achievement-grid{width:100%!important;max-width:none!important}
+.view .profile-layout,.view .profile-grid,.view .admin-layout,.view .cart-layout{width:100%!important;max-width:none!important}
+.view .panel,.view .profile-hero,.view .cart-hero,.view .premium-card,.view .support-panel{border-radius:13px!important}
+.bottom{left:0!important;right:0!important;bottom:0!important;width:100vw!important;max-width:none!important;border-radius:0!important}
+.nav{width:100%!important;max-width:none!important}
+.modalback{padding:0!important}
+.modalback.show .modal{width:100%!important;max-width:none!important;max-height:min(92dvh,100%)!important;border-radius:14px 14px 0 0!important}
+@media(min-width:900px){
+ main{padding-left:clamp(24px,3vw,52px)!important;padding-right:clamp(24px,3vw,52px)!important}
+ .view>.grid{grid-template-columns:repeat(auto-fit,minmax(250px,1fr))!important}
+ .view .adminstats{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+}
+@media(max-width:700px){
+ main{padding:10px 10px calc(88px + env(safe-area-inset-bottom))!important}
+ main>.hero{min-height:210px!important;padding:22px 18px!important}
+ main>.promo-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important}
+ main>.promo-main{grid-column:span 2!important;min-height:128px!important}
+ main>.promo-side{min-height:94px!important}
+ .view>.grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}
+ .view{min-height:calc(100dvh - 150px)!important}
+ .modalback.show .modal{width:100vw!important;max-width:100vw!important;max-height:94dvh!important}
+}
+@media(max-width:380px){.view>.grid{grid-template-columns:1fr!important}}
 </style></head>
 <body><div class="snow-layer" aria-hidden="true"><span>💎</span><span>⭐</span><span>💎</span><span>✨</span><span>💎</span><span>⭐</span><span>💎</span><span>✨</span></div><main>
 <header><div class="brand">VECTOR <span>/ GIFTS</span></div><div class="avatar" id="avatar">V</div></header><section class="hero"><div class="eyebrow">CURATED GIFT COLLECTION</div><h1>Подарки,<br>которые впечатляют.</h1><p>Коллекция особенных подарков в одном месте. Выбирай, изучай и отправляй заявку прямо в Telegram.</p><button class="primary" onclick="showView('catalog')">Открыть каталог&nbsp; 💎</button></section>
