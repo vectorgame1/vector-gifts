@@ -18,7 +18,7 @@ from aiogram import Bot, Dispatcher, F, Router
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 from aiogram.filters import Command, CommandStart
-from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, KeyboardButton, MenuButtonWebApp, Message, ReplyKeyboardMarkup, Update, WebAppInfo
+from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, KeyboardButton, MenuButtonDefault, Message, ReplyKeyboardMarkup, Update
 from fastapi import Depends, FastAPI, Form, Header, HTTPException, Request as FastAPIRequest, status
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from pydantic import BaseModel
@@ -231,7 +231,7 @@ def tr(lang: str, key: str) -> str:
 
 def reply_main_keyboard(lang: str, telegram_id: int | None = None) -> ReplyKeyboardMarkup:
     keyboard = [
-        [KeyboardButton(text="🛍 Магазин", web_app=WebAppInfo(url=MINIAPP_URL)), KeyboardButton(text="🎁 Ежедневный кейс")],
+        [KeyboardButton(text="🎁 Каталог"), KeyboardButton(text="🎁 Ежедневный кейс")],
         [KeyboardButton(text="⭐ Мой баланс"), KeyboardButton(text="👥 Пригласить друга")],
         [KeyboardButton(text="🆘 Поддержка")],
     ]
@@ -245,15 +245,13 @@ def reply_main_keyboard(lang: str, telegram_id: int | None = None) -> ReplyKeybo
 
 def miniapp_launch_keyboard(telegram_id: int) -> InlineKeyboardMarkup:
     rows = [
-        [InlineKeyboardButton(text="🛍 Открыть магазин VECTOR GIFTS", web_app=WebAppInfo(url=MINIAPP_URL))],
         [InlineKeyboardButton(text="🎁 Каталог", callback_data="catalog"),
          InlineKeyboardButton(text="📦 Мои заявки", callback_data="my")],
         [InlineKeyboardButton(text="👤 Профиль", callback_data="profile"),
          InlineKeyboardButton(text="ℹ️ О проекте", callback_data="about")],
-        [InlineKeyboardButton(text="🌐 Язык", callback_data="language")],
     ]
     if OWNER_ID and telegram_id == OWNER_ID:
-        rows.append([InlineKeyboardButton(text="⚙️ Админ-панель", web_app=WebAppInfo(url=MINIAPP_URL))])
+        rows.append([InlineKeyboardButton(text="⚙️ Админ-панель", callback_data="admin_home")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
@@ -315,14 +313,16 @@ async def start(message: Message):
         except (ValueError, TypeError):
             pass
     welcome = (
-        "⭐ <b>VECTOR GIFTS</b>\n"
-        "<i>Подарки, коллекции и ежедневные бонусы</i>\n\n"
-        f"╭ {em('gift')} <b>Ежедневный кейс</b> — бесплатная попытка раз в день\n"
-        "├ 🛍 <b>Магазин</b> — открой каталог в Mini App\n"
-        f"├ {em('star')} <b>Баланс</b> — внутренние Звёзды проекта\n"
-        f"╰ {em('users')} <b>Приглашения</b> — +1 Звезда за нового участника\n\n"
-        "Выбирай раздел в нижнем меню. Бесплатный кейс доступен без обязательной подписки на каналы. Команда /help показывает полные правила.\n"
-        "<i>Звёзды — внутренние бонусы проекта, не Telegram Stars и не деньги.</i>"
+        "🐻 <b>🅅🄴🄲🅃🄾🅁 🄳🅁🄾🄿</b>\\n"
+        "<i>Подарки, коллекции и бонусы — прямо в Telegram.</i>\\n\\n"
+        "Добро пожаловать! Здесь можно:\\n"
+        "🎁 смотреть каталог подарков;\\n"
+        "🎲 открывать бесплатный ежедневный кейс;\\n"
+        "⭐ проверять баланс внутренних Звёзд;\\n"
+        "👥 приглашать друзей;\\n"
+        "📦 отслеживать заявки.\\n\\n"
+        "Выбери раздел в меню ниже.\\n"
+        "<i>Звёзды проекта — внутренние бонусные баллы, не деньги и не Telegram Stars.</i>"
     )
     await message.answer(welcome, reply_markup=reply_main_keyboard(user.language, user.telegram_id))
 
@@ -594,8 +594,14 @@ async def admin_panel_button(message: Message):
 
 @router.message(F.text == "🛍 Магазин")
 async def shop_menu_button(message: Message):
-    user = await save_user(message.from_user)
-    await message.answer("🛍 <b>Магазин VECTOR GIFTS</b>\n\nОткрой каталог в Mini App. Цена указана в Звёздах; при отправке заявки сумма списывается с баланса. Если заявка отклонена, Звёзды возвращаются. Одобрение резервирует подарок, а фактическую выдачу подтверждает администратор.")
+    await save_user(message.from_user)
+    await message.answer(
+        "🎁 <b>Каталог VECTOR DROP</b>\\n\\nВыбери подарок из доступной коллекции. В карточке указаны стоимость и наличие. Перед отправкой заявки проверь баланс внутренних Звёзд. Статус заявки можно посмотреть в разделе «Мои заявки».",
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text="🎁 Показать каталог", callback_data="catalog")],
+            [InlineKeyboardButton(text="📦 Мои заявки", callback_data="my")],
+        ]),
+    )
 
 
 @router.message(F.text == "🎁 Ежедневный кейс")
@@ -1995,8 +2001,8 @@ async def lifespan(app: FastAPI):
         bot = Bot(BOT_TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
         await sync_telegram_gifts_to_catalog()
         try:
-            await bot.set_chat_menu_button(menu_button=MenuButtonWebApp(text="VECTOR GIFTS", web_app=WebAppInfo(url=MINIAPP_URL)))
-            log.info("Telegram Mini App menu button configured: %s", MINIAPP_URL)
+            await bot.set_chat_menu_button(menu_button=MenuButtonDefault())
+            log.info("Telegram Mini App disabled; default Telegram menu restored")
         except Exception:
             log.exception("Could not configure Telegram Mini App menu button")
         webhook_url = WEBHOOK_BASE_URL + "/telegram/webhook"
