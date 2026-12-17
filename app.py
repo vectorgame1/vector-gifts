@@ -321,22 +321,14 @@ async def start(message: Message):
         "├ 🛍 <b>Магазин</b> — открой каталог в Mini App\n"
         f"├ {em('star')} <b>Баланс</b> — внутренние Звёзды проекта\n"
         f"╰ {em('users')} <b>Приглашения</b> — +1 Звезда за нового участника\n\n"
-        "Выбирай раздел в нижнем меню. Для кейса нужна подписка на @rangol_m и @vector_gifts. Команда /help показывает полные правила.\n"
+        "Выбирай раздел в нижнем меню. Бесплатный кейс доступен без обязательной подписки на каналы. Команда /help показывает полные правила.\n"
         "<i>Звёзды — внутренние бонусы проекта, не Telegram Stars и не деньги.</i>"
     )
     await message.answer(welcome, reply_markup=reply_main_keyboard(user.language, user.telegram_id))
 
 
 async def check_required_subscriptions(user_id: int) -> bool:
-    if not bot:
-        return False
-    for channel in ("@rangol_m", "@vector_gifts"):
-        try:
-            member = await bot.get_chat_member(channel, user_id)
-            if member.status in {"left", "kicked"}:
-                return False
-        except Exception:
-            return False
+    # Обязательные каналы временно отключены; новые добавим через настройки позже.
     return True
 
 
@@ -396,14 +388,6 @@ def sponsor_tasks_keyboard(links: list[str], callback_data: str = "check_case_su
 @router.message(Command("case"))
 async def open_free_case(message: Message):
     await save_user(message.from_user)
-    if not await check_required_subscriptions(message.from_user.id):
-        keyboard = InlineKeyboardMarkup(inline_keyboard=[
-            [InlineKeyboardButton(text="Подписаться на @rangol_m", url="https://t.me/rangol_m")],
-            [InlineKeyboardButton(text="Подписаться на @vector_gifts", url="https://t.me/vector_gifts")],
-            [InlineKeyboardButton(text="Проверить подписку", callback_data="check_case_subs")]
-        ])
-        await message.answer("⭐ <b>Доступ к ежедневному кейсу</b>\n\nСначала подпишись на оба канала проекта, затем нажми кнопку проверки.", reply_markup=keyboard)
-        return
     if PIARFLOW_ENABLED and PIARFLOW_API_KEY:
         try:
             sponsor_links = await piarflow_get_pending(message.from_user.id, message.chat.id)
@@ -505,7 +489,7 @@ async def show_help(message: Message):
         "<b>🛍 Магазин и обмен</b>\n"
         "Открой каталог в Mini App, выбери подарок и проверь цену и наличие. При отправке заявки цена списывается с баланса. Администратор проверяет наличие: при одобрении резервируется одна единица; при отказе списанные Звёзды возвращаются. После фактической передачи администратор отмечает заявку как «Выдана».\n\n"
         "<b>🎁 Бесплатный ежедневный кейс</b>\n"
-        "Одна попытка в день по UTC после проверки подписки на @rangol_m и @vector_gifts. Платного открытия нет. Вероятности: 79% — без награды; 19% — +1 Звезда; 1% — +5 Звёзд; 1% — коллекционная карточка (три вида с равными шансами внутри этой категории).\n\n"
+        "Одна бесплатная попытка в день по UTC. Обязательной подписки на каналы сейчас нет. Платного открытия нет. Вероятности: 79% — без награды; 19% — +1 Звезда; 1% — +5 Звёзд; 1% — коллекционная карточка (три вида с равными шансами внутри этой категории).\n\n"
         "<b>👥 Приглашения</b>\n"
         "За нового пользователя, впервые запустившего бота по твоей ссылке, начисляется +1 Звезда. За одного человека бонус начисляется только один раз; самоприглашение не засчитывается.\n\n"
         "<b>⭐ Звёзды</b>\n"
@@ -636,12 +620,10 @@ async def admin_panel_sections(callback: CallbackQuery):
         return
     section = callback.data.removeprefix("admin_")
     if section == "case":
-        text = ("🎁 <b>Бесплатный кейс</b>\nОдин кейс в день. Подписка проверяется по @rangol_m и @vector_gifts.\n"
+        text = ("🎁 <b>Бесплатный кейс</b>\nОдин кейс в день. Обязательной подписки на каналы сейчас нет.\n"
                 "Текущие вероятности и призы пока заданы в коде; менять их можно после добавления отдельных настроек.")
     elif section == "subs":
-        text = ("📢 <b>Обязательные подписки</b>\n1. @rangol_m — https://t.me/rangol_m\n"
-                "2. @vector_gifts — https://t.me/vector_gifts\n"
-                "Бот должен быть администратором обоих каналов. Сейчас список каналов задан в коде.")
+        text = ("📢 <b>Обязательные подписки</b>\nСейчас обязательные каналы отключены. Новые каналы можно будет добавить позже.")
     elif section == "refs":
         async with Session() as session:
             count = await session.scalar(select(func.count(ReferralAttribution.referred_id))) or 0
@@ -1599,7 +1581,7 @@ body:before{background-image:radial-gradient(#9be8ff 1px,transparent 1.6px),radi
 <section id="profileView" class="view"><div class="profile-hero"><div class="profile-orbit">⭐</div><div class="profile-avatar" id="profileAvatar">V</div><div class="profile-kicker">VECTOR MEMBER</div><h1 id="profileName">—</h1><div class="profile-id" id="profileId"></div><div class="profile-level">✨ УЧАСТНИК СООБЩЕСТВА</div></div><div class="profile-stats"><div class="profile-stat"><span>⭐</span><small>Звёзды</small><b id="profilePoints">0</b></div><div class="profile-stat"><span>👥</span><small>Друзья</small><b id="profileInvited">0</b></div></div><div class="sectionhead"><h2>🏆 Достижения</h2><span class="muted">Твой прогресс</span></div><div class="achievement-grid" id="achievementGrid"><div class="achievement-card"><span>✨</span><b>Новичок</b><small>Загружаем прогресс…</small></div></div><div class="sectionhead"><h2>📋 Задания</h2><span class="muted">Активность сообщества</span></div><div class="task-list" id="taskList"><div class="muted">Загружаем задания…</div></div><div class="sectionhead"><h2>🌟 Лидеры VECTOR</h2><span class="muted">Топ участников</span></div><div class="leaderboard panel" id="leaderboard"><div class="muted">Загружаем рейтинг…</div></div><div class="premium-wrap"><div class="sectionhead"><h2>⭐ Твой стиль</h2><span class="muted">VIP / PLUS</span></div><div class="premium-card"><div class="premium-top"><span class="premium-tag">VECTOR VIP</span><span class="premium-tag plus">VECTOR PLUS</span></div><h2>Профиль с характером</h2><p class="muted">Значки, рамки, темы и особые статусы — персонализируй свой профиль.</p><div class="premium-plans"><div class="premium-plan"><b>VIP</b><span>Значок и рамки профиля</span><button class="primary" onclick="premiumInfo('VIP')">Подробнее</button></div><div class="premium-plan"><b>PLUS</b><span>VIP + темы и статусы</span><button class="primary" onclick="premiumInfo('PLUS')">Подробнее</button></div></div><div class="muted premium-note">Покупка пока не подключена. Никаких списаний.</div></div><div class="panel profile-themes"><b>Предпросмотр тем</b><div class="theme-actions"><button class="chip" onclick="previewPremiumTheme('blue')">💎 Синяя</button><button class="chip" onclick="previewPremiumTheme('silver')">💎 Серебряная</button><button class="chip" onclick="previewPremiumTheme('reset')">Сбросить</button></div></div></div><div class="panel profile-ref"><div class="sectionhead"><h2>Пригласить друга</h2><span>🎁</span></div><p class="muted">Поделись ссылкой. За нового участника начисляется 1 звезда — внутренний бонус проекта.</p><input class="field" id="refLink" readonly value=""><button class="primary" style="width:100%" onclick="copyReferral()">Скопировать ссылку</button></div><div class="sectionhead"><h2>История заявок</h2></div><div class="panel" id="orders"><div class="muted">Загружаем историю…</div></div></section>
 <section id="supportView" class="view"><div class="sectionhead"><h2>Поддержать VECTOR</h2><span class="muted">COMMUNITY</span></div><div class="support-panel"><div class="eyebrow">VECTOR GIFTS PROJECT</div><h2>Проект растёт благодаря участникам.</h2><p>Пока приём денежных донатов не подключён. Поддержать проект можно бесплатно: рассказать о нём друзьям, подписаться на новости и открыть наш стикерпак.</p><button class="primary" style="width:100%;margin:8px 0" onclick="showView('profile')">Пригласить друга</button><a class="smallbtn" style="display:flex;align-items:center;justify-content:center;margin-top:8px" href="https://t.me/addstickers/stikery_cdae_by_fStikBot" target="_blank" rel="noopener">Открыть стикерпак VECTOR</a><a class="chip" style="display:flex;justify-content:center;margin-top:9px" href="https://t.me/vector_gifts" target="_blank" rel="noopener">Новости проекта · @vector_gifts</a></div><div class="notice" style="margin-top:12px">Звёзды — внутренние бонусы проекта. Это не Telegram Stars, не деньги и не средство оплаты.</div></section>
 <section id="adminView" class="view"><div class="sectionhead"><h2>⚙️ Админ-панель</h2><span class="badge">OWNER ONLY</span></div><div class="panel"><h3 id="formTitle">Добавить товар</h3><form id="giftForm"><input id="giftId" type="hidden"><label class="label">Название</label><input class="field" id="giftName" maxlength="120" required><label class="label">Описание</label><textarea class="field" id="giftDesc" rows="2" maxlength="500"></textarea><label class="label">Цена в Звёздах</label><input class="field" id="giftPrice" type="number" min="1" value="13" required><label class="label">Количество</label><input class="field" id="giftStock" type="number" min="0" value="0" required><label class="label">Ссылка на изображение</label><input class="field" id="giftImage" type="url"><p><label><input id="giftActive" type="checkbox" checked> Показывать в каталоге</label></p><button class="primary" style="width:100%">Сохранить товар</button></form></div><div class="panel"><h3>Заявки и товары</h3><div id="adminData"></div></div></section>
-<section id="caseView" class="view"><div class="sectionhead"><h2>🎁 Бесплатный кейс</h2><span class="muted">1 РАЗ В ДЕНЬ</span></div><div class="panel"><div class="eyebrow">VECTOR DAILY DROP</div><h2 style="font-size:27px;margin:12px 0">Крути рулетку</h2><p class="muted" style="line-height:1.7">Один бесплатный запуск в день. Подпишись на оба канала проекта, чтобы открыть кейс. Награды — внутренняя виртуальная механика.</p><div class="row" style="margin:15px 0"><a href="https://t.me/rangol_m" target="_blank" rel="noopener" class="chip">Подписаться · @rangol_m</a><a href="https://t.me/vector_gifts" target="_blank" rel="noopener" class="chip">Подписаться · @vector_gifts</a></div><div class="case-roulette"><div class="roulette-pointer"></div><div class="roulette-track" id="rouletteTrack"><div class="roulette-card"><span class="roulette-icon">🎁</span><span class="roulette-label">Ждёт тебя</span></div></div></div><div class="case-caption" id="caseCaption">Нажми кнопку, чтобы запустить рулетку</div><button class="primary" id="openCaseBtn" style="width:100%" onclick="openMiniCase()">Крутить рулетку</button><div id="caseResult" class="notice" style="display:none;margin-top:14px"></div></div></section>
+<section id="caseView" class="view"><div class="sectionhead"><h2>🎁 Бесплатный кейс</h2><span class="muted">1 РАЗ В ДЕНЬ</span></div><div class="panel"><div class="eyebrow">VECTOR DAILY DROP</div><h2 style="font-size:27px;margin:12px 0">Крути рулетку</h2><p class="muted" style="line-height:1.7">Один бесплатный запуск в день. Кейс доступен без обязательных подписок. Награды — внутренняя виртуальная механика.</p><div class="row" style="margin:15px 0"></div><div class="case-roulette"><div class="roulette-pointer"></div><div class="roulette-track" id="rouletteTrack"><div class="roulette-card"><span class="roulette-icon">🎁</span><span class="roulette-label">Ждёт тебя</span></div></div></div><div class="case-caption" id="caseCaption">Нажми кнопку, чтобы запустить рулетку</div><button class="primary" id="openCaseBtn" style="width:100%" onclick="openMiniCase()">Крутить рулетку</button><div id="caseResult" class="notice" style="display:none;margin-top:14px"></div></div></section>
 </main>
 <nav class="bottom"><div class="nav"><button class="active" data-view="home" onclick="showView('home')" type="button"><b>🏠</b>Главная</button><button data-view="catalog" onclick="showView('catalog')" type="button"><b>🛍</b>Магазин</button><button data-view="case" onclick="showView('case')" type="button"><b>✨</b>Кейс</button><button data-view="cart" onclick="showView('cart')" type="button"><b>🛒</b>Корзина <span id="navCart">0</span></button><button data-view="profile" onclick="showView('profile')" type="button"><b>👤</b>Профиль</button></div></nav>
 <div class="modalback" id="modal" onclick="if(event.target===this)closeModal()"><div class="modal" id="modalBody"></div></div>
@@ -1860,7 +1842,7 @@ async def miniapp_me(tg_user: dict = Depends(miniapp_user)):
 async def miniapp_check_sponsors(tg_user: dict = Depends(miniapp_user)):
     user_id = tg_user["id"]
     if not await check_required_subscriptions(user_id):
-        raise HTTPException(status_code=403, detail="Сначала подпишись на @rangol_m и @vector_gifts.")
+        raise HTTPException(status_code=403, detail="Обязательные подписки на каналы сейчас отключены.")
     if not PIARFLOW_ENABLED or not PIARFLOW_API_KEY:
         return {"completed": True, "remaining": []}
     try:
@@ -1880,7 +1862,7 @@ async def miniapp_open_case(tg_user: dict = Depends(miniapp_user)):
     await save_user(SimpleNamespace(id=user_id, username=tg_user.get("username"),
                                     first_name=tg_user.get("first_name", "")))
     if not await check_required_subscriptions(user_id):
-        raise HTTPException(status_code=403, detail="Сначала подпишись на @rangol_m и @vector_gifts, затем нажми «Открыть» ещё раз.")
+        raise HTTPException(status_code=403, detail="Обязательные подписки на каналы сейчас отключены.")
     if PIARFLOW_ENABLED and PIARFLOW_API_KEY:
         try:
             links = await piarflow_get_pending(user_id, user_id)
