@@ -425,11 +425,12 @@ def sponsor_tasks_keyboard(links: list[str], callback_data: str = "check_case_su
 
 
 @router.message(Command("case"))
-async def open_free_case(message: Message):
-    await save_user(message.from_user)
+async def open_free_case(message: Message, telegram_user=None):
+    actor = telegram_user or message.from_user
+    await save_user(actor)
     if PIARFLOW_ENABLED and PIARFLOW_API_KEY:
         try:
-            sponsor_links = await piarflow_get_pending(message.from_user.id, message.chat.id)
+            sponsor_links = await piarflow_get_pending(actor.id, message.chat.id)
         except Exception as exc:
             log.warning("PiarFlow sponsor fetch failed: %s", exc)
             await message.answer("Сейчас не получилось загрузить задания. Попробуй ещё раз немного позже — прогресс не потеряется.")
@@ -443,14 +444,14 @@ async def open_free_case(message: Message):
     today = datetime.now(timezone.utc).date().isoformat()
     try:
         async with Session() as session:
-            profile = await session.get(CaseProfile, message.from_user.id)
+            profile = await session.get(CaseProfile, actor.id)
             if profile is None:
-                profile = CaseProfile(telegram_id=message.from_user.id, points=0, last_case_day="")
+                profile = CaseProfile(telegram_id=actor.id, points=0, last_case_day="")
                 session.add(profile)
             if profile.last_case_day == today:
                 await message.answer("⭐ <b>Сегодняшний кейс уже открыт</b>\n\nНовая попытка будет доступна завтра. Загляни в магазин или проверь свой баланс звёзд.")
                 return
-            session.add(CaseDailyClaim(telegram_id=message.from_user.id, day_key=today))
+            session.add(CaseDailyClaim(telegram_id=actor.id, day_key=today))
             await session.flush()
             roll = __import__("random").random() * 100
             if roll < 79:
@@ -467,7 +468,7 @@ async def open_free_case(message: Message):
                 prize, points = "Коллекционная карточка «Алмаз»", 0
             profile.last_case_day = today
             profile.points += points
-            session.add(CaseHistory(telegram_id=message.from_user.id, prize=prize, points_delta=points))
+            session.add(CaseHistory(telegram_id=actor.id, prize=prize, points_delta=points))
             await session.commit()
             total = profile.points
     except IntegrityError:
@@ -488,7 +489,7 @@ async def open_free_case(message: Message):
         await asyncio.sleep(0.16)
         await animation.edit_text(result_text)
     except Exception:
-        log.warning("Case reveal animation could not be completed for user %s", message.from_user.id)
+        log.warning("Case reveal animation could not be completed for user %s", actor.id)
         await message.answer(result_text)
 
 
@@ -565,7 +566,7 @@ async def menu_case(callback: CallbackQuery):
 @router.callback_query(F.data == "menu_case_open")
 async def menu_case_open(callback: CallbackQuery):
     await callback.answer()
-    await open_free_case(callback.message)
+    await open_free_case(callback.message, callback.from_user)
 
 
 @router.callback_query(F.data == "menu_tasks")
@@ -1353,6 +1354,7 @@ async def language_set(callback: CallbackQuery):
 @router.callback_query(F.data == "catalog")
 async def catalog(callback: CallbackQuery):
     user = await save_user(callback.from_user)
+    await callback.message.answer_animation(START_ANIMATION_FILE_ID, caption="🎁 <b>КАТАЛОГ ПОДАРКОВ</b>\\n🐻 Выбирай подарок из коллекции.")
     async with Session() as session:
         items = (await session.scalars(select(GiftItem).where(GiftItem.active.is_(True), GiftItem.stock > 0).order_by(GiftItem.id))).all()
     if not items:
@@ -1448,6 +1450,7 @@ async def request_gift(callback: CallbackQuery):
 @router.callback_query(F.data == "my")
 async def my_requests(callback: CallbackQuery):
     user = await save_user(callback.from_user)
+    await callback.message.answer_animation(START_ANIMATION_FILE_ID, caption="📦 <b>МОИ ЗАЯВКИ</b>\\n🐻 Здесь статусы твоих запросов.")
     async with Session() as session:
         rows = (await session.execute(
             select(GiftRequest, GiftItem).join(GiftItem, GiftItem.id == GiftRequest.gift_id)
@@ -1467,6 +1470,7 @@ async def my_requests(callback: CallbackQuery):
 @router.callback_query(F.data == "profile")
 async def profile(callback: CallbackQuery):
     user = await save_user(callback.from_user)
+    await callback.message.answer_animation(START_ANIMATION_FILE_ID, caption="👤 <b>ТВОЙ ПРОФИЛЬ</b>\\n🐻 Личная коллекция и активность.")
     async with Session() as session:
         count = await session.scalar(select(func.count(GiftRequest.id)).where(GiftRequest.telegram_id == user.telegram_id)) or 0
     lang = "Русский" if user.language == "ru" else "English"
@@ -1478,6 +1482,7 @@ async def profile(callback: CallbackQuery):
 @router.callback_query(F.data == "about")
 async def about(callback: CallbackQuery):
     user = await save_user(callback.from_user)
+    await callback.message.answer_animation(START_ANIMATION_FILE_ID, caption="ℹ️ <b>О VECTOR DROP</b>\\n🐻 Подарки и активности в Telegram.")
     await callback.message.edit_text(tr(user.language, "about"), reply_markup=main_keyboard(user.language))
     await callback.answer()
 
