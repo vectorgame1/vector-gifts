@@ -182,6 +182,17 @@ class CaseDailyClaim(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 
+class TaskRewardClaim(Base):
+    __tablename__ = "task_reward_claims"
+    __table_args__ = (UniqueConstraint("telegram_id", "task_key", "day_key", name="uq_task_reward_claim"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    telegram_id: Mapped[int] = mapped_column(ForeignKey("users.telegram_id"), index=True)
+    task_key: Mapped[str] = mapped_column(String(40))
+    day_key: Mapped[str] = mapped_column(String(10), index=True)
+    points: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
+
 router = Router()
 bot: Bot | None = None
 WEBHOOK_ACTIVE = False
@@ -232,7 +243,7 @@ def tr(lang: str, key: str) -> str:
 def reply_main_keyboard(lang: str, telegram_id: int | None = None) -> ReplyKeyboardMarkup:
     keyboard = [
         [KeyboardButton(text="🎁 Каталог"), KeyboardButton(text="🎁 Ежедневный кейс")],
-        [KeyboardButton(text="⭐ Мой баланс"), KeyboardButton(text="👥 Пригласить друга")],
+        [KeyboardButton(text="💠 Мой баланс"), KeyboardButton(text="👥 Пригласить друга")],
         [KeyboardButton(text="🆘 Поддержка")],
     ]
     if OWNER_ID and telegram_id == OWNER_ID:
@@ -321,11 +332,11 @@ async def start(message: Message):
         "Добро пожаловать! Здесь можно:\n"
         "🎁 смотреть каталог подарков;\n"
         "🎲 открывать бесплатный ежедневный кейс;\n"
-        "⭐ проверять баланс внутренних Звёзд;\n"
+        "💠 зарабатывать очки в заданиях;\n"
         "👥 приглашать друзей;\n"
         "📦 отслеживать заявки.\n\n"
         "Выбери раздел в меню ниже.\n"
-        "<i>Звёзды проекта — внутренние бонусные баллы, не деньги и не Telegram Stars.</i>"
+        "🏆 Выполняй задания и собирай награды!"
     )
     keyboard = reply_main_keyboard(user.language, user.telegram_id)
     try:
@@ -450,9 +461,8 @@ async def open_free_case(message: Message):
     result_text = (
         f"⭐ <b>Результат VECTOR CASE</b>\n\n"
         f"Твоя награда: <b>{escape(prize)}</b>\n"
-        f"Баланс: <b>⭐ {total} звёзд</b>\n\n"
-        "<i>Звёзды — внутренние бонусные единицы проекта. Это не Telegram Stars, "
-        "не деньги и не средство вывода или обмена. Следующий бесплатный кейс будет доступен завтра.</i>"
+        f"Баланс: <b>💠 {total} очков</b>\n\n"
+        "Следующий бесплатный кейс будет доступен завтра."
     )
     animation = await message.answer("🎁 <b>VECTOR CASE</b>\n\n◌ Проверяем капсулу…")
     try:
@@ -550,7 +560,74 @@ async def show_case_balance(message: Message):
         profile = await session.get(CaseProfile, message.from_user.id)
         points = profile.points if profile else 0
         invited = await session.scalar(select(func.count(ReferralAttribution.referred_id)).where(ReferralAttribution.referrer_id == message.from_user.id)) or 0
-    await message.answer(f"⭐ <b>ТВОЙ БАЛАНС</b>\n\n⭐ Звёзды: <b>{points}</b>\n👥 Приглашено друзей: <b>{invited}</b>\n\n<i>Это внутренние бонусные единицы проекта, не Telegram Stars и не деньги. Они не переводятся, не продаются и не обмениваются.</i>")
+    await message.answer(f"💠 <b>ТВОЙ БАЛАНС</b>\n\nОчки: <b>{points}</b>\n👥 Приглашено друзей: <b>{invited}</b>")
+
+
+@router.message(Command("tasks"))
+async def show_tasks(message: Message):
+    await save_user(message.from_user)
+    today = datetime.now(timezone.utc).date().isoformat()
+    async with Session() as session:
+        claimed = await session.scalar(select(TaskRewardClaim.id).where(
+            TaskRewardClaim.telegram_id == message.from_user.id,
+            TaskRewardClaim.task_key == "daily_visit",
+            TaskRewardClaim.day_key == today,
+        ))
+        invited = await session.scalar(select(func.count(ReferralAttribution.referred_id)).where(
+            ReferralAttribution.referrer_id == message.from_user.id
+        )) or 0
+    daily_label = "✅ Получено сегодня" if claimed else "🎁 Награда: +1 очко"
+    keyboard = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="🎁 Забрать ежедневную награду", callback_data="task_daily")],
+        [InlineKeyboardButton(text="👥 Моя ссылка", callback_data="task_ref")],
+    ])
+    await message.answer(
+        "📋 <b>ЗАДАНИЯ VECTOR DROP</b>\n\n"
+        f"🌞 <b>Ежедневный визит</b> — {daily_label}\n"
+        f"👥 <b>Пригласи друга</b> — приглашено: <b>{invited}</b>\n"
+        "<i>За нового участника по твоей ссылке начисляется 1 очко.</i>",
+        reply_markup=keyboard,
+    )
+
+
+@router.callback_query(F.data == "task_daily")
+async def claim_daily_task(callback: CallbackQuery):
+    user = await save_user(callback.from_user)
+    today = datetime.now(timezone.utc).date().isoformat()
+    try:
+        async with Session() as session:
+            async with session.begin():
+                existing = await session.scalar(select(TaskRewardClaim.id).where(
+                    TaskRewardClaim.telegram_id == user.telegram_id,
+                    TaskRewardClaim.task_key == "daily_visit",
+                    TaskRewardClaim.day_key == today,
+                ))
+                if existing:
+                    await callback.answer("Награда за сегодня уже получена.", show_alert=True)
+                    return
+                profile = await session.get(CaseProfile, user.telegram_id)
+                if profile is None:
+                    profile = CaseProfile(telegram_id=user.telegram_id, points=0, last_case_day="")
+                    session.add(profile)
+                profile.points += 1
+                session.add(TaskRewardClaim(
+                    telegram_id=user.telegram_id, task_key="daily_visit",
+                    day_key=today, points=1,
+                ))
+                session.add(CaseHistory(
+                    telegram_id=user.telegram_id, prize="Задание: ежедневный визит",
+                    points_delta=1,
+                ))
+        await callback.answer("Начислено +1 очко!", show_alert=True)
+        await callback.message.answer("🎁 Ежедневная награда получена: <b>+1 очко</b>. Новая будет завтра.")
+    except IntegrityError:
+        await callback.answer("Награда за сегодня уже получена.", show_alert=True)
+
+
+@router.callback_query(F.data == "task_ref")
+async def task_referral_link(callback: CallbackQuery):
+    await callback.answer()
+    await show_referral_link(callback.message)
 
 
 @router.message(Command("ref"))
@@ -562,7 +639,7 @@ async def show_referral_link(message: Message):
     link = f"https://t.me/{me.username}?start=ref_{message.from_user.id}"
     async with Session() as session:
         invited = await session.scalar(select(func.count(ReferralAttribution.referred_id)).where(ReferralAttribution.referrer_id == message.from_user.id)) or 0
-    await message.answer(f"Твоя ссылка для приглашений:\n{link}\n\nПриглашено друзей: {invited}\nЗа нового участника начисляется 1 звезда — внутренний бонус проекта, не Telegram Stars.")
+    await message.answer(f"Твоя ссылка для приглашений:\n{link}\n\nПриглашено друзей: {invited}\nЗа каждого нового участника начисляется 1 очко.")
 
 
 async def get_bot_setting(key: str, default: str = "") -> str:
@@ -591,11 +668,16 @@ async def telegram_admin_panel(message: Message):
         await message.answer("Эта панель доступна только владельцу бота.")
         return
     keyboard = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="🎁 Бесплатный кейс", callback_data="admin_case")],
-        [InlineKeyboardButton(text="📢 Подписки и каналы", callback_data="admin_subs")],
-        [InlineKeyboardButton(text="👥 Реферальная система", callback_data="admin_refs")],
-        [InlineKeyboardButton(text="✨ Настройки автовыдачи", callback_data="admin_giveaway")],
-        [InlineKeyboardButton(text="📊 Общая статистика", callback_data="admin_stats")]
+        [InlineKeyboardButton(text="📊 Обзор и статистика", callback_data="admin_stats"),
+         InlineKeyboardButton(text="👥 Пользователи", callback_data="admin_users")],
+        [InlineKeyboardButton(text="🎁 Кейсы и задания", callback_data="admin_case"),
+         InlineKeyboardButton(text="🏆 Розыгрыши", callback_data="admin_giveaway")],
+        [InlineKeyboardButton(text="📢 Каналы и группы", callback_data="admin_subs"),
+         InlineKeyboardButton(text="🔗 Рефералы", callback_data="admin_refs")],
+        [InlineKeyboardButton(text="🎁 Каталог и заявки", callback_data="admin_catalog"),
+         InlineKeyboardButton(text="📣 Рассылки", callback_data="admin_broadcast")],
+        [InlineKeyboardButton(text="🛡 Модерация", callback_data="admin_moderation"),
+         InlineKeyboardButton(text="⚙️ Настройки", callback_data="admin_settings")],
     ])
     await message.answer("🛠 <b>VECTOR GIFTS — админ-панель</b>\nВыбери раздел:", reply_markup=keyboard)
 
@@ -622,9 +704,14 @@ async def case_menu_button(message: Message):
     await open_free_case(message)
 
 
-@router.message(F.text == "⭐ Мой баланс")
+@router.message(F.text == "💠 Мой баланс")
 async def balance_menu_button(message: Message):
     await show_case_balance(message)
+
+
+@router.message(F.text == "📋 Задания")
+async def tasks_menu_button(message: Message):
+    await show_tasks(message)
 
 
 @router.message(F.text == "👥 Пригласить друга")
@@ -669,11 +756,16 @@ async def admin_panel_home(callback: CallbackQuery):
         await callback.answer("Нет доступа.", show_alert=True)
         return
     keyboard = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="🎁 Бесплатный кейс", callback_data="admin_case")],
-        [InlineKeyboardButton(text="📢 Подписки и каналы", callback_data="admin_subs")],
-        [InlineKeyboardButton(text="👥 Реферальная система", callback_data="admin_refs")],
-        [InlineKeyboardButton(text="✨ Настройки автовыдачи", callback_data="admin_giveaway")],
-        [InlineKeyboardButton(text="📊 Общая статистика", callback_data="admin_stats")]
+        [InlineKeyboardButton(text="📊 Обзор и статистика", callback_data="admin_stats"),
+         InlineKeyboardButton(text="👥 Пользователи", callback_data="admin_users")],
+        [InlineKeyboardButton(text="🎁 Кейсы и задания", callback_data="admin_case"),
+         InlineKeyboardButton(text="🏆 Розыгрыши", callback_data="admin_giveaway")],
+        [InlineKeyboardButton(text="📢 Каналы и группы", callback_data="admin_subs"),
+         InlineKeyboardButton(text="🔗 Рефералы", callback_data="admin_refs")],
+        [InlineKeyboardButton(text="🎁 Каталог и заявки", callback_data="admin_catalog"),
+         InlineKeyboardButton(text="📣 Рассылки", callback_data="admin_broadcast")],
+        [InlineKeyboardButton(text="🛡 Модерация", callback_data="admin_moderation"),
+         InlineKeyboardButton(text="⚙️ Настройки", callback_data="admin_settings")],
     ])
     await callback.message.edit_text("🛠 <b>VECTOR GIFTS — админ-панель</b>\nВыбери раздел:", reply_markup=keyboard)
     await callback.answer()
