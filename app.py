@@ -282,20 +282,21 @@ def miniapp_launch_keyboard(telegram_id: int) -> InlineKeyboardMarkup:
 
 
 def main_keyboard(lang: str, telegram_id: int | None = None) -> InlineKeyboardMarkup:
+    # Compact, consistent black-and-gold themed navigation.
     rows = [
-        [InlineKeyboardButton(text="🎁 Каталог подарков", callback_data="catalog")],
-        [InlineKeyboardButton(text="🎲 Ежедневный кейс", callback_data="menu_case"),
-         InlineKeyboardButton(text="📋 Задания", callback_data="menu_tasks")],
-        [InlineKeyboardButton(text="⭐ Мой баланс", callback_data="menu_balance"),
-         InlineKeyboardButton(text="👥 Пригласить друга", callback_data="menu_ref")],
-        [InlineKeyboardButton(text="📦 Мои заявки", callback_data="my"),
-         InlineKeyboardButton(text="👤 Профиль", callback_data="profile")],
-        [InlineKeyboardButton(text="🏆 Розыгрыши", callback_data="menu_giveaways"),
-         InlineKeyboardButton(text="🆘 Поддержка", callback_data="menu_support")],
-        [InlineKeyboardButton(text="ℹ️ О проекте", callback_data="about")],
+        [InlineKeyboardButton(text="🎁  КАТАЛОГ ПОДАРКОВ", callback_data="catalog")],
+        [InlineKeyboardButton(text="🎲  КЕЙСЫ", callback_data="menu_case"),
+         InlineKeyboardButton(text="📋  ЗАДАНИЯ", callback_data="menu_tasks")],
+        [InlineKeyboardButton(text="⭐  БАЛАНС", callback_data="menu_balance"),
+         InlineKeyboardButton(text="👥  ДРУЗЬЯ", callback_data="menu_ref")],
+        [InlineKeyboardButton(text="📦  МОИ ЗАЯВКИ", callback_data="my"),
+         InlineKeyboardButton(text="👤  ПРОФИЛЬ", callback_data="profile")],
+        [InlineKeyboardButton(text="🏆  РОЗЫГРЫШИ", callback_data="menu_giveaways"),
+         InlineKeyboardButton(text="🆘  ПОДДЕРЖКА", callback_data="menu_support")],
+        [InlineKeyboardButton(text="✦  О ПРОЕКТЕ", callback_data="about")],
     ]
     if OWNER_ID and telegram_id == OWNER_ID:
-        rows.append([InlineKeyboardButton(text="🛠 Админ-панель", callback_data="admin_home")])
+        rows.append([InlineKeyboardButton(text="⚙️  АДМИН-ЦЕНТР", callback_data="admin_home")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
@@ -342,28 +343,28 @@ async def start(message: Message):
         except (ValueError, TypeError):
             pass
     welcome = (
-        "🐻 <b>🅅🄴🄲🅃🄾🅁 🄳🅁🄾🄿</b>\n"
-        "<i>Подарки, коллекции и бонусы — прямо в Telegram.</i>\n\n"
-        "Добро пожаловать! Здесь можно:\n"
-        "🎁 смотреть каталог подарков;\n"
-        "🎲 открывать бесплатный ежедневный кейс;\n"
-        "💠 зарабатывать очки в заданиях;\n"
-        "👥 приглашать друзей;\n"
-        "📦 отслеживать заявки.\n\n"
-        "Выбери раздел в меню ниже.\n"
-        "🏆 Выполняй задания и собирай награды!"
+        "🐻 <b>VECTOR DROP</b>\n"
+        "<i>BLACK · GOLD · GIFTS</i>\n\n"
+        "Добро пожаловать.\n"
+        "Выбирай раздел в меню под этим сообщением.\n\n"
+        "━━━━━━━━━━━━━━\n"
+        "✦ Подарки и коллекции\n"
+        "✦ Ежедневные активности\n"
+        "✦ Задания и розыгрыши\n"
+        "━━━━━━━━━━━━━━"
     )
-    keyboard = reply_main_keyboard(user.language, user.telegram_id)
+    inline_menu = main_keyboard(user.language, user.telegram_id)
+    reply_menu = reply_main_keyboard(user.language, user.telegram_id)
     try:
-        await message.answer_animation(START_ANIMATION_FILE_ID, caption=welcome)
+        await message.answer_animation(
+            START_ANIMATION_FILE_ID,
+            caption=welcome,
+            reply_markup=inline_menu,
+        )
     except Exception:
         log.exception("Could not send VECTOR DROP start animation; falling back to text")
-        await message.answer(welcome)
-    await message.answer(
-        "🏰 <b>ГЛАВНОЕ МЕНЮ · VECTOR DROP</b>\nВыбери нужный раздел — всё управление теперь здесь.",
-        reply_markup=main_keyboard(user.language, user.telegram_id),
-    )
-    await message.answer("Нажми «🏠 Главное меню», чтобы открыть разделы снова.", reply_markup=keyboard)
+        await message.answer(welcome, reply_markup=inline_menu)
+    await message.answer("Нажми кнопку ниже, чтобы снова открыть разделы.", reply_markup=reply_menu)
 
 
 async def check_required_subscriptions(user_id: int) -> bool:
@@ -523,33 +524,35 @@ async def recheck_case_subscriptions(callback: CallbackQuery):
 @router.message(F.text == "🏠 Главное меню")
 async def open_main_menu(message: Message):
     user = await save_user(message.from_user)
+    caption = (
+        "🐻 <b>VECTOR DROP</b>\n"
+        "<i>BLACK · GOLD · GIFTS</i>\n\n"
+        "Главное меню. Выбирай нужный раздел:"
+    )
     try:
         await message.answer_animation(
             START_ANIMATION_FILE_ID,
-            caption="🐻 <b>VECTOR DROP</b>\nВыбирай раздел — мишка покажет путь к подаркам!",
+            caption=caption,
+            reply_markup=main_keyboard(user.language, user.telegram_id),
         )
     except Exception:
         log.exception("Main menu animation unavailable")
-    await message.answer(
-        "🏰 <b>ГЛАВНОЕ МЕНЮ</b>\nВсе разделы бота в одном месте:",
-        reply_markup=main_keyboard(user.language, user.telegram_id),
-    )
+        await message.answer(caption, reply_markup=main_keyboard(user.language, user.telegram_id))
 
 
 @router.callback_query(F.data == "menu")
 async def callback_main_menu(callback: CallbackQuery):
     user = await save_user(callback.from_user)
+    caption = "🐻 <b>VECTOR DROP</b>\n<i>BLACK · GOLD · GIFTS</i>\n\nГлавное меню:"
     try:
         await callback.message.answer_animation(
             START_ANIMATION_FILE_ID,
-            caption="🐻 <b>VECTOR DROP</b>\nГлавное меню открыто!",
+            caption=caption,
+            reply_markup=main_keyboard(user.language, user.telegram_id),
         )
     except Exception:
         log.exception("Menu animation unavailable")
-    await callback.message.answer(
-        "🏰 <b>ГЛАВНОЕ МЕНЮ</b>\nВыбери раздел:",
-        reply_markup=main_keyboard(user.language, user.telegram_id),
-    )
+        await callback.message.answer(caption, reply_markup=main_keyboard(user.language, user.telegram_id))
     await callback.answer()
 
 
