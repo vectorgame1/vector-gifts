@@ -919,6 +919,7 @@ async def admin_panel_sections(callback: CallbackQuery):
 @router.callback_query(F.data == "admin_home")
 async def admin_panel_home(callback: CallbackQuery):
     if not OWNER_ID or callback.from_user.id != OWNER_ID:
+    await callback.message.answer_animation(START_ANIMATION_FILE_ID, caption="🛠 <b>АДМИН-ЦЕНТР VECTOR DROP</b>\n🐻 Управление проектом.")
         await callback.answer("Нет доступа.", show_alert=True)
         return
     keyboard = InlineKeyboardMarkup(inline_keyboard=[
@@ -1347,14 +1348,14 @@ async def language_menu(callback: CallbackQuery):
 async def language_set(callback: CallbackQuery):
     lang = "ru" if callback.data == "set_ru" else "en"
     await save_user(callback.from_user, lang)
-    await callback.message.edit_text(tr(lang, "set"), reply_markup=main_keyboard(lang))
+    await callback.message.edit_text(tr(lang, "set"), reply_markup=main_keyboard(lang, callback.from_user.id))
     await callback.answer()
 
 
 @router.callback_query(F.data == "catalog")
 async def catalog(callback: CallbackQuery):
     user = await save_user(callback.from_user)
-    await callback.message.answer_animation(START_ANIMATION_FILE_ID, caption="🎁 <b>КАТАЛОГ ПОДАРКОВ</b>\\n🐻 Выбирай подарок из коллекции.")
+    await callback.message.answer_animation(START_ANIMATION_FILE_ID, caption="🎁 <b>КАТАЛОГ ПОДАРКОВ</b>\n🐻 Выбирай подарок из коллекции.")
     async with Session() as session:
         items = (await session.scalars(select(GiftItem).where(GiftItem.active.is_(True), GiftItem.stock > 0).order_by(GiftItem.id))).all()
     if not items:
@@ -1369,6 +1370,7 @@ async def catalog(callback: CallbackQuery):
 @router.callback_query(F.data.startswith("gift_"))
 async def gift_detail(callback: CallbackQuery):
     user = await save_user(callback.from_user)
+    await callback.message.answer_animation(START_ANIMATION_FILE_ID, caption="🎁 <b>КАРТОЧКА ПОДАРКА</b>\n🐻 Изучи детали перед оформлением заявки.")
     try:
         gift_id = int(callback.data.split("_", 1)[1])
     except ValueError:
@@ -1450,7 +1452,7 @@ async def request_gift(callback: CallbackQuery):
 @router.callback_query(F.data == "my")
 async def my_requests(callback: CallbackQuery):
     user = await save_user(callback.from_user)
-    await callback.message.answer_animation(START_ANIMATION_FILE_ID, caption="📦 <b>МОИ ЗАЯВКИ</b>\\n🐻 Здесь статусы твоих запросов.")
+    await callback.message.answer_animation(START_ANIMATION_FILE_ID, caption="📦 <b>МОИ ЗАЯВКИ</b>\n🐻 Здесь статусы твоих запросов.")
     async with Session() as session:
         rows = (await session.execute(
             select(GiftRequest, GiftItem).join(GiftItem, GiftItem.id == GiftRequest.gift_id)
@@ -1470,7 +1472,7 @@ async def my_requests(callback: CallbackQuery):
 @router.callback_query(F.data == "profile")
 async def profile(callback: CallbackQuery):
     user = await save_user(callback.from_user)
-    await callback.message.answer_animation(START_ANIMATION_FILE_ID, caption="👤 <b>ТВОЙ ПРОФИЛЬ</b>\\n🐻 Личная коллекция и активность.")
+    await callback.message.answer_animation(START_ANIMATION_FILE_ID, caption="👤 <b>ТВОЙ ПРОФИЛЬ</b>\n🐻 Личная коллекция и активность.")
     async with Session() as session:
         count = await session.scalar(select(func.count(GiftRequest.id)).where(GiftRequest.telegram_id == user.telegram_id)) or 0
     lang = "Русский" if user.language == "ru" else "English"
@@ -1482,7 +1484,7 @@ async def profile(callback: CallbackQuery):
 @router.callback_query(F.data == "about")
 async def about(callback: CallbackQuery):
     user = await save_user(callback.from_user)
-    await callback.message.answer_animation(START_ANIMATION_FILE_ID, caption="ℹ️ <b>О VECTOR DROP</b>\\n🐻 Подарки и активности в Telegram.")
+    await callback.message.answer_animation(START_ANIMATION_FILE_ID, caption="ℹ️ <b>О VECTOR DROP</b>\n🐻 Подарки и активности в Telegram.")
     await callback.message.edit_text(tr(user.language, "about"), reply_markup=main_keyboard(user.language))
     await callback.answer()
 
