@@ -8,7 +8,7 @@ Multilingual Telegram bot foundation in the VECTOR-inspired black/gold brand dir
 - Automatic language detection and manual language selection
 - SQLite user registry and saved language
 - Basic admin user count via /admin
-- AI provider intentionally not connected yet
+- Mistral AI chat adapter configured (API key still required)
 
 ## Run locally
 Python 3.11+ recommended.
@@ -38,13 +38,13 @@ Never commit a real bot token. SQLite is suitable for local development only; us
 
 ## Connecting an AI provider
 
-The bot supports providers that expose an OpenAI-compatible Chat Completions API.
+The bot is configured for Mistral AI Chat Completions.
 Set these environment variables in your hosting dashboard (never commit real secrets):
 
 - `AI_API_KEY`: secret API key
-- `AI_BASE_URL`: provider API base URL (without the `/chat/completions` suffix)
-- `AI_MODEL`: exact model identifier supplied by the provider
+- `AI_BASE_URL`: defaults to `https://api.mistral.ai/v1`
+- `AI_MODEL`: defaults to `mistral-small-latest`
 
 The bot keeps a short conversation history in memory while the process is running.
-This is a provider adapter, not an embedded copy of ChatGPT. Check the provider's country,
-age, and usage requirements before creating an account or using its API. API usage may be billed.
+This is a Mistral API integration, not an embedded copy of ChatGPT. A real API key is still required.
+The account holder must confirm age, country availability, terms, and billing before use. API usage may be billed.
