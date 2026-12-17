@@ -1,6 +1,7 @@
 import asyncio
 import logging
-import os
+import secrets
+from datetime import datetime, timedelta, timezone
 
 from dotenv import load_dotenv
 
@@ -9,16 +10,137 @@ load_dotenv()
 import aiosqlite
 from aiogram import Bot, Dispatcher, F
 from aiogram.filters import Command, CommandStart
-from aiogram.types import Message, CallbackQuery, InlineKeyboardMarkup
+from aiogram.types import (
+    Message,
+    CallbackQuery,
+    PreCheckoutQuery,
+    LabeledPrice,
+    InlineKeyboardMarkup,
+)
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
-from config import BOT_TOKEN, DB_PATH, ADMIN_IDS
+from config import (
+    BOT_TOKEN, DB_PATH, ADMIN_IDS,
+    PLUS_PRICE_STARS, PRO_PRICE_STARS, SUPPORT_USERNAME,
+)
 from i18n import LANGUAGES, TEXTS, detect_language
-from ai_client import AIConfigurationError, generate_reply
+from ai_client import (
+    AIConfigurationError, generate_reply, is_ai_configured, clear_history,
+)
 
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("nexora")
 dp = Dispatcher()
+
+PLAN_LIMITS = {"free": 10, "plus": 100, "pro": 300}
+PLAN_LABELS = {"free": "FREE", "plus": "PLUS", "pro": "PRO"}
+PLAN_DAYS = 30
+CURRENCY = "XTR"
+
+BILLING_TEXT = {
+    "ru": {
+        "plans": "💎 <b>NEXORA PREMIUM</b>\n\nFREE — 10 AI-запросов в день.\nPLUS — 100 запросов в день.\nPRO — 300 запросов в день.\n\nПодписка действует 30 дней. Продление выполняется вручную.",
+        "profile": "👤 <b>Твой профиль</b>\nID: <code>{user_id}</code>\nТариф: <b>{plan}</b>\nИспользовано сегодня: {used}/{limit}\nДействует до: {expires}",
+        "buy": "Оплатить {plan} за {price} ⭐",
+        "unavailable": "Покупка этого тарифа пока не настроена. Администратор должен задать цену в переменных окружения.",
+        "paid": "✅ Оплата получена! Тариф {plan} активирован до {expires}.",
+        "limit": "На сегодня лимит AI-запросов исчерпан. Выбери тариф с большим лимитом.",
+        "support": "По вопросам платежей напиши: {support}",
+        "terms": "NEXORA AI предоставляет цифровые AI-функции. Оплата тарифов проводится внутри Telegram в Stars (XTR). PLUS и PRO действуют 30 дней с момента подтверждения платежа и не продлеваются автоматически. Для вопросов по оплате используй /paysupport. Запросы к AI могут обрабатываться сторонним AI-провайдером.",
+        "chat_mode": "💬 Режим AI Chat включён. Напиши сообщение.",
+        "writer_mode": "✍️ Режим AI Writer включён. Напиши, какой текст нужно создать или отредактировать.",
+        "images_unavailable": "🖼 Генерация изображений пока не подключена. Для неё нужен отдельный провайдер и API-ключ.",
+        "new_chat": "Контекст текущего диалога очищен.",
+        "ai_off": "AI-провайдер пока не настроен. Администратор должен добавить AI_API_KEY в переменные окружения.",
+        "checkout_error": "Не удалось подтвердить заказ. Попробуй создать новый счёт.",
+    },
+    "be": {
+        "plans": "💎 <b>NEXORA PREMIUM</b>\n\nFREE — 10 AI-запытаў у дзень.\nPLUS — 100 запытаў у дзень.\nPRO — 300 запытаў у дзень.\n\nПадпіска дзейнічае 30 дзён. Падаўжэнне ўручную.",
+        "profile": "👤 <b>Твой профіль</b>\nID: <code>{user_id}</code>\nТарыф: <b>{plan}</b>\nСёння выкарыстана: {used}/{limit}\nДзейнічае да: {expires}",
+        "buy": "Аплаціць {plan} за {price} ⭐",
+        "unavailable": "Купля гэтага тарыфу пакуль не наладжана.",
+        "paid": "✅ Аплата атрымана! Тарыф {plan} актыўны да {expires}.",
+        "limit": "Дзённы ліміт AI-запытаў вычарпаны. Абяры іншы тарыф.",
+        "support": "Пытанні па аплаце: {support}",
+        "terms": "NEXORA AI прадастаўляе лічбавыя AI-функцыі. Аплата праводзіцца ў Telegram Stars (XTR). PLUS і PRO дзейнічаюць 30 дзён і не падаўжаюцца аўтаматычна. Падтрымка: /paysupport.",
+        "chat_mode": "💬 Рэжым AI Chat уключаны. Напішы паведамленне.",
+        "writer_mode": "✍️ Рэжым AI Writer уключаны. Напішы, які тэкст стварыць або адрэдагаваць.",
+        "images_unavailable": "🖼 Генерацыя выяў пакуль не падключана.",
+        "new_chat": "Кантэкст дыялогу ачышчаны.",
+        "ai_off": "AI-правайдар пакуль не наладжаны.",
+        "checkout_error": "Не атрымалася пацвердзіць заказ. Ствары новы рахунак.",
+    },
+    "en": {
+        "plans": "💎 <b>NEXORA PREMIUM</b>\n\nFREE — 10 AI requests per day.\nPLUS — 100 requests per day.\nPRO — 300 requests per day.\n\nEach plan lasts 30 days. Renew manually.",
+        "profile": "👤 <b>Your profile</b>\nID: <code>{user_id}</code>\nPlan: <b>{plan}</b>\nUsed today: {used}/{limit}\nExpires: {expires}",
+        "buy": "Buy {plan} for {price} ⭐",
+        "unavailable": "This plan is not configured yet. The operator must set its price in environment variables.",
+        "paid": "✅ Payment received! {plan} is active until {expires}.",
+        "limit": "Your daily AI request limit is reached. Choose a plan with a higher limit.",
+        "support": "For payment support, contact: {support}",
+        "terms": "NEXORA AI provides digital AI features. Plan payments are processed inside Telegram in Stars (XTR). PLUS and PRO last 30 days from confirmed payment and do not renew automatically. For payment issues use /paysupport. AI requests may be processed by a third-party AI provider.",
+        "chat_mode": "💬 AI Chat mode is on. Send a message.",
+        "writer_mode": "✍️ AI Writer mode is on. Tell me what to write or edit.",
+        "images_unavailable": "🖼 Image generation is not connected yet. It requires a separate provider and API key.",
+        "new_chat": "The current conversation context has been cleared.",
+        "ai_off": "The AI provider is not configured. The operator must add AI_API_KEY to environment variables.",
+        "checkout_error": "The order could not be verified. Please create a new invoice.",
+    },
+    "pl": {
+        "plans": "💎 <b>NEXORA PREMIUM</b>\n\nFREE — 10 zapytań AI dziennie.\nPLUS — 100 zapytań dziennie.\nPRO — 300 zapytań dziennie.\n\nPlan trwa 30 dni. Odnowienie ręczne.",
+        "profile": "👤 <b>Twój profil</b>\nID: <code>{user_id}</code>\nPlan: <b>{plan}</b>\nDziś użyto: {used}/{limit}\nWygasa: {expires}",
+        "buy": "Kup {plan} za {price} ⭐",
+        "unavailable": "Ten plan nie jest jeszcze skonfigurowany.",
+        "paid": "✅ Płatność otrzymana! Plan {plan} jest aktywny do {expires}.",
+        "limit": "Dzienny limit zapytań AI został osiągnięty. Wybierz wyższy plan.",
+        "support": "Pomoc dotycząca płatności: {support}",
+        "terms": "NEXORA AI udostępnia cyfrowe funkcje AI. Płatności są realizowane w Telegram Stars (XTR). PLUS i PRO działają przez 30 dni i nie odnawiają się automatycznie. Pomoc: /paysupport.",
+        "chat_mode": "💬 Włączono tryb AI Chat. Napisz wiadomość.",
+        "writer_mode": "✍️ Włączono AI Writer. Napisz, jaki tekst utworzyć lub poprawić.",
+        "images_unavailable": "🖼 Generowanie obrazów nie jest jeszcze podłączone.",
+        "new_chat": "Kontekst rozmowy został wyczyszczony.",
+        "ai_off": "Dostawca AI nie jest jeszcze skonfigurowany.",
+        "checkout_error": "Nie udało się zweryfikować zamówienia. Utwórz nową fakturę.",
+    },
+}
+
+
+def tr(lang: str, key: str, **kwargs) -> str:
+    template = BILLING_TEXT.get(lang, BILLING_TEXT["ru"]).get(key, BILLING_TEXT["ru"][key])
+    return template.format(**kwargs)
+
+
+def main_keyboard(lang: str) -> InlineKeyboardMarkup:
+    t = TEXTS[lang]
+    kb = InlineKeyboardBuilder()
+    kb.button(text=t["chat"], callback_data="menu:chat")
+    kb.button(text=t["images"], callback_data="menu:images")
+    kb.button(text=t["writer"], callback_data="menu:writer")
+    kb.button(text=t["profile"], callback_data="menu:profile")
+    kb.button(text="💎 Premium", callback_data="menu:plans")
+    kb.button(text=t["language"], callback_data="menu:language")
+    kb.adjust(2, 2, 2)
+    return kb.as_markup()
+
+
+def language_keyboard() -> InlineKeyboardMarkup:
+    kb = InlineKeyboardBuilder()
+    for code, label in LANGUAGES.items():
+        kb.button(text=label, callback_data=f"lang:{code}")
+    kb.adjust(2, 2)
+    return kb.as_markup()
+
+
+def plans_keyboard(lang: str) -> InlineKeyboardMarkup:
+    kb = InlineKeyboardBuilder()
+    for plan, price in (("plus", PLUS_PRICE_STARS), ("pro", PRO_PRICE_STARS)):
+        if price > 0:
+            kb.button(text=tr(lang, "buy", plan=PLAN_LABELS[plan], price=price), callback_data=f"buy:{plan}")
+        else:
+            kb.button(text=f"{PLAN_LABELS[plan]} · скоро", callback_data=f"buy:{plan}")
+    kb.button(text="⬅️ Menu", callback_data="menu:home")
+    kb.adjust(1)
+    return kb.as_markup()
 
 
 async def init_db() -> None:
@@ -32,14 +154,49 @@ async def init_db() -> None:
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             )
         """)
+        columns_cursor = await db.execute("PRAGMA table_info(users)")
+        columns = {row[1] for row in await columns_cursor.fetchall()}
+        migrations = {
+            "plan": "ALTER TABLE users ADD COLUMN plan TEXT NOT NULL DEFAULT 'free'",
+            "plan_expires_at": "ALTER TABLE users ADD COLUMN plan_expires_at TEXT",
+            "ai_mode": "ALTER TABLE users ADD COLUMN ai_mode TEXT NOT NULL DEFAULT 'chat'",
+            "daily_requests": "ALTER TABLE users ADD COLUMN daily_requests INTEGER NOT NULL DEFAULT 0",
+            "usage_date": "ALTER TABLE users ADD COLUMN usage_date TEXT",
+        }
+        for column, sql in migrations.items():
+            if column not in columns:
+                await db.execute(sql)
+
+        await db.execute("""
+            CREATE TABLE IF NOT EXISTS payment_orders (
+                payload TEXT PRIMARY KEY,
+                telegram_id INTEGER NOT NULL,
+                plan TEXT NOT NULL,
+                amount INTEGER NOT NULL,
+                currency TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'pending',
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+        await db.execute("""
+            CREATE TABLE IF NOT EXISTS payments (
+                telegram_charge_id TEXT PRIMARY KEY,
+                payload TEXT NOT NULL UNIQUE,
+                telegram_id INTEGER NOT NULL,
+                amount INTEGER NOT NULL,
+                currency TEXT NOT NULL,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+        await db.execute("CREATE INDEX IF NOT EXISTS idx_orders_user ON payment_orders(telegram_id)")
+        await db.execute("CREATE INDEX IF NOT EXISTS idx_payments_user ON payments(telegram_id)")
         await db.commit()
 
 
 async def save_user(user, language: str | None = None) -> str:
     async with aiosqlite.connect(DB_PATH) as db:
         cursor = await db.execute(
-            "SELECT language FROM users WHERE telegram_id = ?",
-            (user.id,),
+            "SELECT language FROM users WHERE telegram_id = ?", (user.id,)
         )
         row = await cursor.fetchone()
         selected = language or (row[0] if row else detect_language(user.language_code))
@@ -49,40 +206,111 @@ async def save_user(user, language: str | None = None) -> str:
                ON CONFLICT(telegram_id) DO UPDATE SET
                  username=excluded.username,
                  first_name=excluded.first_name,
-                 language=excluded.language""",
-            (user.id, user.username, user.first_name, selected),
+                 language=CASE WHEN ? IS NULL THEN users.language ELSE excluded.language END""",
+            (user.id, user.username, user.first_name, selected, language),
         )
         await db.commit()
     return selected
 
 
-async def get_language(user_id: int) -> str:
+async def get_user(user_id: int):
     async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        cursor = await db.execute("SELECT * FROM users WHERE telegram_id = ?", (user_id,))
+        return await cursor.fetchone()
+
+
+async def get_language(user_id: int) -> str:
+    row = await get_user(user_id)
+    return row["language"] if row else "ru"
+
+
+async def get_active_plan(row) -> tuple[str, str]:
+    plan = row["plan"] or "free"
+    expires = row["plan_expires_at"]
+    if plan != "free":
+        try:
+            expiry = datetime.fromisoformat(expires) if expires else None
+        except ValueError:
+            expiry = None
+        if expiry is None or expiry <= datetime.now(timezone.utc):
+            async with aiosqlite.connect(DB_PATH) as db:
+                await db.execute(
+                    "UPDATE users SET plan='free', plan_expires_at=NULL WHERE telegram_id=?",
+                    (row["telegram_id"],),
+                )
+                await db.commit()
+            return "free", "—"
+        return plan, expiry.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    return "free", "—"
+
+
+async def consume_request(user_id: int):
+    today = datetime.now(timezone.utc).date().isoformat()
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("BEGIN IMMEDIATE")
         cursor = await db.execute(
-            "SELECT language FROM users WHERE telegram_id = ?", (user_id,)
+            "SELECT plan, plan_expires_at, daily_requests, usage_date FROM users WHERE telegram_id=?",
+            (user_id,),
         )
         row = await cursor.fetchone()
-    return row[0] if row else "ru"
+        if not row:
+            await db.rollback()
+            return False, "free", 0, PLAN_LIMITS["free"]
+        plan, expiry_raw, used, usage_date = row
+        if plan != "free":
+            try:
+                expiry = datetime.fromisoformat(expiry_raw) if expiry_raw else None
+            except ValueError:
+                expiry = None
+            if expiry is None or expiry <= datetime.now(timezone.utc):
+                plan = "free"
+                await db.execute(
+                    "UPDATE users SET plan='free', plan_expires_at=NULL WHERE telegram_id=?",
+                    (user_id,),
+                )
+        if usage_date != today:
+            used = 0
+        limit = PLAN_LIMITS.get(plan, PLAN_LIMITS["free"])
+        if used >= limit:
+            await db.commit()
+            return False, plan, used, limit
+        used += 1
+        await db.execute(
+            "UPDATE users SET daily_requests=?, usage_date=? WHERE telegram_id=?",
+            (used, today, user_id),
+        )
+        await db.commit()
+        return True, plan, used, limit
 
 
-def main_keyboard(lang: str) -> InlineKeyboardMarkup:
-    t = TEXTS[lang]
-    kb = InlineKeyboardBuilder()
-    kb.button(text=t["chat"], callback_data="menu:chat")
-    kb.button(text=t["images"], callback_data="menu:images")
-    kb.button(text=t["writer"], callback_data="menu:writer")
-    kb.button(text=t["profile"], callback_data="menu:profile")
-    kb.button(text=t["language"], callback_data="menu:language")
-    kb.adjust(2, 2, 1)
-    return kb.as_markup()
-
-
-def language_keyboard() -> InlineKeyboardMarkup:
-    kb = InlineKeyboardBuilder()
-    for code, label in LANGUAGES.items():
-        kb.button(text=label, callback_data=f"lang:{code}")
-    kb.adjust(2, 2)
-    return kb.as_markup()
+async def create_invoice(bot: Bot, user_id: int, plan: str, lang: str):
+    price = PLUS_PRICE_STARS if plan == "plus" else PRO_PRICE_STARS
+    if price <= 0:
+        return False
+    payload = f"nexora:{plan}:{user_id}:{secrets.token_hex(8)}"
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute(
+            "INSERT INTO payment_orders(payload, telegram_id, plan, amount, currency) VALUES (?, ?, ?, ?, ?)",
+            (payload, user_id, plan, price, CURRENCY),
+        )
+        await db.commit()
+    try:
+        await bot.send_invoice(
+            chat_id=user_id,
+            title=f"NEXORA AI {PLAN_LABELS[plan]} · 30 days",
+            description=f"{PLAN_LABELS[plan]} plan: {PLAN_LIMITS[plan]} AI requests per day for 30 days.",
+            payload=payload,
+            provider_token="",
+            currency=CURRENCY,
+            prices=[LabeledPrice(label=f"NEXORA {PLAN_LABELS[plan]} · 30 days", amount=price)],
+        )
+        return True
+    except Exception:
+        async with aiosqlite.connect(DB_PATH) as db:
+            await db.execute("DELETE FROM payment_orders WHERE payload=? AND status='pending'", (payload,))
+            await db.commit()
+        raise
 
 
 @dp.message(CommandStart())
@@ -101,6 +329,26 @@ async def language_command(message: Message):
     await message.answer(TEXTS[lang]["choose_language"], reply_markup=language_keyboard())
 
 
+@dp.message(Command("newchat"))
+async def new_chat_command(message: Message):
+    clear_history(message.from_user.id)
+    lang = await get_language(message.from_user.id)
+    await message.answer(tr(lang, "new_chat"))
+
+
+@dp.message(Command("terms"))
+async def terms_command(message: Message):
+    lang = await get_language(message.from_user.id)
+    await message.answer(tr(lang, "terms"))
+
+
+@dp.message(Command("paysupport"))
+async def paysupport_command(message: Message):
+    lang = await get_language(message.from_user.id)
+    support = f"@{SUPPORT_USERNAME}" if SUPPORT_USERNAME else "ответьте на это сообщение с описанием проблемы"
+    await message.answer(tr(lang, "support", support=support))
+
+
 @dp.callback_query(F.data.startswith("lang:"))
 async def change_language(callback: CallbackQuery):
     lang = callback.data.split(":", 1)[1]
@@ -113,22 +361,151 @@ async def change_language(callback: CallbackQuery):
     await callback.answer()
 
 
+@dp.callback_query(F.data.startswith("buy:"))
+async def buy_plan(callback: CallbackQuery, bot: Bot):
+    plan = callback.data.split(":", 1)[1]
+    if plan not in {"plus", "pro"}:
+        await callback.answer("Unknown plan", show_alert=True)
+        return
+    lang = await get_language(callback.from_user.id)
+    price = PLUS_PRICE_STARS if plan == "plus" else PRO_PRICE_STARS
+    if price <= 0:
+        await callback.answer(tr(lang, "unavailable"), show_alert=True)
+        return
+    try:
+        await create_invoice(bot, callback.from_user.id, plan, lang)
+        await callback.answer()
+    except Exception:
+        log.exception("Could not create Stars invoice")
+        await callback.answer(tr(lang, "checkout_error"), show_alert=True)
+
+
+@dp.pre_checkout_query()
+async def process_pre_checkout(query: PreCheckoutQuery):
+    async with aiosqlite.connect(DB_PATH) as db:
+        cursor = await db.execute(
+            """SELECT telegram_id, plan, amount, currency, status
+               FROM payment_orders WHERE payload=?""",
+            (query.invoice_payload,),
+        )
+        order = await cursor.fetchone()
+
+    valid = bool(
+        order
+        and order[0] == query.from_user.id
+        and order[2] == query.total_amount
+        and order[3] == query.currency == CURRENCY
+        and order[4] == "pending"
+        and order[1] in {"plus", "pro"}
+    )
+    if valid:
+        await query.answer(ok=True)
+    else:
+        await query.answer(ok=False, error_message="Order validation failed. Please create a new invoice.")
+
+
+@dp.message(F.successful_payment)
+async def successful_payment(message: Message):
+    payment = message.successful_payment
+    charge_id = payment.telegram_payment_charge_id
+    payload = payment.invoice_payload
+    now = datetime.now(timezone.utc)
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("BEGIN IMMEDIATE")
+        cursor = await db.execute(
+            """SELECT telegram_id, plan, amount, currency, status
+               FROM payment_orders WHERE payload=?""",
+            (payload,),
+        )
+        order = await cursor.fetchone()
+        existing = await db.execute(
+            "SELECT 1 FROM payments WHERE telegram_charge_id=? OR payload=?",
+            (charge_id, payload),
+        )
+        duplicate = await existing.fetchone()
+        if duplicate:
+            await db.commit()
+            return
+        if not order or order[0] != message.from_user.id or order[2] != payment.total_amount or order[3] != payment.currency or payment.currency != CURRENCY or order[4] != "pending":
+            await db.rollback()
+            log.error("Unmatched successful payment from user %s", message.from_user.id)
+            await message.answer("Оплата получена, но заказ требует проверки поддержки. Используй /paysupport.")
+            return
+
+        user_cursor = await db.execute(
+            "SELECT plan, plan_expires_at FROM users WHERE telegram_id=?",
+            (message.from_user.id,),
+        )
+        user_row = await user_cursor.fetchone()
+        current_plan = user_row[0] if user_row else "free"
+        expiry_raw = user_row[1] if user_row else None
+        base = now
+        if current_plan == order[1] and expiry_raw:
+            try:
+                current_expiry = datetime.fromisoformat(expiry_raw)
+                if current_expiry > now:
+                    base = current_expiry
+            except ValueError:
+                pass
+        expires = base + timedelta(days=PLAN_DAYS)
+        expires_iso = expires.isoformat()
+        await db.execute(
+            "INSERT INTO payments(telegram_charge_id, payload, telegram_id, amount, currency) VALUES (?, ?, ?, ?, ?)",
+            (charge_id, payload, message.from_user.id, payment.total_amount, payment.currency),
+        )
+        await db.execute(
+            "UPDATE payment_orders SET status='paid' WHERE payload=?",
+            (payload,),
+        )
+        await db.execute(
+            "UPDATE users SET plan=?, plan_expires_at=? WHERE telegram_id=?",
+            (order[1], expires_iso, message.from_user.id),
+        )
+        await db.commit()
+
+    lang = await get_language(message.from_user.id)
+    await message.answer(
+        tr(lang, "paid", plan=PLAN_LABELS[order[1]], expires=expires.strftime("%Y-%m-%d %H:%M UTC")),
+        reply_markup=main_keyboard(lang),
+    )
+
+
 @dp.callback_query(F.data.startswith("menu:"))
 async def menu_action(callback: CallbackQuery):
     lang = await get_language(callback.from_user.id)
     t = TEXTS[lang]
     action = callback.data.split(":", 1)[1]
-    messages = {
-        "chat": t["chat_info"],
-        "images": t["images_info"],
-        "writer": t["writer_info"],
-        "profile": t["profile_info"].format(user_id=callback.from_user.id),
-        "language": t["choose_language"],
-    }
-    if action == "language":
-        await callback.message.edit_text(messages[action], reply_markup=language_keyboard())
-    else:
-        await callback.message.answer(messages.get(action, t["unknown"]))
+
+    if action == "home":
+        await callback.message.edit_text(
+            t["welcome"].format(name=callback.from_user.first_name or "friend"),
+            reply_markup=main_keyboard(lang),
+        )
+    elif action == "chat":
+        async with aiosqlite.connect(DB_PATH) as db:
+            await db.execute("UPDATE users SET ai_mode='chat' WHERE telegram_id=?", (callback.from_user.id,))
+            await db.commit()
+        await callback.message.answer(tr(lang, "chat_mode"))
+    elif action == "writer":
+        async with aiosqlite.connect(DB_PATH) as db:
+            await db.execute("UPDATE users SET ai_mode='writer' WHERE telegram_id=?", (callback.from_user.id,))
+            await db.commit()
+        await callback.message.answer(tr(lang, "writer_mode"))
+    elif action == "images":
+        await callback.message.answer(tr(lang, "images_unavailable"))
+    elif action == "profile":
+        row = await get_user(callback.from_user.id)
+        plan, expires = await get_active_plan(row)
+        today = datetime.now(timezone.utc).date().isoformat()
+        used = row["daily_requests"] if row["usage_date"] == today else 0
+        await callback.message.answer(
+            tr(lang, "profile", user_id=callback.from_user.id, plan=PLAN_LABELS[plan],
+               used=used, limit=PLAN_LIMITS[plan], expires=expires)
+        )
+    elif action == "plans":
+        await callback.message.answer(tr(lang, "plans"), reply_markup=plans_keyboard(lang), parse_mode="HTML")
+    elif action == "language":
+        await callback.message.answer(t["choose_language"], reply_markup=language_keyboard())
     await callback.answer()
 
 
@@ -137,24 +514,37 @@ async def admin_command(message: Message):
     if message.from_user.id not in ADMIN_IDS:
         return
     async with aiosqlite.connect(DB_PATH) as db:
-        cursor = await db.execute("SELECT COUNT(*) FROM users")
-        count = (await cursor.fetchone())[0]
+        users = (await (await db.execute("SELECT COUNT(*) FROM users")).fetchone())[0]
+        paid = (await (await db.execute("SELECT COUNT(*) FROM users WHERE plan != 'free'")).fetchone())[0]
+        payments = (await (await db.execute("SELECT COUNT(*) FROM payments")).fetchone())[0]
     lang = await get_language(message.from_user.id)
-    await message.answer(TEXTS[lang]["admin_stats"].format(users=count))
+    await message.answer(
+        f"🛠 NEXORA ADMIN\nUsers: {users}\nActive paid plans: {paid}\nSuccessful payments: {payments}"
+    )
 
 
 @dp.message()
 async def chat_fallback(message: Message):
-    if not message.text:
+    if not message.text or message.text.startswith("/"):
         return
     lang = await get_language(message.from_user.id)
-    t = TEXTS[lang]
+    if not is_ai_configured():
+        await message.answer(tr(lang, "ai_off"))
+        return
+
+    allowed, plan, used, limit = await consume_request(message.from_user.id)
+    if not allowed:
+        await message.answer(tr(lang, "limit"), reply_markup=plans_keyboard(lang))
+        return
+
+    row = await get_user(message.from_user.id)
+    mode = row["ai_mode"] if row else "chat"
     waiting = await message.answer("⏳")
     try:
-        answer = await generate_reply(message.from_user.id, message.text)
+        answer = await generate_reply(message.from_user.id, message.text, mode=mode)
         await waiting.edit_text(answer)
     except AIConfigurationError:
-        await waiting.edit_text(t["ai_not_connected"])
+        await waiting.edit_text(tr(lang, "ai_off"))
     except Exception:
         log.exception("AI request failed")
         error_text = {
@@ -164,6 +554,7 @@ async def chat_fallback(message: Message):
             "pl": "Nie udało się uzyskać odpowiedzi AI. Spróbuj ponownie później.",
         }
         await waiting.edit_text(error_text[lang])
+
 
 async def main():
     if not BOT_TOKEN:
