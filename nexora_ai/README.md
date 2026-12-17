@@ -48,3 +48,20 @@ Set these environment variables in your hosting dashboard (never commit real sec
 The bot keeps a short conversation history in memory while the process is running.
 This is a Mistral API integration, not an embedded copy of ChatGPT. A real API key is still required.
 The account holder must confirm age, country availability, terms, and billing before use. API usage may be billed.
+
+
+## Render deployment (Telegram polling worker)
+
+This bot uses Telegram long polling, so deploy it as a **Background Worker**, not as a public web service.
+
+In Render, connect this repository and select branch `nexora-ai`, set Root Directory to `nexora_ai`, Build Command to `pip install -r requirements.txt`, and Start Command to `python main.py`.
+
+Add these environment variables in the Render Dashboard:
+- `BOT_TOKEN` — Telegram bot token
+- `ADMIN_IDS` — your Telegram numeric user ID(s), comma-separated
+- `AI_API_KEY` — Mistral API key
+- `AI_BASE_URL` — `https://api.mistral.ai/v1`
+- `AI_MODEL` — `mistral-small-latest`
+- `DB_PATH` — `/var/data/nexora.sqlite3` only if a persistent disk is attached; otherwise use `nexora.sqlite3` for a temporary prototype
+
+**Important:** Render may charge for a continuously running worker. Review the current price in the Dashboard before applying. Without a persistent disk or external database, SQLite data can be lost when the service is recreated. Do not enter secrets in GitHub or in chat.
