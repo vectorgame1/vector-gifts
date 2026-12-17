@@ -2054,13 +2054,13 @@ async def telegram_webhook(
     return {"ok": True}
 
 
-@app.get("/miniapp", response_class=HTMLResponse)
-async def miniapp():
-    return HTMLResponse(MINIAPP_HTML)
+@app.get("/miniapp")
+async def miniapp_disabled():
+    return RedirectResponse(url=f"https://t.me/{BOT_USERNAME}", status_code=307)
 
 @app.head("/miniapp")
-async def miniapp_head():
-    return Response(status_code=200, headers={"Cache-Control": "no-cache"})
+async def miniapp_head_disabled():
+    return Response(status_code=307, headers={"Location": f"https://t.me/{BOT_USERNAME}"})
 
 
 @app.get("/api/telegram-gifts/{gift_id}/image")
