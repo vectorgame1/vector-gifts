@@ -1105,7 +1105,7 @@ class MiniAppStatusPayload(BaseModel):
 
 
 MINIAPP_HTML = r"""<!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#090a0d"><title>VECTOR GIFTS</title><script src="https://telegram.org/js/telegram-web-app.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js" onerror="this.onerror=null;this.src='https://unpkg.com/lottie-web@5.12.2/build/player/lottie.min.js'"></script>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b0b0c"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2712%27 fill=%27%230b0b0c%27/%3E%3Cpath d=%27M14 46 27 17h10l13 29H38l-6-15-6 15z%27 fill=%27%23c5a15b%27/%3E%3C/svg%3E"><title>VECTOR GIFTS</title><script src="https://telegram.org/js/telegram-web-app.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js" onerror="this.onerror=null;this.src='https://unpkg.com/lottie-web@5.12.2/build/player/lottie.min.js'"></script>
 <style>
 :root{color-scheme:dark;--bg:#090a0d;--panel:#15171c;--panel2:#1d2026;--line:#30343c;--muted:#9ba1ab;--white:#f4f5f7;--silver:#d9dde3}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -15%,#343942 0,#111318 36%,var(--bg) 72%);color:var(--white);font:15px Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}button,input{font:inherit}button{cursor:pointer}main{max-width:760px;margin:auto;padding:calc(16px + env(safe-area-inset-top)) 15px calc(92px + env(safe-area-inset-bottom))}
@@ -1767,6 +1767,76 @@ main>.livebar{margin:0 0 16px!important}
  .modalback.show .modal{width:100vw!important;max-width:100vw!important;max-height:94dvh!important}
 }
 @media(max-width:380px){.view>.grid{grid-template-columns:1fr!important}}
+
+/* VECTOR BLACK / GOLD — final unified palette */
+:root{color-scheme:dark;--bg:#0b0b0c;--panel:#151515;--panel2:#1d1c19;--line:#39342a;--muted:#a9a39a;--white:#f4f1e9;--accent:#c5a15b;--cyan:#e2c47e;--vector-red:#c5a15b;--vector-deep:#765a2c;--gold:#c5a15b;--gold-bright:#e7ca83}
+html,body{background:#0b0b0c!important;color:#f4f1e9!important}
+body{background:radial-gradient(ellipse at 50% -18%,#8c6b2b30 0,transparent 42%),#0b0b0c!important}
+body:before{display:none!important}
+header{background:#121212!important;border-color:#39342a!important}
+.brand{background:none!important;color:#f4f1e9!important;-webkit-text-fill-color:#f4f1e9!important}
+.avatar{background:#292216!important;border-color:#8e713e!important;color:#f3dfb0!important;box-shadow:none!important}
+.hero{background:linear-gradient(115deg,#292318,#171613 70%)!important;border:1px solid #6f5934!important;border-left:3px solid #c5a15b!important;box-shadow:0 12px 34px #0008!important}
+.hero:after{color:#e7ca8318!important;text-shadow:none!important}
+.hero .eyebrow,.profile-kicker{color:#d8b66d!important}
+.hero h1{color:#f5f1e8!important;text-shadow:none!important}
+.hero p{color:#c4beb2!important}
+.primary,.smallbtn{background:linear-gradient(110deg,#e2c47e,#b38a43)!important;color:#17130b!important;border:1px solid #f0d99c!important;box-shadow:0 5px 16px #b58b3b24!important}
+.primary:hover,.smallbtn:hover{background:#f0d99c!important}
+.promo-main,.promo-side{background:linear-gradient(125deg,#302719,#1a1712 70%)!important;border:1px solid #6d5731!important;box-shadow:none!important}
+.promo-main:after,.promo-side:after{color:#e7ca8318!important}
+.promo-main span,.promo-side span{color:#c9bd9e!important}
+.livepill{background:#1b1914!important;border-color:#63502e!important;color:#e8dfcb!important}
+.livepill i{background:#c5a15b!important;box-shadow:0 0 8px #c5a15b66!important}
+.search:focus,.field:focus{border-color:#c5a15b!important;box-shadow:0 0 0 2px #c5a15b22!important}
+.chip.active{background:#c5a15b!important;color:#17130b!important;border-color:#e7ca83!important}
+.product{background:#171614!important;border:1px solid #3c3528!important;box-shadow:0 7px 20px #0006!important}
+.product:hover{border-color:#a98a50!important;box-shadow:0 10px 24px #0008!important}
+.cover{background:radial-gradient(circle at 50% 34%,#51432b,#282117 60%,#15130f)!important}
+.stocktag{background:#11100df0!important;border-color:#78613a!important;color:#f0e2c2!important}
+.price b{color:#e1c17b!important}
+.panel{background:#171614!important;border-color:#393329!important;box-shadow:none!important}
+.notice{background:#1b1812!important;border-color:#5a482b!important;color:#d0c4aa!important}
+.badge{background:#302719!important;border-color:#82683b!important;color:#ecd9ae!important}
+.bottom{background:#10100ff5!important;border-color:#39342a!important;box-shadow:0 -5px 18px #0008!important}
+.nav button.active{color:#f5f1e8!important;background:#282116!important;box-shadow:inset 0 -2px #c5a15b!important}
+.nav button.active b{color:#e2c47e!important;filter:none!important}
+.modal{background:#181714!important;border-color:#6a5532!important}
+.empty-state,.cart-empty{border-color:#66522f!important;background:#171510!important;color:#eee7d7!important}
+.empty-state .empty-symbol{background:#302719!important;border-color:#8a6d39!important;box-shadow:none!important}
+.cart-hero,.profile-hero,.premium-card,.support-panel,.sticker-teaser{background:#1b1813!important;border-color:#5b482c!important;border-left:2px solid #c5a15b!important}
+.cart-profile{background:#12110f!important;border-color:#403728!important}
+.cart-profile-avatar{background:#3a2d18!important;color:#f4e7c7!important}
+.cart-balance b,.cart-summary .row b{color:#e2c47e!important}
+.cart-item,.cart-summary{background:#191713!important;border-color:#4a3c27!important}
+.cart-item-art,.task-icon{background:#342918!important}
+.cart-remove{color:#e2c47e!important}
+.profile-orbit,.cart-bag{filter:none!important}
+.achievement-card{background:#1a1814!important;border-color:#4e412d!important}
+.achievement-progress{background:#100f0d!important;border-color:#67532f!important}
+.achievement-progress i{background:linear-gradient(90deg,#a77e36,#e7ca83)!important;box-shadow:none!important}
+.task-card,.task-card.task-done{background:#191713!important;border-color:#5b482d!important}
+.task-status,.leader-points{color:#e2c47e!important}
+.leader-row{border-color:#39342a!important}
+.leader-rank{background:#3a2c18!important;color:#f0dfb8!important}
+.case-roulette{border-color:#6e5730!important;background:#17140f!important;box-shadow:none!important}
+.case-roulette:before{background:linear-gradient(90deg,#17140f,transparent)!important}
+.case-roulette:after{background:linear-gradient(270deg,#17140f,transparent)!important}
+.roulette-pointer{background:#e2c47e!important;box-shadow:0 0 9px #c5a15b88!important}
+.roulette-card{background:#211c14!important;border-color:#5a482d!important;color:#f4eddd!important}
+.roulette-card.winner{border-color:#e7ca83!important;background:#3a2d18!important;box-shadow:inset 0 0 0 1px #b38a43!important}
+.case-caption{color:#c9bd9e!important}
+.adminstat{background:#191713!important;border-color:#5a482d!important}
+.adminstat b{color:#e2c47e!important}
+.adminitem{border-color:#403728!important}
+.holiday-banner{background:linear-gradient(120deg,#302719,#191610)!important;border-color:#6e5730!important;box-shadow:none!important}
+.holiday-title{color:#f1dfb8!important}.holiday-sub{color:#c9bd9e!important}
+.holiday-banner:before,.holiday-banner:after{color:#e7ca83!important}
+.holiday-trees{filter:none!important}
+.holiday-garland{filter:none!important}
+.snow-layer span{color:#e7ca83!important;text-shadow:none!important}
+button:focus-visible,input:focus-visible{outline:2px solid #e2c47e!important}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 </style></head>
 <body><div class="snow-layer" aria-hidden="true"><span>💎</span><span>⭐</span><span>💎</span><span>✨</span><span>💎</span><span>⭐</span><span>💎</span><span>✨</span></div><main>
 <header><div class="brand">VECTOR <span>/ GIFTS</span></div><div class="avatar" id="avatar">V</div></header><section class="hero"><div class="eyebrow">CURATED GIFT COLLECTION</div><h1>Подарки,<br>которые впечатляют.</h1><p>Коллекция особенных подарков в одном месте. Выбирай, изучай и отправляй заявку прямо в Telegram.</p><button class="primary" onclick="showView('catalog')">Открыть каталог&nbsp; 💎</button></section>
@@ -1783,7 +1853,7 @@ main>.livebar{margin:0 0 16px!important}
 <nav class="bottom"><div class="nav"><button class="active" data-view="home" onclick="showView('home')" type="button"><b>🏠</b>Главная</button><button data-view="catalog" onclick="showView('catalog')" type="button"><b>🛍</b>Магазин</button><button data-view="case" onclick="showView('case')" type="button"><b>✨</b>Кейс</button><button data-view="cart" onclick="showView('cart')" type="button"><b>🛒</b>Корзина <span id="navCart">0</span></button><button data-view="profile" onclick="showView('profile')" type="button"><b>👤</b>Профиль</button></div></nav>
 <div class="modalback" id="modal" onclick="if(event.target===this)closeModal()"><div class="modal" id="modalBody"></div></div>
 <script>
-var tg=window.Telegram&&window.Telegram.WebApp;if(tg){tg.ready();tg.expand();try{if(tg.requestFullscreen)tg.requestFullscreen();tg.setHeaderColor("#0c1726");tg.setBackgroundColor("#07101b")}catch(e){}}
+var tg=window.Telegram&&window.Telegram.WebApp;if(tg){tg.ready();tg.expand();try{if(tg.requestFullscreen)tg.requestFullscreen();tg.setHeaderColor("#0b0b0c");tg.setBackgroundColor("#0b0b0c")}catch(e){}}
 var initData=tg?tg.initData:"",statusEl=document.getElementById("status"),allItems=[],cart={},currentUser=null,isOwner=false,activeCategory="Все";
 function api(path,method,body){return fetch(path,{method:method||"GET",headers:{"Content-Type":"application/json","X-Telegram-Init-Data":initData},body:body?JSON.stringify(body):undefined}).then(function(r){return r.json().then(function(d){if(!r.ok)throw Error(typeof d.detail==="string"?d.detail:"Ошибка запроса");return d})})}
 function esc(s){return String(s||"").replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
