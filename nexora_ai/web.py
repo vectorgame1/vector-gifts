@@ -31,7 +31,8 @@ async def on_startup(bot: Bot) -> None:
 
 
 async def on_shutdown(bot: Bot) -> None:
-    await bot.delete_webhook()
+    # Do not delete the webhook during a rolling deploy: an old instance
+    # shutting down could erase the webhook registered by the new instance.
     await bot.session.close()
 
 
