@@ -26,7 +26,7 @@ MODE_PROMPTS = {
     "writer": "You are in AI Writer mode. Help draft, rewrite, proofread, translate, and structure text. Ask a concise clarification only when essential.",
 }
 
-_histories = defaultdict(lambda: deque(maxlen=12))
+_histories = defaultdict(lambda: deque(maxlen=8))
 
 
 class AIConfigurationError(RuntimeError):
@@ -47,7 +47,7 @@ async def generate_reply(
     user_id: int,
     user_text: str,
     mode: str = "chat",
-    max_tokens: int = 900,
+    max_tokens: int = 500,
 ) -> str:
     if not is_ai_configured():
         raise AIConfigurationError(
@@ -71,7 +71,7 @@ async def generate_reply(
     messages.extend(history)
     messages.append({"role": "user", "content": user_text[:6000]})
 
-    timeout = aiohttp.ClientTimeout(total=45, connect=10, sock_read=38)
+    timeout = aiohttp.ClientTimeout(total=35, connect=8, sock_read=28)
     url = (
         "https://api.cloudflare.com/client/v4/accounts/"
         f"{CLOUDFLARE_ACCOUNT_ID}/ai/v1/chat/completions"
@@ -82,13 +82,13 @@ async def generate_reply(
     }
 
     parts = []
-    max_continuations = 4
+    max_continuations = 2
     for part_number in range(max_continuations):
         payload = {
             "model": AI_MODEL,
             "messages": messages,
             "temperature": 0.7,
-            "max_tokens": max(900, min(int(max_tokens), 3000)),
+            "max_tokens": max(256, min(int(max_tokens), 1200)),
         }
         data = None
         for attempt in range(2):
