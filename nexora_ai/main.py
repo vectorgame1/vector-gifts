@@ -646,11 +646,11 @@ async def audio_handler(message: Message, bot: Bot):
                   "и выдели главные мысли. Отвечай на языке записи.",
                 mode="chat",
             )
-            result = "📝 <b>Расшифровка:</b>\\n" + transcript + "\\n\\n💡 <b>Ответ:</b>\\n" + answer
+            result = "📝 Расшифровка:\n" + transcript + "\n\n💡 Ответ:\n" + answer
         except Exception:
             log.exception("Audio follow-up answer failed; returning transcript")
-            result = "📝 <b>Расшифровка:</b>\\n" + transcript
-        await waiting.edit_text(result[:3900], parse_mode="HTML")
+            result = "📝 Расшифровка:\n" + transcript
+        await waiting.edit_text(result[:3900])
     except Exception:
         log.exception("Audio transcription failed")
         await waiting.edit_text("Не получилось распознать аудио. Попробуй отправить запись ещё раз.")
