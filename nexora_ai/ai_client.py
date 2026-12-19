@@ -116,3 +116,93 @@ async def generate_reply(user_id: int, user_text: str, mode: str = "chat") -> st
     history.append({"role": "user", "content": user_text[:6000]})
     history.append({"role": "assistant", "content": answer})
     return answer
+
+
+async def analyze_image(image_bytes: bytes, mime_type: str, prompt: str) -> str:
+    """Analyze a user-provided image with Cloudflare's vision-capable Qwen model."""
+    if not is_ai_configured():
+        raise AIConfigurationError("Cloudflare Workers AI is not configured")
+
+    import base64
+
+    encoded = base64.b64encode(image_bytes).decode("ascii")
+    data_url = f"data:{mime_type};base64,{encoded}"
+    url = (
+        "https://api.cloudflare.com/client/v4/accounts/"
+        f"{CLOUDFLARE_ACCOUNT_ID}/ai/v1/chat/completions"
+    )
+    headers = {
+        "Authorization": f"Bearer {CLOUDFLARE_API_TOKEN}",
+        "Content-Type": "application/json",
+    }
+    payload = {
+        "model": "@cf/qwen/qwen3.8-27b",
+        "messages": [
+            {
+                "role": "system",
+                "content": (
+                    BASE_PROMPT
+                    + " You can inspect images. Read the visible task carefully, "
+                    "solve it when possible, and explain the reasoning step by step. "
+                    "If text is unclear, say which part cannot be read; never invent it."
+                ),
+            },
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": prompt[:2000]},
+                    {"type": "image_url", "image_url": {"url": data_url}},
+                ],
+            },
+        ],
+        "temperature": 0.3,
+        "max_tokens": 900,
+    }
+
+    timeout = aiohttp.ClientTimeout(total=75, connect=10, sock_read=65)
+    async with aiohttp.ClientSession(timeout=timeout) as session:
+        async with session.post(url, headers=headers, json=payload) as response:
+            if response.status >= 400:
+                body = (await response.text())[:500]
+                raise RuntimeError(
+                    f"Cloudflare image model returned HTTP {response.status}: {body}"
+                )
+            data = await response.json(content_type=None)
+
+    try:
+        answer = data["choices"][0]["message"]["content"]
+    except (KeyError, IndexError, TypeError):
+        answer = ""
+    if not isinstance(answer, str) or not answer.strip():
+        raise RuntimeError("Cloudflare image model returned an empty response")
+    return answer.strip()
+
+
+async def transcribe_audio(audio_bytes: bytes) -> str:
+    """Transcribe Telegram voice/audio bytes with Cloudflare Workers AI Whisper."""
+    if not is_ai_configured():
+        raise AIConfigurationError("Cloudflare Workers AI is not configured")
+
+    url = (
+        "https://api.cloudflare.com/client/v4/accounts/"
+        f"{CLOUDFLARE_ACCOUNT_ID}/ai/run/@cf/openai/whisper"
+    )
+    headers = {
+        "Authorization": f"Bearer {CLOUDFLARE_API_TOKEN}",
+        "Content-Type": "application/octet-stream",
+    }
+    timeout = aiohttp.ClientTimeout(total=90, connect=10, sock_read=80)
+    async with aiohttp.ClientSession(timeout=timeout) as session:
+        async with session.post(url, headers=headers, data=audio_bytes) as response:
+            if response.status >= 400:
+                body = (await response.text())[:500]
+                raise RuntimeError(
+                    f"Cloudflare Whisper returned HTTP {response.status}: {body}"
+                )
+            data = await response.json(content_type=None)
+
+    result = data.get("result") if isinstance(data, dict) else None
+    transcript = result.get("text") if isinstance(result, dict) else None
+    if not isinstance(transcript, str) or not transcript.strip():
+        raise RuntimeError("Cloudflare Whisper returned an empty transcription")
+    return transcript.strip()
