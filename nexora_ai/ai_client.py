@@ -171,14 +171,59 @@ async def generate_reply(user_id: int, user_text: str, mode: str = "chat") -> st
     history.append({"role": "assistant", "content": answer})
     return answer
 
+async def prepare_image_prompt(prompt: str) -> str:
+    """Translate image requests to English while preserving every stated detail."""
+    source = (prompt or "").strip()
+    if not source:
+        raise ValueError("Image prompt is empty")
+    if not is_ai_configured():
+        raise AIConfigurationError("Cloudflare Workers AI is not configured")
+    url = (
+        "https://api.cloudflare.com/client/v4/accounts/"
+        f"{CLOUDFLARE_ACCOUNT_ID}/ai/v1/chat/completions"
+    )
+    headers = {
+        "Authorization": f"Bearer {CLOUDFLARE_API_TOKEN}",
+        "Content-Type": "application/json",
+    }
+    payload = {
+        "model": AI_MODEL,
+        "messages": [
+            {
+                "role": "system",
+                "content": (
+                    "Translate the user's image description into one concise, precise English "
+                    "image prompt. Preserve the exact subject, actions, emotion, setting, and "
+                    "relationships. Never replace the main subject with another object or animal. "
+                    "Do not invent extra characters or unrelated scenery. Keep all requested "
+                    "details. Output only the final prompt."
+                ),
+            },
+            {"role": "user", "content": source[:1200]},
+        ],
+        "temperature": 0.1,
+        "max_tokens": 220,
+    }
+    timeout = aiohttp.ClientTimeout(total=25, connect=8, sock_read=20)
+    try:
+        async with aiohttp.ClientSession(timeout=timeout) as session:
+            async with session.post(url, headers=headers, json=payload) as response:
+                if response.status >= 400:
+                    logger.warning("Image prompt translation unavailable: HTTP %s", response.status)
+                    return source[:2048]
+                data = await response.json(content_type=None)
+        result = data["choices"][0]["message"]["content"].strip()
+        return result[:2048] if result else source[:2048]
+    except (asyncio.TimeoutError, aiohttp.ClientError, KeyError, IndexError, TypeError):
+        logger.warning("Image prompt translation failed; using original prompt")
+        return source[:2048]
+
+
 async def generate_image(prompt: str) -> bytes:
     """Generate a JPEG with Cloudflare Workers AI FLUX.1 Schnell."""
     if not is_ai_configured():
         raise AIConfigurationError("Cloudflare Workers AI is not configured")
-    clean_prompt = (prompt or "").strip()
-    if not clean_prompt:
-        raise ValueError("Image prompt is empty")
-    clean_prompt = clean_prompt[:2048]
+    clean_prompt = await prepare_image_prompt(prompt)
 
     url = (
         "https://api.cloudflare.com/client/v4/accounts/"
