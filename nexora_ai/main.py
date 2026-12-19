@@ -42,6 +42,7 @@ dp = Dispatcher()
 
 PLAN_LIMITS = {"free": 20, "plus": 100, "pro": 300}
 PLAN_LABELS = {"free": "FREE", "plus": "PLUS", "pro": "PRO"}
+FREE_DAILY_IMAGES = 2
 PRO_DAILY_IMAGES = 5
 PRO_DAILY_SLIDES = 3
 PLAN_DAYS = 30
@@ -59,7 +60,7 @@ BILLING_TEXT = {
         "terms": "NEXORA AI предоставляет цифровые AI-функции. Оплата тарифов проводится внутри Telegram в Stars (XTR). PRO действует 30 дней с момента подтверждения платежа и не продлеваются автоматически. Для вопросов по оплате используй /paysupport. Запросы к AI могут обрабатываться сторонним AI-провайдером.",
         "chat_mode": "💬 Режим AI Chat включён. Напиши сообщение.",
         "writer_mode": "✍️ Режим AI Writer включён. Напиши, какой текст нужно создать или отредактировать.",
-        "images_unavailable": "🖼 Для генерации отправь: /image описание картинки. Функция доступна PRO.",
+        "images_unavailable": "🖼 🖼 Бесплатно доступно 2 изображения в день! Отправь: /image описание картинки.",
         "new_chat": "Контекст текущего диалога очищен.",
         "ai_off": "Cloudflare Workers AI пока не настроен. Проверь CLOUDFLARE_ACCOUNT_ID и CLOUDFLARE_API_TOKEN в Render.",
         "checkout_error": "Не удалось подтвердить заказ. Попробуй создать новый счёт.",
@@ -91,7 +92,7 @@ BILLING_TEXT = {
         "terms": "NEXORA AI provides digital AI features. Plan payments are processed inside Telegram in Stars (XTR). PRO lasts 30 days from confirmed payment and do not renew automatically. For payment issues use /paysupport. AI requests may be processed by a third-party AI provider.",
         "chat_mode": "💬 AI Chat mode is on. Send a message.",
         "writer_mode": "✍️ AI Writer mode is on. Tell me what to write or edit.",
-        "images_unavailable": "🖼 To generate an image, send: /image describe your image. Available in PRO.",
+        "images_unavailable": "🖼 🖼 2 free images per day! Send: /image describe your image.",
         "new_chat": "The current conversation context has been cleared.",
         "ai_off": "The AI provider is not configured. The operator must add AI_API_KEY to environment variables.",
         "checkout_error": "The order could not be verified. Please create a new invoice.",
@@ -107,7 +108,7 @@ BILLING_TEXT = {
         "terms": "NEXORA AI udostępnia cyfrowe funkcje AI. Płatności są realizowane w Telegram Stars (XTR). PRO działa przez 30 dni i nie odnawiają się automatycznie. Pomoc: /paysupport.",
         "chat_mode": "💬 Włączono tryb AI Chat. Napisz wiadomość.",
         "writer_mode": "✍️ Włączono AI Writer. Napisz, jaki tekst utworzyć lub poprawić.",
-        "images_unavailable": "🖼 Aby wygenerować obraz, wyślij: /image opisz obraz. Dostępne w PRO.",
+        "images_unavailable": "🖼 🖼 2 darmowe obrazy dziennie! Wyślij: /image opisz obraz.",
         "new_chat": "Kontekst rozmowy został wyczyszczony.",
         "ai_off": "Cloudflare Workers AI nie jest skonfigurowany. Sprawdź CLOUDFLARE_ACCOUNT_ID i CLOUDFLARE_API_TOKEN w Render.",
         "checkout_error": "Nie udało się zweryfikować zamówienia. Utwórz nową fakturę.",
@@ -324,8 +325,7 @@ async def consume_request(user_id: int):
 
 
 async def consume_pro_feature(user_id: int, feature: str):
-    limits = {"images": PRO_DAILY_IMAGES, "slides": PRO_DAILY_SLIDES}
-    if feature not in limits:
+    if feature not in {"images", "slides"}:
         return False, "unknown"
     today = datetime.now(timezone.utc).date().isoformat()
     async with aiosqlite.connect(DB_PATH) as db:
@@ -340,26 +340,32 @@ async def consume_pro_feature(user_id: int, feature: str):
             await db.rollback()
             return False, "free"
         plan, expiry_raw, usage_date, images_used, slides_used = row
-        active = False
+        active_pro = False
         if plan == "pro":
             try:
                 expiry = datetime.fromisoformat(expiry_raw) if expiry_raw else None
-                active = bool(expiry and expiry > datetime.now(timezone.utc))
+                active_pro = bool(expiry and expiry > datetime.now(timezone.utc))
             except ValueError:
-                active = False
-        if not active:
+                active_pro = False
+        if plan == "pro" and not active_pro:
+            plan = "free"
             await db.execute(
                 "UPDATE users SET plan='free', plan_expires_at=NULL WHERE telegram_id=?",
                 (user_id,),
             )
+        if feature == "slides" and not active_pro:
             await db.commit()
             return False, "free"
+        limit = (
+            (PRO_DAILY_IMAGES if active_pro else FREE_DAILY_IMAGES)
+            if feature == "images" else PRO_DAILY_SLIDES
+        )
         used = images_used if feature == "images" else slides_used
         if usage_date != today:
             used = 0
             images_used = 0
             slides_used = 0
-        if used >= limits[feature]:
+        if used >= limit:
             await db.commit()
             return False, "limit"
         if feature == "images":
@@ -372,7 +378,7 @@ async def consume_pro_feature(user_id: int, feature: str):
             (today, images_used, slides_used, today, user_id),
         )
         await db.commit()
-        return True, "pro"
+        return True, "pro" if active_pro else "free"
 
 
 async def create_invoice(bot: Bot, user_id: int, plan: str, lang: str):
@@ -731,12 +737,13 @@ async def image_generation_command(message: Message):
     if not is_ai_configured():
         await message.answer(tr(lang, "ai_off"))
         return
-    allowed, reason = await consume_pro_feature(message.from_user.id, "images")
+    allowed, tier = await consume_pro_feature(message.from_user.id, "images")
     if not allowed:
-        if reason == "limit":
-            await message.answer(f"Лимит PRO: {PRO_DAILY_IMAGES} изображений в день.")
-        else:
-            await message.answer("Генерация изображений доступна только с активной подпиской PRO.", reply_markup=plans_keyboard(lang))
+        daily_limit = PRO_DAILY_IMAGES if tier == "limit" else FREE_DAILY_IMAGES
+        await message.answer(
+            f"На сегодня лимит изображений исчерпан ({daily_limit} в день). "
+            "Лимит обновится завтра."
+        )
         return
     waiting = await message.answer("🎨 Создаю изображение...")
     try:
