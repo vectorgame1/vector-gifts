@@ -3,9 +3,13 @@ from collections import defaultdict, deque
 
 import aiohttp
 
-AI_API_KEY = os.getenv("AI_API_KEY", "").strip()
-AI_BASE_URL = os.getenv("AI_BASE_URL", "https://api.mistral.ai/v1").strip().rstrip("/")
-AI_MODEL = os.getenv("AI_MODEL", "mistral-small-latest").strip()
+# Cloudflare Workers AI, using its OpenAI-compatible Chat Completions endpoint.
+CLOUDFLARE_ACCOUNT_ID = os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip()
+CLOUDFLARE_API_TOKEN = os.getenv("CLOUDFLARE_API_TOKEN", "").strip()
+AI_MODEL = os.getenv(
+    "CLOUDFLARE_AI_MODEL",
+    "@cf/meta/llama-3.1-8b-instruct",
+).strip()
 
 BASE_PROMPT = """You are NEXORA AI, a helpful multilingual assistant.
 Reply in the language used by the user: Russian, Belarusian, English, or Polish.
@@ -26,7 +30,7 @@ class AIConfigurationError(RuntimeError):
 
 
 def is_ai_configured() -> bool:
-    return bool(AI_API_KEY and AI_BASE_URL and AI_MODEL)
+    return bool(CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN and AI_MODEL)
 
 
 def clear_history(user_id: int) -> None:
@@ -37,20 +41,25 @@ def clear_history(user_id: int) -> None:
 
 async def generate_reply(user_id: int, user_text: str, mode: str = "chat") -> str:
     if not is_ai_configured():
-        raise AIConfigurationError("AI provider is not configured")
+        raise AIConfigurationError(
+            "Cloudflare Workers AI is not configured: account ID or API token is missing"
+        )
 
     selected_mode = mode if mode in MODE_PROMPTS else "chat"
     history = _histories[(user_id, selected_mode)]
     messages = [
-        {"role": "system", "content": BASE_PROMPT + "\n" + MODE_PROMPTS[selected_mode]}
+        {"role": "system", "content": BASE_PROMPT + "\\n" + MODE_PROMPTS[selected_mode]}
     ]
     messages.extend(history)
     messages.append({"role": "user", "content": user_text[:6000]})
 
-    timeout = aiohttp.ClientTimeout(total=60)
-    url = f"{AI_BASE_URL}/chat/completions"
+    timeout = aiohttp.ClientTimeout(total=90)
+    url = (
+        "https://api.cloudflare.com/client/v4/accounts/"
+        f"{CLOUDFLARE_ACCOUNT_ID}/ai/v1/chat/completions"
+    )
     headers = {
-        "Authorization": f"Bearer {AI_API_KEY}",
+        "Authorization": f"Bearer {CLOUDFLARE_API_TOKEN}",
         "Content-Type": "application/json",
     }
     payload = {
@@ -63,15 +72,19 @@ async def generate_reply(user_id: int, user_text: str, mode: str = "chat") -> st
     async with aiohttp.ClientSession(timeout=timeout) as session:
         async with session.post(url, headers=headers, json=payload) as response:
             if response.status >= 400:
-                body = (await response.text())[:300]
+                body = (await response.text())[:500]
                 raise RuntimeError(
-                    f"AI provider returned HTTP {response.status}: {body}"
+                    f"Cloudflare Workers AI returned HTTP {response.status}: {body}"
                 )
             data = await response.json()
 
-    answer = data["choices"][0]["message"]["content"]
+    try:
+        answer = data["choices"][0]["message"]["content"]
+    except (KeyError, IndexError, TypeError) as exc:
+        raise RuntimeError("Cloudflare Workers AI returned an unexpected response") from exc
+
     if not isinstance(answer, str) or not answer.strip():
-        raise RuntimeError("AI provider returned an empty response")
+        raise RuntimeError("Cloudflare Workers AI returned an empty response")
 
     history.append({"role": "user", "content": user_text[:6000]})
     history.append({"role": "assistant", "content": answer})
