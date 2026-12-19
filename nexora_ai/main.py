@@ -1,5 +1,9 @@
+import ast
 import asyncio
 import logging
+import math
+import operator
+import re
 import secrets
 from datetime import datetime, timedelta, timezone
 
@@ -523,11 +527,65 @@ async def admin_command(message: Message):
     )
 
 
+_MATH_OPERATORS = {
+    ast.Add: operator.add,
+    ast.Sub: operator.sub,
+    ast.Mult: operator.mul,
+    ast.Div: operator.truediv,
+    ast.FloorDiv: operator.floordiv,
+    ast.Mod: operator.mod,
+    ast.Pow: operator.pow,
+    ast.UAdd: operator.pos,
+    ast.USub: operator.neg,
+}
+
+
+def calculate_expression(text: str):
+    """Safely evaluate a plain arithmetic expression without calling the AI."""
+    expression = text.strip()
+    if len(expression) > 200 or not re.fullmatch(r"[0-9\\s()+\\-*/%.]+", expression):
+        return None
+    if not re.search(r"[+*/%]", expression) and not re.search(r"(?<!^)-", expression):
+        return None
+    try:
+        tree = ast.parse(expression, mode="eval")
+    except SyntaxError:
+        return None
+
+    def visit(node):
+        if isinstance(node, ast.Expression):
+            return visit(node.body)
+        if isinstance(node, ast.Constant) and type(node.value) in (int, float):
+            return node.value
+        if isinstance(node, ast.UnaryOp) and type(node.op) in _MATH_OPERATORS:
+            return _MATH_OPERATORS[type(node.op)](visit(node.operand))
+        if isinstance(node, ast.BinOp) and type(node.op) in _MATH_OPERATORS:
+            left, right = visit(node.left), visit(node.right)
+            if isinstance(node.op, ast.Pow) and (abs(right) > 100 or abs(left) > 10**100):
+                raise ValueError("Expression is too large")
+            return _MATH_OPERATORS[type(node.op)](left, right)
+        raise ValueError("Unsupported expression")
+
+    try:
+        result = visit(tree)
+        if isinstance(result, float) and not math.isfinite(result):
+            return None
+        if isinstance(result, int) and len(str(abs(result))) > 2000:
+            return None
+        return str(result)
+    except (ArithmeticError, OverflowError, ValueError, TypeError):
+        return None
+
+
 @dp.message()
 async def chat_fallback(message: Message):
     if not message.text or message.text.startswith("/"):
         return
     lang = await get_language(message.from_user.id)
+    calculation = calculate_expression(message.text)
+    if calculation is not None:
+        await message.answer(f"= {calculation}")
+        return
     if not is_ai_configured():
         await message.answer(tr(lang, "ai_off"))
         return
