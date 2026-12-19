@@ -56,9 +56,9 @@ async def generate_reply(user_id: int, user_text: str, mode: str = "chat") -> st
             "role": "system",
             "content": (
                 BASE_PROMPT
-                + "\\n"
+                + "\n"
                 + MODE_PROMPTS[selected_mode]
-                + "\\nGive complete, useful answers. Finish every list and sentence. "
+                + "\nGive complete, useful answers. Finish every list and sentence. "
                   "If the answer is long, organize it into clear sections."
             ),
         }
@@ -163,13 +163,57 @@ async def generate_reply(user_id: int, user_text: str, mode: str = "chat") -> st
             "Cloudflare Workers AI repeatedly reached its output limit; refusing to send an incomplete answer"
         )
 
-    answer = "\\n\\n".join(parts).strip()
+    answer = "\n\n".join(parts).strip()
     if not answer:
         raise RuntimeError("Cloudflare Workers AI returned an empty response")
 
     history.append({"role": "user", "content": user_text[:6000]})
     history.append({"role": "assistant", "content": answer})
     return answer
+
+async def generate_image(prompt: str) -> bytes:
+    """Generate a JPEG with Cloudflare Workers AI FLUX.1 Schnell."""
+    if not is_ai_configured():
+        raise AIConfigurationError("Cloudflare Workers AI is not configured")
+    clean_prompt = (prompt or "").strip()
+    if not clean_prompt:
+        raise ValueError("Image prompt is empty")
+    clean_prompt = clean_prompt[:2048]
+
+    url = (
+        "https://api.cloudflare.com/client/v4/accounts/"
+        f"{CLOUDFLARE_ACCOUNT_ID}/ai/run/@cf/black-forest-labs/flux-1-schnell"
+    )
+    headers = {
+        "Authorization": f"Bearer {CLOUDFLARE_API_TOKEN}",
+        "Content-Type": "application/json",
+    }
+    timeout = aiohttp.ClientTimeout(total=120, connect=10, sock_read=110)
+    async with aiohttp.ClientSession(timeout=timeout) as session:
+        async with session.post(
+            url, headers=headers, json={"prompt": clean_prompt, "steps": 4}
+        ) as response:
+            if response.status >= 400:
+                body = (await response.text())[:400]
+                raise RuntimeError(
+                    f"Cloudflare image generation returned HTTP {response.status}: {body}"
+                )
+            data = await response.json(content_type=None)
+
+    result = data.get("result") if isinstance(data, dict) else None
+    encoded = result.get("image") if isinstance(result, dict) else None
+    if not isinstance(encoded, str) or not encoded:
+        errors = data.get("errors") if isinstance(data, dict) else None
+        raise RuntimeError(f"Cloudflare image response did not contain result.image; errors={errors}")
+    import base64
+    try:
+        image_bytes = base64.b64decode(encoded, validate=True)
+    except (ValueError, base64.binascii.Error) as exc:
+        raise RuntimeError("Cloudflare returned invalid image data") from exc
+    if not image_bytes:
+        raise RuntimeError("Cloudflare returned an empty image")
+    return image_bytes
+
 
 async def analyze_image(image_bytes: bytes, mime_type: str, prompt: str) -> str:
     """Analyze a user-provided image with Cloudflare's vision-capable Qwen model."""
