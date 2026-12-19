@@ -1,6 +1,8 @@
 import ast
 import asyncio
 import logging
+import io
+import json
 import math
 import operator
 import re
@@ -20,17 +22,18 @@ from aiogram.types import (
     PreCheckoutQuery,
     LabeledPrice,
     InlineKeyboardMarkup,
+    BufferedInputFile,
 )
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 from config import (
     BOT_TOKEN, DB_PATH, ADMIN_IDS,
-    PLUS_PRICE_STARS, PRO_PRICE_STARS, SUPPORT_USERNAME,
+    PRO_PRICE_STARS, SUPPORT_USERNAME,
 )
 from i18n import LANGUAGES, TEXTS, detect_language
 from ai_client import (
     AIConfigurationError, generate_reply, is_ai_configured, clear_history,
-    analyze_image, transcribe_audio,
+    analyze_image, transcribe_audio, generate_image,
 )
 
 logging.basicConfig(level=logging.INFO)
@@ -39,12 +42,14 @@ dp = Dispatcher()
 
 PLAN_LIMITS = {"free": 20, "plus": 100, "pro": 300}
 PLAN_LABELS = {"free": "FREE", "plus": "PLUS", "pro": "PRO"}
+PRO_DAILY_IMAGES = 5
+PRO_DAILY_SLIDES = 3
 PLAN_DAYS = 30
 CURRENCY = "XTR"
 
 BILLING_TEXT = {
     "ru": {
-        "plans": "💎 <b>NEXORA PREMIUM</b>\n\nFREE — 20 AI-запросов в день.\nPLUS — 100 запросов в день.\nPRO — 300 запросов в день.\n\nПодписка действует 30 дней. Продление выполняется вручную.",
+        "plans": "💎 <b>NEXORA PREMIUM</b>\n\nFREE — 20 AI-запросов в день.\nPRO — 300 AI-запросов в день + изображения и презентации.\n\nPRO действует 30 дней, без автопродления.",
         "profile": "👤 <b>Твой профиль</b>\nID: <code>{user_id}</code>\nТариф: <b>{plan}</b>\nИспользовано сегодня: {used}/{limit}\nДействует до: {expires}",
         "buy": "Оплатить {plan} за {price} ⭐",
         "unavailable": "Покупка этого тарифа пока не настроена. Администратор должен задать цену в переменных окружения.",
@@ -54,13 +59,13 @@ BILLING_TEXT = {
         "terms": "NEXORA AI предоставляет цифровые AI-функции. Оплата тарифов проводится внутри Telegram в Stars (XTR). PLUS и PRO действуют 30 дней с момента подтверждения платежа и не продлеваются автоматически. Для вопросов по оплате используй /paysupport. Запросы к AI могут обрабатываться сторонним AI-провайдером.",
         "chat_mode": "💬 Режим AI Chat включён. Напиши сообщение.",
         "writer_mode": "✍️ Режим AI Writer включён. Напиши, какой текст нужно создать или отредактировать.",
-        "images_unavailable": "🖼 Генерация изображений пока не подключена. Для неё нужен отдельный провайдер и API-ключ.",
+        "images_unavailable": "🖼 Для генерации отправь: /image описание картинки. Функция доступна PRO.",
         "new_chat": "Контекст текущего диалога очищен.",
         "ai_off": "Cloudflare Workers AI пока не настроен. Проверь CLOUDFLARE_ACCOUNT_ID и CLOUDFLARE_API_TOKEN в Render.",
         "checkout_error": "Не удалось подтвердить заказ. Попробуй создать новый счёт.",
     },
     "be": {
-        "plans": "💎 <b>NEXORA PREMIUM</b>\n\nFREE — 20 AI-запытаў у дзень.\nPLUS — 100 запытаў у дзень.\nPRO — 300 запытаў у дзень.\n\nПадпіска дзейнічае 30 дзён. Падаўжэнне ўручную.",
+        "plans": "💎 <b>NEXORA PREMIUM</b>\n\nFREE — 20 AI-запытаў у дзень.\nPRO — 300 запытаў у дзень + выявы і прэзентацыі.\n\nPRO дзейнічае 30 дзён без аўтападаўжэння.",
         "profile": "👤 <b>Твой профіль</b>\nID: <code>{user_id}</code>\nТарыф: <b>{plan}</b>\nСёння выкарыстана: {used}/{limit}\nДзейнічае да: {expires}",
         "buy": "Аплаціць {plan} за {price} ⭐",
         "unavailable": "Купля гэтага тарыфу пакуль не наладжана.",
@@ -76,7 +81,7 @@ BILLING_TEXT = {
         "checkout_error": "Не атрымалася пацвердзіць заказ. Ствары новы рахунак.",
     },
     "en": {
-        "plans": "💎 <b>NEXORA PREMIUM</b>\n\nFREE — 20 AI requests per day.\nPLUS — 100 requests per day.\nPRO — 300 requests per day.\n\nEach plan lasts 30 days. Renew manually.",
+        "plans": "💎 <b>NEXORA PREMIUM</b>\n\nFREE — 20 AI requests per day.\nPRO — 300 AI requests per day + images and slides.\n\nPRO lasts 30 days and does not auto-renew.",
         "profile": "👤 <b>Your profile</b>\nID: <code>{user_id}</code>\nPlan: <b>{plan}</b>\nUsed today: {used}/{limit}\nExpires: {expires}",
         "buy": "Buy {plan} for {price} ⭐",
         "unavailable": "This plan is not configured yet. The operator must set its price in environment variables.",
@@ -86,13 +91,13 @@ BILLING_TEXT = {
         "terms": "NEXORA AI provides digital AI features. Plan payments are processed inside Telegram in Stars (XTR). PLUS and PRO last 30 days from confirmed payment and do not renew automatically. For payment issues use /paysupport. AI requests may be processed by a third-party AI provider.",
         "chat_mode": "💬 AI Chat mode is on. Send a message.",
         "writer_mode": "✍️ AI Writer mode is on. Tell me what to write or edit.",
-        "images_unavailable": "🖼 Image generation is not connected yet. It requires a separate provider and API key.",
+        "images_unavailable": "🖼 To generate an image, send: /image describe your image. Available in PRO.",
         "new_chat": "The current conversation context has been cleared.",
         "ai_off": "The AI provider is not configured. The operator must add AI_API_KEY to environment variables.",
         "checkout_error": "The order could not be verified. Please create a new invoice.",
     },
     "pl": {
-        "plans": "💎 <b>NEXORA PREMIUM</b>\n\nFREE — 20 zapytań AI dziennie.\nPLUS — 100 zapytań dziennie.\nPRO — 300 zapytań dziennie.\n\nPlan trwa 30 dni. Odnowienie ręczne.",
+        "plans": "💎 <b>NEXORA PREMIUM</b>\n\nFREE — 20 zapytań AI dziennie.\nPRO — 300 zapytań AI dziennie + obrazy i prezentacje.\n\nPRO trwa 30 dni i nie odnawia się automatycznie.",
         "profile": "👤 <b>Twój profil</b>\nID: <code>{user_id}</code>\nPlan: <b>{plan}</b>\nDziś użyto: {used}/{limit}\nWygasa: {expires}",
         "buy": "Kup {plan} za {price} ⭐",
         "unavailable": "Ten plan nie jest jeszcze skonfigurowany.",
@@ -102,7 +107,7 @@ BILLING_TEXT = {
         "terms": "NEXORA AI udostępnia cyfrowe funkcje AI. Płatności są realizowane w Telegram Stars (XTR). PLUS i PRO działają przez 30 dni i nie odnawiają się automatycznie. Pomoc: /paysupport.",
         "chat_mode": "💬 Włączono tryb AI Chat. Napisz wiadomość.",
         "writer_mode": "✍️ Włączono AI Writer. Napisz, jaki tekst utworzyć lub poprawić.",
-        "images_unavailable": "🖼 Generowanie obrazów nie jest jeszcze podłączone.",
+        "images_unavailable": "🖼 Aby wygenerować obraz, wyślij: /image opisz obraz. Dostępne w PRO.",
         "new_chat": "Kontekst rozmowy został wyczyszczony.",
         "ai_off": "Cloudflare Workers AI nie jest skonfigurowany. Sprawdź CLOUDFLARE_ACCOUNT_ID i CLOUDFLARE_API_TOKEN w Render.",
         "checkout_error": "Nie udało się zweryfikować zamówienia. Utwórz nową fakturę.",
@@ -164,11 +169,11 @@ def language_keyboard() -> InlineKeyboardMarkup:
 
 def plans_keyboard(lang: str) -> InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
-    for plan, price in (("plus", PLUS_PRICE_STARS), ("pro", PRO_PRICE_STARS)):
-        if price > 0:
-            kb.button(text=tr(lang, "buy", plan=PLAN_LABELS[plan], price=price), callback_data=f"buy:{plan}")
-        else:
-            kb.button(text=f"{PLAN_LABELS[plan]} · скоро", callback_data=f"buy:{plan}")
+    price = PRO_PRICE_STARS
+    if price > 0:
+        kb.button(text=tr(lang, "buy", plan="PRO", price=price), callback_data="buy:pro")
+    else:
+        kb.button(text="PRO · скоро", callback_data="buy:pro")
     kb.button(text="⬅️ Menu", callback_data="menu:home")
     kb.adjust(1)
     return kb.as_markup()
@@ -193,6 +198,8 @@ async def init_db() -> None:
             "ai_mode": "ALTER TABLE users ADD COLUMN ai_mode TEXT NOT NULL DEFAULT 'chat'",
             "daily_requests": "ALTER TABLE users ADD COLUMN daily_requests INTEGER NOT NULL DEFAULT 0",
             "usage_date": "ALTER TABLE users ADD COLUMN usage_date TEXT",
+            "daily_images": "ALTER TABLE users ADD COLUMN daily_images INTEGER NOT NULL DEFAULT 0",
+            "daily_slides": "ALTER TABLE users ADD COLUMN daily_slides INTEGER NOT NULL DEFAULT 0",
         }
         for column, sql in migrations.items():
             if column not in columns:
@@ -313,6 +320,57 @@ async def consume_request(user_id: int):
         )
         await db.commit()
         return True, plan, used, limit
+
+
+async def consume_pro_feature(user_id: int, feature: str):
+    limits = {"images": PRO_DAILY_IMAGES, "slides": PRO_DAILY_SLIDES}
+    if feature not in limits:
+        return False, "unknown"
+    today = datetime.now(timezone.utc).date().isoformat()
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("BEGIN IMMEDIATE")
+        cursor = await db.execute(
+            "SELECT plan, plan_expires_at, usage_date, daily_images, daily_slides "
+            "FROM users WHERE telegram_id=?",
+            (user_id,),
+        )
+        row = await cursor.fetchone()
+        if not row:
+            await db.rollback()
+            return False, "free"
+        plan, expiry_raw, usage_date, images_used, slides_used = row
+        active = False
+        if plan in {"pro", "plus"}:
+            try:
+                expiry = datetime.fromisoformat(expiry_raw) if expiry_raw else None
+                active = bool(expiry and expiry > datetime.now(timezone.utc))
+            except ValueError:
+                active = False
+        if not active:
+            await db.execute(
+                "UPDATE users SET plan='free', plan_expires_at=NULL WHERE telegram_id=?",
+                (user_id,),
+            )
+            await db.commit()
+            return False, "free"
+        used = images_used if feature == "images" else slides_used
+        if usage_date != today:
+            used = 0
+            images_used = 0
+            slides_used = 0
+        if used >= limits[feature]:
+            await db.commit()
+            return False, "limit"
+        if feature == "images":
+            images_used += 1
+        else:
+            slides_used += 1
+        await db.execute(
+            "UPDATE users SET daily_images=?, daily_slides=?, usage_date=? WHERE telegram_id=?",
+            (images_used, slides_used, today, user_id),
+        )
+        await db.commit()
+        return True, "pro"
 
 
 async def create_invoice(bot: Bot, user_id: int, plan: str, lang: str):
