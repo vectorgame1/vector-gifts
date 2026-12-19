@@ -829,12 +829,16 @@ async def slides_generation_command(message: Message):
     waiting = await message.answer("📊 Готовлю презентацию PowerPoint...")
     try:
         instruction = (
-            "Create a school-friendly PowerPoint outline in the same language as this request. "
-            "Return ONLY valid JSON with keys title, subtitle, slides. "
-            "slides must contain 5 to 8 objects, each with title and 3 to 5 concise bullet strings. "
-            "No markdown fences, no text outside JSON. Topic: " + topic[:700]
+            "Create a complete, concise, school-friendly PowerPoint outline in the same language as the topic. "
+            "Return ONLY one valid compact JSON object with exactly these keys: title, subtitle, slides. "
+            "slides must contain 5 objects. Each slide object must have a short title and exactly 3 concise bullet strings. "
+            "Use plain text only inside strings. Do not use markdown, code fences, commentary, or trailing commas. "
+            "Keep the entire JSON under 1800 words and ensure every brace and quote is closed. "
+            "Topic: " + topic[:500]
         )
-        outline = await generate_reply(message.from_user.id, instruction, mode="writer")
+        outline = await generate_reply(
+            message.from_user.id, instruction, mode="writer", max_tokens=2600
+        )
         deck = extract_json_object(outline)
         file_bytes = build_presentation_bytes(deck)
         safe_name = re.sub(r"[^a-zA-Z0-9_-]+", "_", str(deck.get("title") or "nexora_presentation"))[:45].strip("_")
