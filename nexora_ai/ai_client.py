@@ -88,7 +88,7 @@ async def generate_reply(
             "model": AI_MODEL,
             "messages": messages,
             "temperature": 0.7,
-            "max_tokens": max(256, min(int(max_tokens), 1200)),
+            "max_tokens": max(256, min(int(max_tokens), 3000)),
         }
         data = None
         for attempt in range(2):
