@@ -1,3 +1,4 @@
+import asyncio
 import os
 from collections import defaultdict, deque
 
@@ -53,7 +54,9 @@ async def generate_reply(user_id: int, user_text: str, mode: str = "chat") -> st
     messages.extend(history)
     messages.append({"role": "user", "content": user_text[:6000]})
 
-    timeout = aiohttp.ClientTimeout(total=90)
+    # Bound a single slow model call. Retry only transient provider responses;
+    # do not repeat a request that has already timed out.
+    timeout = aiohttp.ClientTimeout(total=45, connect=10, sock_read=38)
     url = (
         "https://api.cloudflare.com/client/v4/accounts/"
         f"{CLOUDFLARE_ACCOUNT_ID}/ai/v1/chat/completions"
@@ -66,26 +69,50 @@ async def generate_reply(user_id: int, user_text: str, mode: str = "chat") -> st
         "model": AI_MODEL,
         "messages": messages,
         "temperature": 0.7,
-        "max_tokens": 1200,
+        "max_tokens": 900,
     }
 
-    async with aiohttp.ClientSession(timeout=timeout) as session:
-        async with session.post(url, headers=headers, json=payload) as response:
-            if response.status >= 400:
-                body = (await response.text())[:500]
-                raise RuntimeError(
-                    f"Cloudflare Workers AI returned HTTP {response.status}: {body}"
-                )
-            data = await response.json()
+    answer = ""
+    for attempt in range(2):
+        try:
+            async with aiohttp.ClientSession(timeout=timeout) as session:
+                async with session.post(url, headers=headers, json=payload) as response:
+                    if response.status == 429 or response.status >= 500:
+                        body = (await response.text())[:500]
+                        if attempt == 0:
+                            await asyncio.sleep(0.8)
+                            continue
+                        raise RuntimeError(
+                            f"Cloudflare Workers AI returned HTTP {response.status}: {body}"
+                        )
+                    if response.status >= 400:
+                        body = (await response.text())[:500]
+                        raise RuntimeError(
+                            f"Cloudflare Workers AI returned HTTP {response.status}: {body}"
+                        )
+                    data = await response.json(content_type=None)
 
-    try:
-        answer = data["choices"][0]["message"]["content"]
-    except (KeyError, IndexError, TypeError) as exc:
-        raise RuntimeError("Cloudflare Workers AI returned an unexpected response") from exc
+            try:
+                candidate = data["choices"][0]["message"]["content"]
+            except (KeyError, IndexError, TypeError):
+                candidate = ""
 
-    if not isinstance(answer, str) or not answer.strip():
+            if isinstance(candidate, str) and candidate.strip():
+                answer = candidate.strip()
+                break
+
+            if attempt == 0:
+                await asyncio.sleep(0.8)
+                continue
+            raise RuntimeError("Cloudflare Workers AI returned an empty response")
+        except (asyncio.TimeoutError, aiohttp.ClientError) as exc:
+            raise RuntimeError(
+                "Cloudflare Workers AI request timed out or failed at the network layer"
+            ) from exc
+
+    if not answer:
         raise RuntimeError("Cloudflare Workers AI returned an empty response")
 
     history.append({"role": "user", "content": user_text[:6000]})
     history.append({"role": "assistant", "content": answer})
-    return answer.strip()
+    return answer
