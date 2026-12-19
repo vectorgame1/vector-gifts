@@ -422,10 +422,10 @@ async def create_invoice(bot: Bot, user_id: int, plan: str, lang: str):
 async def start(message: Message):
     lang = await save_user(message.from_user)
     t = TEXTS[lang]
-    await message.answer(
-        t["welcome"].format(name=message.from_user.first_name or "friend"),
-        reply_markup=main_keyboard(lang),
-    )
+    welcome = t["welcome"].format(name=message.from_user.first_name or "друг")
+    if message.from_user.id in ADMIN_IDS:
+        welcome += "\n\n👑 <b>ADMIN MODE</b> · внутренние лимиты отключены"
+    await message.answer(welcome, reply_markup=main_keyboard(lang), parse_mode="HTML")
 
 
 @dp.message(Command("language"))
@@ -626,7 +626,8 @@ async def admin_command(message: Message):
         payments = (await (await db.execute("SELECT COUNT(*) FROM payments")).fetchone())[0]
     lang = await get_language(message.from_user.id)
     await message.answer(
-        f"🛠 NEXORA ADMIN\nUsers: {users}\nActive paid plans: {paid}\nSuccessful payments: {payments}"
+        f"👑 <b>NEXORA ADMIN</b>\n\n🆔 ID: <code>{message.from_user.id}</code>\n👥 Пользователей: {users}\n💎 Активных платных тарифов: {paid}\n⭐ Успешных платежей: {payments}\n♾ Внутренние лимиты: отключены",
+        parse_mode="HTML",
     )
 
 
@@ -751,7 +752,7 @@ async def image_generation_command(message: Message):
             "Лимит обновится завтра."
         )
         return
-    waiting = await message.answer("🎨 Создаю изображение...")
+    waiting = await message.answer("✨ <b>NEXORA AI</b>\n🎨 Создаю изображение по твоему описанию…", parse_mode="HTML")
     try:
         image_bytes = await generate_image(prompt)
         await message.answer_photo(BufferedInputFile(image_bytes, filename="nexora-image.jpg"))
