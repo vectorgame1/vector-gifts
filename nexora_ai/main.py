@@ -392,6 +392,21 @@ async def consume_pro_feature(user_id: int, feature: str):
         return True, "pro" if active_pro else "free"
 
 
+async def refund_pro_feature(user_id: int, feature: str) -> None:
+    """Restore a daily feature allowance when generation fails."""
+    if user_id in ADMIN_IDS or feature not in {"images", "slides"}:
+        return
+    today = datetime.now(timezone.utc).date().isoformat()
+    column = "daily_images" if feature == "images" else "daily_slides"
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute(
+            f"UPDATE users SET {column}=MAX(0, {column}-1) "
+            "WHERE telegram_id=? AND usage_date=?",
+            (user_id, today),
+        )
+        await db.commit()
+
+
 async def create_invoice(bot: Bot, user_id: int, plan: str, lang: str):
     if plan != "pro":
         return False
@@ -762,43 +777,122 @@ def calculate_expression(text: str):
 
 
 def build_presentation_bytes(deck: dict) -> bytes:
+    """Build a clean, text-first 16:9 PowerPoint deck with consistent NEXORA styling."""
     from pptx import Presentation
+    from pptx.dml.color import RGBColor
+    from pptx.enum.shapes import MSO_SHAPE
+    from pptx.enum.text import PP_ALIGN, MSO_ANCHOR
     from pptx.util import Inches, Pt
 
     presentation = Presentation()
     presentation.slide_width = Inches(13.333)
     presentation.slide_height = Inches(7.5)
-    title = str(deck.get("title") or "NEXORA AI Presentation")[:120]
-    subtitle = str(deck.get("subtitle") or "Created with NEXORA AI")[:220]
 
-    cover = presentation.slides.add_slide(presentation.slide_layouts[0])
-    cover.shapes.title.text = title
-    cover.placeholders[1].text = subtitle
+    navy = RGBColor(13, 19, 38)
+    panel = RGBColor(24, 34, 60)
+    accent = RGBColor(112, 99, 255)
+    cyan = RGBColor(67, 205, 220)
+    white = RGBColor(245, 247, 255)
+    muted = RGBColor(173, 184, 207)
 
+    title = str(deck.get("title") or "NEXORA AI Presentation").strip()[:120]
+    subtitle = str(deck.get("subtitle") or "Created with NEXORA AI").strip()[:220]
     slides = deck.get("slides")
     if not isinstance(slides, list):
         raise ValueError("AI presentation data has no slides")
+
+    clean_slides = []
     for item in slides[:8]:
         if not isinstance(item, dict):
             continue
-        slide = presentation.slides.add_slide(presentation.slide_layouts[1])
-        slide.shapes.title.text = str(item.get("title") or "Key points")[:120]
-        body = slide.placeholders[1].text_frame
-        body.clear()
-        bullets = item.get("bullets", [])
-        if not isinstance(bullets, list):
-            bullets = []
-        for index, bullet in enumerate(bullets[:6]):
-            paragraph = body.paragraphs[0] if index == 0 else body.add_paragraph()
-            paragraph.text = str(bullet)[:350]
-            paragraph.level = 0
-            paragraph.font.size = Pt(22)
-    if len(presentation.slides) < 3:
-        raise ValueError("AI produced too few slides")
+        slide_title = str(item.get("title") or "").strip()[:100]
+        raw_bullets = item.get("bullets")
+        if not slide_title or not isinstance(raw_bullets, list):
+            continue
+        bullets = [str(value).strip()[:260] for value in raw_bullets if str(value).strip()]
+        if bullets:
+            clean_slides.append((slide_title, bullets[:5]))
+    if len(clean_slides) < 3:
+        raise ValueError("AI produced fewer than three usable content slides")
+
+    def add_text(slide, x, y, w, h, value, size, color, bold=False, font="Aptos"):
+        shape = slide.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(h))
+        frame = shape.text_frame
+        frame.clear()
+        frame.word_wrap = True
+        frame.margin_left = Inches(0.02)
+        frame.margin_right = Inches(0.02)
+        frame.margin_top = Inches(0.02)
+        frame.margin_bottom = Inches(0.02)
+        paragraph = frame.paragraphs[0]
+        paragraph.text = value
+        paragraph.font.name = font
+        paragraph.font.size = Pt(size)
+        paragraph.font.bold = bold
+        paragraph.font.color.rgb = color
+        return shape
+
+    def add_rect(slide, x, y, w, h, color, radius=False):
+        kind = MSO_SHAPE.ROUNDED_RECTANGLE if radius else MSO_SHAPE.RECTANGLE
+        shape = slide.shapes.add_shape(kind, Inches(x), Inches(y), Inches(w), Inches(h))
+        shape.fill.solid()
+        shape.fill.fore_color.rgb = color
+        shape.line.fill.background()
+        return shape
+
+    # Cover
+    cover = presentation.slides.add_slide(presentation.slide_layouts[6])
+    cover.background.fill.solid()
+    cover.background.fill.fore_color.rgb = navy
+    add_rect(cover, 0, 0, 0.16, 7.5, accent)
+    add_rect(cover, 0.85, 1.18, 1.25, 0.08, cyan)
+    add_text(cover, 0.88, 1.55, 10.9, 0.45, "N E X O R A   A I   /   PRESENTATION", 13, cyan, True)
+    add_text(cover, 0.85, 2.35, 11.4, 2.0, title, 34, white, True)
+    add_text(cover, 0.9, 4.65, 10.7, 0.95, subtitle, 19, muted)
+    add_rect(cover, 0.9, 6.55, 11.5, 0.015, panel)
+    add_text(cover, 0.9, 6.72, 5.0, 0.28, "NEXORA AI  •  KNOWLEDGE, CLEARLY", 9, muted, True)
+
+    # Content slides
+    for slide_number, (slide_title, bullets) in enumerate(clean_slides, start=1):
+        slide = presentation.slides.add_slide(presentation.slide_layouts[6])
+        slide.background.fill.solid()
+        slide.background.fill.fore_color.rgb = navy
+        add_rect(slide, 0, 0, 13.333, 0.12, accent)
+        add_text(slide, 0.72, 0.48, 10.9, 0.38, "NEXORA AI  /  KEY IDEAS", 10, cyan, True)
+        add_text(slide, 0.72, 0.95, 11.7, 0.85, slide_title, 27, white, True)
+
+        top = 2.0
+        available = 4.55
+        gap = 0.16
+        card_h = min(1.12, (available - gap * max(0, len(bullets) - 1)) / max(1, len(bullets)))
+        for bullet_index, bullet in enumerate(bullets):
+            y = top + bullet_index * (card_h + gap)
+            add_rect(slide, 0.78, y, 11.75, card_h, panel, radius=True)
+            marker = slide.shapes.add_shape(
+                MSO_SHAPE.OVAL, Inches(1.02), Inches(y + card_h / 2 - 0.17),
+                Inches(0.34), Inches(0.34)
+            )
+            marker.fill.solid()
+            marker.fill.fore_color.rgb = accent if bullet_index % 2 == 0 else cyan
+            marker.line.fill.background()
+            number = marker.text_frame
+            number.clear()
+            number.vertical_anchor = MSO_ANCHOR.MIDDLE
+            number.paragraphs[0].alignment = PP_ALIGN.CENTER
+            number.paragraphs[0].text = str(bullet_index + 1)
+            number.paragraphs[0].font.name = "Aptos"
+            number.paragraphs[0].font.size = Pt(10)
+            number.paragraphs[0].font.bold = True
+            number.paragraphs[0].font.color.rgb = white
+            add_text(slide, 1.58, y + 0.12, 10.45, card_h - 0.2, bullet, 17, white)
+
+        add_rect(slide, 0.78, 6.88, 11.75, 0.012, panel)
+        add_text(slide, 0.8, 6.98, 8.0, 0.22, "NEXORA AI  •  GENERATED PRESENTATION", 8, muted)
+        add_text(slide, 11.55, 6.95, 0.9, 0.25, f"{slide_number:02d}", 9, cyan, True)
+
     output = io.BytesIO()
     presentation.save(output)
     return output.getvalue()
-
 
 def extract_json_object(text: str) -> dict:
     cleaned = text.strip()
@@ -851,38 +945,65 @@ async def slides_generation_command(message: Message):
     if not is_ai_configured():
         await message.answer(tr(lang, "ai_off"))
         return
+
     allowed, reason = await consume_pro_feature(message.from_user.id, "slides")
     if not allowed:
         if reason == "limit":
             await message.answer(f"Лимит PRO: {PRO_DAILY_SLIDES} презентации в день.")
         else:
-            await message.answer("Создание презентаций доступно только с активной подпиской PRO.", reply_markup=plans_keyboard(lang))
+            await message.answer(
+                "Создание презентаций доступно только с активной подпиской PRO.",
+                reply_markup=plans_keyboard(lang),
+            )
         return
-    waiting = await message.answer("📊 Готовлю презентацию PowerPoint...")
+
+    waiting = await message.answer("Готовлю презентацию PowerPoint…")
     try:
         instruction = (
-            "Create a complete, concise, school-friendly PowerPoint outline in the same language as the topic. "
-            "Return ONLY one valid compact JSON object with exactly these keys: title, subtitle, slides. "
-            "slides must contain 5 objects. Each slide object must have a short title and exactly 3 concise bullet strings. "
-            "Use plain text only inside strings. Do not use markdown, code fences, commentary, or trailing commas. "
-            "Keep the entire JSON under 1800 words and ensure every brace and quote is closed. "
+            "Create a polished, accurate, school-friendly PowerPoint outline in the same language as the topic. "
+            "Return ONLY compact valid JSON with exactly these keys: title, subtitle, slides. "
+            "Create exactly 5 slides. Every slide must have a short title and exactly 3 concise, factual bullet strings. "
+            "Use plain text only. No markdown, no code fences, no commentary. "
+            "Avoid repeating the same idea. Make the slides flow logically: introduction, key concepts, examples, "
+            "important details, conclusion. Close every quote and brace. "
             "Topic: " + topic[:500]
         )
         outline = await generate_reply(
             message.from_user.id, instruction, mode="writer", max_tokens=2600
         )
-        deck = extract_json_object(outline)
-        file_bytes = build_presentation_bytes(deck)
-        safe_name = re.sub(r"[^a-zA-Z0-9_-]+", "_", str(deck.get("title") or "nexora_presentation"))[:45].strip("_")
+        try:
+            deck = extract_json_object(outline)
+            file_bytes = build_presentation_bytes(deck)
+        except (ValueError, json.JSONDecodeError, TypeError):
+            repair_instruction = (
+                "Convert the following draft into one valid compact JSON object with exactly the keys "
+                "title, subtitle, slides. Include 5 slides, each with a title and exactly 3 concise bullet strings. "
+                "Keep the original topic and facts. Return JSON only, with all quotes and braces closed.\n\n"
+                "Draft:\n" + outline[:7000]
+            )
+            repaired = await generate_reply(
+                message.from_user.id, repair_instruction, mode="writer", max_tokens=2600
+            )
+            deck = extract_json_object(repaired)
+            file_bytes = build_presentation_bytes(deck)
+
+        safe_name = re.sub(
+            r"[^a-zA-Z0-9_-]+", "_",
+            str(deck.get("title") or "nexora_presentation")
+        )[:45].strip("_")
         filename = (safe_name or "nexora_presentation") + ".pptx"
         await message.answer_document(
             BufferedInputFile(file_bytes, filename=filename),
-            caption="✅ Презентация готова!",
+            caption="Презентация готова.",
         )
         await waiting.delete()
     except Exception:
         log.exception("PRO presentation generation failed")
-        await waiting.edit_text("Не получилось собрать презентацию. Попробуй другую тему или повтори позже.")
+        await refund_pro_feature(message.from_user.id, "slides")
+        await waiting.edit_text(
+            "Не получилось собрать презентацию. Дневной лимит восстановлен. "
+            "Попробуй уточнить тему и повторить запрос."
+        )
 
 
 @dp.message(F.photo)
