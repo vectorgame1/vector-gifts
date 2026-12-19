@@ -43,7 +43,12 @@ def clear_history(user_id: int) -> None:
             _histories.pop(key, None)
 
 
-async def generate_reply(user_id: int, user_text: str, mode: str = "chat") -> str:
+async def generate_reply(
+    user_id: int,
+    user_text: str,
+    mode: str = "chat",
+    max_tokens: int = 900,
+) -> str:
     if not is_ai_configured():
         raise AIConfigurationError(
             "Cloudflare Workers AI is not configured: account ID or API token is missing"
@@ -83,7 +88,7 @@ async def generate_reply(user_id: int, user_text: str, mode: str = "chat") -> st
             "model": AI_MODEL,
             "messages": messages,
             "temperature": 0.7,
-            "max_tokens": 900,
+            "max_tokens": max(900, min(int(max_tokens), 3000)),
         }
         data = None
         for attempt in range(2):
