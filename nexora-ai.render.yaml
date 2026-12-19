@@ -1,0 +1,22 @@
+services:
+  - type: worker
+    name: nexora-ai
+    runtime: python
+    plan: starter
+    region: frankfurt
+    rootDir: nexora_ai
+    buildCommand: pip install -r requirements.txt
+    startCommand: python main.py
+    envVars:
+      - key: BOT_TOKEN
+        sync: false
+      - key: AI_API_KEY
+        sync: false
+      - key: AI_BASE_URL
+        value: https://api.mistral.ai/v1
+      - key: AI_MODEL
+        value: mistral-small-latest
+      - key: PLUS_PRICE_STARS
+        value: "0"
+      - key: PRO_PRICE_STARS
+        value: "0"

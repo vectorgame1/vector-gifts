@@ -8,7 +8,12 @@ ADMIN_IDS = {
     if value.strip().isdigit()
 }
 
-# Optional OpenAI-compatible AI provider settings
+# Mistral-compatible AI provider
 AI_API_KEY = os.getenv("AI_API_KEY", "").strip()
-AI_BASE_URL = os.getenv("AI_BASE_URL", "").strip()
-AI_MODEL = os.getenv("AI_MODEL", "").strip()
+AI_BASE_URL = os.getenv("AI_BASE_URL", "https://api.mistral.ai/v1").strip()
+AI_MODEL = os.getenv("AI_MODEL", "mistral-small-latest").strip()
+
+# Telegram Stars prices (whole Stars). Keep checkout disabled until prices are explicitly set.
+PLUS_PRICE_STARS = max(0, int(os.getenv("PLUS_PRICE_STARS", "0") or "0"))
+PRO_PRICE_STARS = max(0, int(os.getenv("PRO_PRICE_STARS", "0") or "0"))
+SUPPORT_USERNAME = os.getenv("SUPPORT_USERNAME", "").strip().lstrip("@")
