@@ -153,9 +153,10 @@ def main_keyboard(lang: str) -> ReplyKeyboardMarkup:
     t = TEXTS[lang]
     rows = [
         [KeyboardButton(text=t["chat"]), KeyboardButton(text=t["images"])],
-        [KeyboardButton(text=t["writer"]), KeyboardButton(text="📊 Slides")],
-        [KeyboardButton(text=t["profile"]), KeyboardButton(text="💎 Premium")],
-        [KeyboardButton(text=t["language"])],
+        [KeyboardButton(text=t["writer"]), KeyboardButton(text="Slides")],
+        [KeyboardButton(text=t["profile"]), KeyboardButton(text="Premium")],
+        [KeyboardButton(text=t["language"]), KeyboardButton(text=t["rules"])],
+        [KeyboardButton(text=t["support"])],
     ]
     return ReplyKeyboardMarkup(
         keyboard=rows,
@@ -451,6 +452,33 @@ async def terms_command(message: Message):
     await message.answer(tr(lang, "terms"))
 
 
+RULES_TEXT = {
+    "ru": "<b>Правила NEXORA AI</b>\\n\\n1. Используй бота законно и уважительно.\\n2. Не отправляй пароли, коды подтверждения, платёжные данные и другую личную информацию.\\n3. Не используй сервис для травли, обмана, угроз или создания опасного контента.\\n4. Проверяй ответы ИИ: он может ошибаться.\\n5. Не загружай материалы, на использование которых у тебя нет прав.\\n6. Не пытайся перегружать сервис или обходить ограничения.\\n7. Доступность функций и лимиты могут меняться.",
+    "be": "<b>Правілы NEXORA AI</b>\\n\\n1. Карыстайся ботам законна і паважліва.\\n2. Не дасылай паролі, коды пацвярджэння і асабістыя даныя.\\n3. Не выкарыстоўвай сэрвіс для здзекаў, падману, пагроз або небяспечнага кантэнту.\\n4. Правярай адказы ІІ — ён можа памыляцца.\\n5. Не загружай матэрыялы, на выкарыстанне якіх не маеш правоў.\\n6. Не перагружай сэрвіс і не абыходзь абмежаванні.\\n7. Функцыі і ліміты могуць змяняцца.",
+    "en": "<b>NEXORA AI Rules</b>\\n\\n1. Use the bot lawfully and respectfully.\\n2. Do not send passwords, verification codes, payment details, or other sensitive personal data.\\n3. Do not use the service for harassment, deception, threats, or dangerous content.\\n4. Check AI responses; they may be wrong.\\n5. Do not upload material you do not have rights to use.\\n6. Do not overload the service or bypass limits.\\n7. Features and limits may change.",
+    "pl": "<b>Zasady NEXORA AI</b>\\n\\n1. Korzystaj z bota zgodnie z prawem i z szacunkiem.\\n2. Nie wysyłaj haseł, kodów weryfikacyjnych, danych płatniczych ani innych danych osobowych.\\n3. Nie używaj usługi do nękania, oszustw, gróźb ani niebezpiecznych treści.\\n4. Weryfikuj odpowiedzi AI — mogą zawierać błędy.\\n5. Nie przesyłaj materiałów, do których nie masz praw.\\n6. Nie przeciążaj usługi i nie omijaj limitów.\\n7. Funkcje i limity mogą się zmieniać."
+}
+
+
+@dp.message(Command("rules"))
+async def rules_command(message: Message):
+    lang = await get_language(message.from_user.id)
+    await message.answer(RULES_TEXT.get(lang, RULES_TEXT["ru"]), parse_mode="HTML")
+
+
+@dp.message(Command("support"))
+async def support_command(message: Message):
+    lang = await get_language(message.from_user.id)
+    contact = f"@{SUPPORT_USERNAME}" if SUPPORT_USERNAME else "ответь на это сообщение с описанием проблемы"
+    labels = {
+        "ru": f"<b>Поддержка NEXORA AI</b>\\n\\nОпиши, что пытался сделать, что произошло и какой текст ошибки появился. Не присылай пароли, коды подтверждения или платёжные данные.\\n\\nКонтакт: {contact}",
+        "be": f"<b>Падтрымка NEXORA AI</b>\\n\\nАпішы, што ты рабіў і якая памылка з'явілася. Не дасылай паролі і асабістыя даныя.\\n\\nКантакт: {contact}",
+        "en": f"<b>NEXORA AI Support</b>\\n\\nDescribe what you tried to do and the error you received. Do not send passwords or payment details.\\n\\nContact: {contact}",
+        "pl": f"<b>Pomoc NEXORA AI</b>\\n\\nOpisz, co próbowałeś zrobić i jaki błąd się pojawił. Nie wysyłaj haseł ani danych płatniczych.\\n\\nKontakt: {contact}",
+    }
+    await message.answer(labels.get(lang, labels["ru"]), parse_mode="HTML")
+
+
 @dp.message(Command("paysupport"))
 async def paysupport_command(message: Message):
     lang = await get_language(message.from_user.id)
@@ -620,7 +648,7 @@ async def menu_action(callback: CallbackQuery):
     await callback.answer()
 
 
-@dp.message(F.text.in_({label for values in TEXTS.values() for label in (values["chat"], values["images"], values["writer"], values["profile"], values["language"])} | {"📊 Slides", "💎 Premium"}))
+@dp.message(F.text.in_({label for values in TEXTS.values() for label in (values["chat"], values["images"], values["writer"], values["profile"], values["language"], values["rules"], values["support"])} | {"Slides", "Premium"}))
 async def reply_menu_action(message: Message):
     """Handle persistent Reply-keyboard buttons."""
     if not message.text:
@@ -641,7 +669,7 @@ async def reply_menu_action(message: Message):
         await message.answer(tr(lang, "writer_mode"), reply_markup=main_keyboard(lang))
     elif text == t["images"]:
         await message.answer("🖼 Чтобы создать изображение, отправь команду:\\n/image описание картинки", reply_markup=main_keyboard(lang))
-    elif text == "📊 Slides":
+    elif text == "Slides":
         await message.answer("📊 Для презентации отправь: /slides тема презентации. Функция доступна PRO.", reply_markup=main_keyboard(lang))
     elif text == t["profile"]:
         row = await get_user(message.from_user.id)
@@ -657,10 +685,14 @@ async def reply_menu_action(message: Message):
                used=used, limit=limit, expires=expires),
             reply_markup=main_keyboard(lang),
         )
-    elif text == "💎 Premium":
+    elif text == "Premium":
         await message.answer(tr(lang, "plans"), reply_markup=plans_keyboard(lang), parse_mode="HTML")
     elif text == t["language"]:
         await message.answer(t["choose_language"], reply_markup=language_keyboard())
+    elif text == t["rules"]:
+        await message.answer(RULES_TEXT.get(lang, RULES_TEXT["ru"]), parse_mode="HTML", reply_markup=main_keyboard(lang))
+    elif text == t["support"]:
+        await support_command(message)
 
 
 @dp.message(Command("admin"))
