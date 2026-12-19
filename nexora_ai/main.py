@@ -125,7 +125,7 @@ def split_telegram_text(text: str, limit: int = 3900) -> list[str]:
     text = (text or "").strip()
     chunks = []
     while len(text) > limit:
-        cut = text.rfind("\\n", 0, limit)
+        cut = text.rfind("\n", 0, limit)
         if cut < limit // 2:
             cut = text.rfind(" ", 0, limit)
         if cut < limit // 2:
@@ -152,10 +152,11 @@ def main_keyboard(lang: str) -> InlineKeyboardMarkup:
     kb.button(text=t["chat"], callback_data="menu:chat")
     kb.button(text=t["images"], callback_data="menu:images")
     kb.button(text=t["writer"], callback_data="menu:writer")
+    kb.button(text="📊 Slides", callback_data="menu:slides")
     kb.button(text=t["profile"], callback_data="menu:profile")
     kb.button(text="💎 Premium", callback_data="menu:plans")
     kb.button(text=t["language"], callback_data="menu:language")
-    kb.adjust(2, 2, 2)
+    kb.adjust(2, 2, 2, 1)
     return kb.as_markup()
 
 
@@ -374,7 +375,9 @@ async def consume_pro_feature(user_id: int, feature: str):
 
 
 async def create_invoice(bot: Bot, user_id: int, plan: str, lang: str):
-    price = PLUS_PRICE_STARS if plan == "plus" else PRO_PRICE_STARS
+    if plan != "pro":
+        return False
+    price = PRO_PRICE_STARS
     if price <= 0:
         return False
     payload = f"nexora:{plan}:{user_id}:{secrets.token_hex(8)}"
@@ -453,11 +456,11 @@ async def change_language(callback: CallbackQuery):
 @dp.callback_query(F.data.startswith("buy:"))
 async def buy_plan(callback: CallbackQuery, bot: Bot):
     plan = callback.data.split(":", 1)[1]
-    if plan not in {"plus", "pro"}:
+    if plan != "pro":
         await callback.answer("Unknown plan", show_alert=True)
         return
     lang = await get_language(callback.from_user.id)
-    price = PLUS_PRICE_STARS if plan == "plus" else PRO_PRICE_STARS
+    price = PRO_PRICE_STARS
     if price <= 0:
         await callback.answer(tr(lang, "unavailable"), show_alert=True)
         return
@@ -485,7 +488,7 @@ async def process_pre_checkout(query: PreCheckoutQuery):
         and order[2] == query.total_amount
         and order[3] == query.currency == CURRENCY
         and order[4] == "pending"
-        and order[1] in {"plus", "pro"}
+        and order[1] == "pro"
     )
     if valid:
         await query.answer(ok=True)
@@ -582,6 +585,8 @@ async def menu_action(callback: CallbackQuery):
         await callback.message.answer(tr(lang, "writer_mode"))
     elif action == "images":
         await callback.message.answer(tr(lang, "images_unavailable"))
+    elif action == "slides":
+        await callback.message.answer("📊 Для создания презентации отправь: /slides тема презентации. Функция доступна PRO.")
     elif action == "profile":
         row = await get_user(callback.from_user.id)
         plan, expires = await get_active_plan(row)
@@ -661,6 +666,125 @@ def calculate_expression(text: str):
     except (ArithmeticError, OverflowError, ValueError, TypeError):
         return None
 
+
+
+def build_presentation_bytes(deck: dict) -> bytes:
+    from pptx import Presentation
+    from pptx.util import Inches, Pt
+
+    presentation = Presentation()
+    presentation.slide_width = Inches(13.333)
+    presentation.slide_height = Inches(7.5)
+    title = str(deck.get("title") or "NEXORA AI Presentation")[:120]
+    subtitle = str(deck.get("subtitle") or "Created with NEXORA AI")[:220]
+
+    cover = presentation.slides.add_slide(presentation.slide_layouts[0])
+    cover.shapes.title.text = title
+    cover.placeholders[1].text = subtitle
+
+    slides = deck.get("slides")
+    if not isinstance(slides, list):
+        raise ValueError("AI presentation data has no slides")
+    for item in slides[:8]:
+        if not isinstance(item, dict):
+            continue
+        slide = presentation.slides.add_slide(presentation.slide_layouts[1])
+        slide.shapes.title.text = str(item.get("title") or "Key points")[:120]
+        body = slide.placeholders[1].text_frame
+        body.clear()
+        bullets = item.get("bullets", [])
+        if not isinstance(bullets, list):
+            bullets = []
+        for index, bullet in enumerate(bullets[:6]):
+            paragraph = body.paragraphs[0] if index == 0 else body.add_paragraph()
+            paragraph.text = str(bullet)[:350]
+            paragraph.level = 0
+            paragraph.font.size = Pt(22)
+    if len(presentation.slides) < 3:
+        raise ValueError("AI produced too few slides")
+    output = io.BytesIO()
+    presentation.save(output)
+    return output.getvalue()
+
+
+def extract_json_object(text: str) -> dict:
+    cleaned = text.strip()
+    if cleaned.startswith(chr(96) * 3):
+        cleaned = cleaned.replace(chr(96) * 3 + "json", "", 1).replace(chr(96) * 3, "").strip()
+    start, end = cleaned.find("{"), cleaned.rfind("}")
+    if start < 0 or end <= start:
+        raise ValueError("AI did not return valid presentation JSON")
+    data = json.loads(cleaned[start:end + 1])
+    if not isinstance(data, dict):
+        raise ValueError("Presentation data must be an object")
+    return data
+
+
+@dp.message(Command("image"))
+async def image_generation_command(message: Message):
+    lang = await get_language(message.from_user.id)
+    prompt = (message.text or "").partition(" ")[2].strip()
+    if not prompt:
+        await message.answer("Напиши описание после команды, например: /image уютная библиотека в стиле акварели")
+        return
+    if not is_ai_configured():
+        await message.answer(tr(lang, "ai_off"))
+        return
+    allowed, reason = await consume_pro_feature(message.from_user.id, "images")
+    if not allowed:
+        if reason == "limit":
+            await message.answer(f"Лимит PRO: {PRO_DAILY_IMAGES} изображений в день.")
+        else:
+            await message.answer("Генерация изображений доступна только с активной подпиской PRO.", reply_markup=plans_keyboard(lang))
+        return
+    waiting = await message.answer("🎨 Создаю изображение...")
+    try:
+        image_bytes = await generate_image(prompt)
+        await message.answer_photo(BufferedInputFile(image_bytes, filename="nexora-image.jpg"))
+        await waiting.delete()
+    except Exception:
+        log.exception("PRO image generation failed")
+        await waiting.edit_text("Не получилось создать изображение. Попробуй изменить описание или повторить позже.")
+
+
+@dp.message(Command("slides"))
+async def slides_generation_command(message: Message):
+    lang = await get_language(message.from_user.id)
+    topic = (message.text or "").partition(" ")[2].strip()
+    if not topic:
+        await message.answer("Напиши тему после команды, например: /slides Солнечная система")
+        return
+    if not is_ai_configured():
+        await message.answer(tr(lang, "ai_off"))
+        return
+    allowed, reason = await consume_pro_feature(message.from_user.id, "slides")
+    if not allowed:
+        if reason == "limit":
+            await message.answer(f"Лимит PRO: {PRO_DAILY_SLIDES} презентации в день.")
+        else:
+            await message.answer("Создание презентаций доступно только с активной подпиской PRO.", reply_markup=plans_keyboard(lang))
+        return
+    waiting = await message.answer("📊 Готовлю презентацию PowerPoint...")
+    try:
+        instruction = (
+            "Create a school-friendly PowerPoint outline in the same language as this request. "
+            "Return ONLY valid JSON with keys title, subtitle, slides. "
+            "slides must contain 5 to 8 objects, each with title and 3 to 5 concise bullet strings. "
+            "No markdown fences, no text outside JSON. Topic: " + topic[:700]
+        )
+        outline = await generate_reply(message.from_user.id, instruction, mode="writer")
+        deck = extract_json_object(outline)
+        file_bytes = build_presentation_bytes(deck)
+        safe_name = re.sub(r"[^a-zA-Z0-9_-]+", "_", str(deck.get("title") or "nexora_presentation"))[:45].strip("_")
+        filename = (safe_name or "nexora_presentation") + ".pptx"
+        await message.answer_document(
+            BufferedInputFile(file_bytes, filename=filename),
+            caption="✅ Презентация готова!",
+        )
+        await waiting.delete()
+    except Exception:
+        log.exception("PRO presentation generation failed")
+        await waiting.edit_text("Не получилось собрать презентацию. Попробуй другую тему или повтори позже.")
 
 
 @dp.message(F.photo)
