@@ -632,6 +632,7 @@ async def menu_action(callback: CallbackQuery):
         await callback.message.answer(
             t["welcome"].format(name=callback.from_user.first_name or "friend"),
             reply_markup=main_keyboard(lang),
+            parse_mode="HTML",
         )
     elif action == "chat":
         async with aiosqlite.connect(DB_PATH) as db:
