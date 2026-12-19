@@ -51,7 +51,7 @@ BILLING_TEXT = {
         "writer_mode": "✍️ Режим AI Writer включён. Напиши, какой текст нужно создать или отредактировать.",
         "images_unavailable": "🖼 Генерация изображений пока не подключена. Для неё нужен отдельный провайдер и API-ключ.",
         "new_chat": "Контекст текущего диалога очищен.",
-        "ai_off": "AI-провайдер пока не настроен. Администратор должен добавить AI_API_KEY в переменные окружения.",
+        "ai_off": "Cloudflare Workers AI пока не настроен. Проверь CLOUDFLARE_ACCOUNT_ID и CLOUDFLARE_API_TOKEN в Render.",
         "checkout_error": "Не удалось подтвердить заказ. Попробуй создать новый счёт.",
     },
     "be": {
@@ -99,7 +99,7 @@ BILLING_TEXT = {
         "writer_mode": "✍️ Włączono AI Writer. Napisz, jaki tekst utworzyć lub poprawić.",
         "images_unavailable": "🖼 Generowanie obrazów nie jest jeszcze podłączone.",
         "new_chat": "Kontekst rozmowy został wyczyszczony.",
-        "ai_off": "Dostawca AI nie jest jeszcze skonfigurowany.",
+        "ai_off": "Cloudflare Workers AI nie jest skonfigurowany. Sprawdź CLOUDFLARE_ACCOUNT_ID i CLOUDFLARE_API_TOKEN w Render.",
         "checkout_error": "Nie udało się zweryfikować zamówienia. Utwórz nową fakturę.",
     },
 }
