@@ -543,7 +543,7 @@ _MATH_OPERATORS = {
 def calculate_expression(text: str):
     """Safely evaluate a plain arithmetic expression without calling the AI."""
     expression = text.strip()
-    if len(expression) > 200 or not re.fullmatch(r"[0-9\\s()+\\-*/%.]+", expression):
+    if len(expression) > 200 or not re.fullmatch(r"[0-9\s()+\-*/%.]+", expression):
         return None
     if not re.search(r"[+*/%]", expression) and not re.search(r"(?<!^)-", expression):
         return None
