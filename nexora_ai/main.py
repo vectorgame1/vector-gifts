@@ -466,7 +466,7 @@ async def change_language(callback: CallbackQuery):
         return
     await save_user(callback.from_user, lang)
     t = TEXTS[lang]
-    await callback.message.edit_text(t["language_saved"], reply_markup=main_keyboard(lang))
+    await callback.message.answer(t["language_saved"], reply_markup=main_keyboard(lang))
     await callback.answer()
 
 
@@ -586,7 +586,7 @@ async def menu_action(callback: CallbackQuery):
     action = callback.data.split(":", 1)[1]
 
     if action == "home":
-        await callback.message.edit_text(
+        await callback.message.answer(
             t["welcome"].format(name=callback.from_user.first_name or "friend"),
             reply_markup=main_keyboard(lang),
         )
@@ -620,7 +620,7 @@ async def menu_action(callback: CallbackQuery):
     await callback.answer()
 
 
-@dp.message(F.text)
+@dp.message(F.text.in_({label for values in TEXTS.values() for label in (values["chat"], values["images"], values["writer"], values["profile"], values["language"])} | {"📊 Slides", "💎 Premium"}))
 async def reply_menu_action(message: Message):
     """Handle persistent Reply-keyboard buttons."""
     if not message.text:
