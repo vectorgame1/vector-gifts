@@ -32,14 +32,14 @@ logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("nexora")
 dp = Dispatcher()
 
-PLAN_LIMITS = {"free": 10, "plus": 100, "pro": 300}
+PLAN_LIMITS = {"free": 20, "plus": 100, "pro": 300}
 PLAN_LABELS = {"free": "FREE", "plus": "PLUS", "pro": "PRO"}
 PLAN_DAYS = 30
 CURRENCY = "XTR"
 
 BILLING_TEXT = {
     "ru": {
-        "plans": "💎 <b>NEXORA PREMIUM</b>\n\nFREE — 10 AI-запросов в день.\nPLUS — 100 запросов в день.\nPRO — 300 запросов в день.\n\nПодписка действует 30 дней. Продление выполняется вручную.",
+        "plans": "💎 <b>NEXORA PREMIUM</b>\n\nFREE — 20 AI-запросов в день.\nPLUS — 100 запросов в день.\nPRO — 300 запросов в день.\n\nПодписка действует 30 дней. Продление выполняется вручную.",
         "profile": "👤 <b>Твой профиль</b>\nID: <code>{user_id}</code>\nТариф: <b>{plan}</b>\nИспользовано сегодня: {used}/{limit}\nДействует до: {expires}",
         "buy": "Оплатить {plan} за {price} ⭐",
         "unavailable": "Покупка этого тарифа пока не настроена. Администратор должен задать цену в переменных окружения.",
@@ -55,7 +55,7 @@ BILLING_TEXT = {
         "checkout_error": "Не удалось подтвердить заказ. Попробуй создать новый счёт.",
     },
     "be": {
-        "plans": "💎 <b>NEXORA PREMIUM</b>\n\nFREE — 10 AI-запытаў у дзень.\nPLUS — 100 запытаў у дзень.\nPRO — 300 запытаў у дзень.\n\nПадпіска дзейнічае 30 дзён. Падаўжэнне ўручную.",
+        "plans": "💎 <b>NEXORA PREMIUM</b>\n\nFREE — 20 AI-запытаў у дзень.\nPLUS — 100 запытаў у дзень.\nPRO — 300 запытаў у дзень.\n\nПадпіска дзейнічае 30 дзён. Падаўжэнне ўручную.",
         "profile": "👤 <b>Твой профіль</b>\nID: <code>{user_id}</code>\nТарыф: <b>{plan}</b>\nСёння выкарыстана: {used}/{limit}\nДзейнічае да: {expires}",
         "buy": "Аплаціць {plan} за {price} ⭐",
         "unavailable": "Купля гэтага тарыфу пакуль не наладжана.",
@@ -71,7 +71,7 @@ BILLING_TEXT = {
         "checkout_error": "Не атрымалася пацвердзіць заказ. Ствары новы рахунак.",
     },
     "en": {
-        "plans": "💎 <b>NEXORA PREMIUM</b>\n\nFREE — 10 AI requests per day.\nPLUS — 100 requests per day.\nPRO — 300 requests per day.\n\nEach plan lasts 30 days. Renew manually.",
+        "plans": "💎 <b>NEXORA PREMIUM</b>\n\nFREE — 20 AI requests per day.\nPLUS — 100 requests per day.\nPRO — 300 requests per day.\n\nEach plan lasts 30 days. Renew manually.",
         "profile": "👤 <b>Your profile</b>\nID: <code>{user_id}</code>\nPlan: <b>{plan}</b>\nUsed today: {used}/{limit}\nExpires: {expires}",
         "buy": "Buy {plan} for {price} ⭐",
         "unavailable": "This plan is not configured yet. The operator must set its price in environment variables.",
@@ -87,7 +87,7 @@ BILLING_TEXT = {
         "checkout_error": "The order could not be verified. Please create a new invoice.",
     },
     "pl": {
-        "plans": "💎 <b>NEXORA PREMIUM</b>\n\nFREE — 10 zapytań AI dziennie.\nPLUS — 100 zapytań dziennie.\nPRO — 300 zapytań dziennie.\n\nPlan trwa 30 dni. Odnowienie ręczne.",
+        "plans": "💎 <b>NEXORA PREMIUM</b>\n\nFREE — 20 zapytań AI dziennie.\nPLUS — 100 zapytań dziennie.\nPRO — 300 zapytań dziennie.\n\nPlan trwa 30 dni. Odnowienie ręczne.",
         "profile": "👤 <b>Twój profil</b>\nID: <code>{user_id}</code>\nPlan: <b>{plan}</b>\nDziś użyto: {used}/{limit}\nWygasa: {expires}",
         "buy": "Kup {plan} za {price} ⭐",
         "unavailable": "Ten plan nie jest jeszcze skonfigurowany.",
