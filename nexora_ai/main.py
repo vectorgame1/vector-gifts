@@ -22,6 +22,8 @@ from aiogram.types import (
     PreCheckoutQuery,
     LabeledPrice,
     InlineKeyboardMarkup,
+    ReplyKeyboardMarkup,
+    KeyboardButton,
     BufferedInputFile,
 )
 from aiogram.utils.keyboard import InlineKeyboardBuilder
@@ -147,18 +149,20 @@ async def deliver_long_answer(message: Message, waiting: Message, text: str) -> 
         await message.answer(chunk)
 
 
-def main_keyboard(lang: str) -> InlineKeyboardMarkup:
+def main_keyboard(lang: str) -> ReplyKeyboardMarkup:
     t = TEXTS[lang]
-    kb = InlineKeyboardBuilder()
-    kb.button(text=t["chat"], callback_data="menu:chat")
-    kb.button(text=t["images"], callback_data="menu:images")
-    kb.button(text=t["writer"], callback_data="menu:writer")
-    kb.button(text="📊 Slides", callback_data="menu:slides")
-    kb.button(text=t["profile"], callback_data="menu:profile")
-    kb.button(text="💎 Premium", callback_data="menu:plans")
-    kb.button(text=t["language"], callback_data="menu:language")
-    kb.adjust(2, 2, 2, 1)
-    return kb.as_markup()
+    rows = [
+        [KeyboardButton(text=t["chat"]), KeyboardButton(text=t["images"])],
+        [KeyboardButton(text=t["writer"]), KeyboardButton(text="📊 Slides")],
+        [KeyboardButton(text=t["profile"]), KeyboardButton(text="💎 Premium")],
+        [KeyboardButton(text=t["language"])],
+    ]
+    return ReplyKeyboardMarkup(
+        keyboard=rows,
+        resize_keyboard=True,
+        is_persistent=True,
+        input_field_placeholder="Выбери раздел NEXORA AI…",
+    )
 
 
 def language_keyboard() -> InlineKeyboardMarkup:
@@ -614,6 +618,49 @@ async def menu_action(callback: CallbackQuery):
     elif action == "language":
         await callback.message.answer(t["choose_language"], reply_markup=language_keyboard())
     await callback.answer()
+
+
+@dp.message(F.text)
+async def reply_menu_action(message: Message):
+    """Handle persistent Reply-keyboard buttons."""
+    if not message.text:
+        return
+    lang = await get_language(message.from_user.id)
+    t = TEXTS[lang]
+    text = message.text.strip()
+
+    if text == t["chat"]:
+        async with aiosqlite.connect(DB_PATH) as db:
+            await db.execute("UPDATE users SET ai_mode='chat' WHERE telegram_id=?", (message.from_user.id,))
+            await db.commit()
+        await message.answer(tr(lang, "chat_mode"), reply_markup=main_keyboard(lang))
+    elif text == t["writer"]:
+        async with aiosqlite.connect(DB_PATH) as db:
+            await db.execute("UPDATE users SET ai_mode='writer' WHERE telegram_id=?", (message.from_user.id,))
+            await db.commit()
+        await message.answer(tr(lang, "writer_mode"), reply_markup=main_keyboard(lang))
+    elif text == t["images"]:
+        await message.answer("🖼 Чтобы создать изображение, отправь команду:\\n/image описание картинки", reply_markup=main_keyboard(lang))
+    elif text == "📊 Slides":
+        await message.answer("📊 Для презентации отправь: /slides тема презентации. Функция доступна PRO.", reply_markup=main_keyboard(lang))
+    elif text == t["profile"]:
+        row = await get_user(message.from_user.id)
+        if row is None:
+            await save_user(message.from_user, lang)
+            row = await get_user(message.from_user.id)
+        plan, expires = await get_active_plan(row)
+        today = datetime.now(timezone.utc).date().isoformat()
+        used = row["daily_requests"] if row["usage_date"] == today else 0
+        limit = "∞" if message.from_user.id in ADMIN_IDS else PLAN_LIMITS[plan]
+        await message.answer(
+            tr(lang, "profile", user_id=message.from_user.id, plan=PLAN_LABELS[plan],
+               used=used, limit=limit, expires=expires),
+            reply_markup=main_keyboard(lang),
+        )
+    elif text == "💎 Premium":
+        await message.answer(tr(lang, "plans"), reply_markup=plans_keyboard(lang), parse_mode="HTML")
+    elif text == t["language"]:
+        await message.answer(t["choose_language"], reply_markup=language_keyboard())
 
 
 @dp.message(Command("admin"))
