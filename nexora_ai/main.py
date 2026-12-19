@@ -30,6 +30,7 @@ from config import (
 from i18n import LANGUAGES, TEXTS, detect_language
 from ai_client import (
     AIConfigurationError, generate_reply, is_ai_configured, clear_history,
+    analyze_image, transcribe_audio,
 )
 
 logging.basicConfig(level=logging.INFO)
@@ -575,6 +576,84 @@ def calculate_expression(text: str):
         return str(result)
     except (ArithmeticError, OverflowError, ValueError, TypeError):
         return None
+
+
+
+@dp.message(F.photo)
+async def photo_handler(message: Message, bot: Bot):
+    lang = await get_language(message.from_user.id)
+    if not is_ai_configured():
+        await message.answer(tr(lang, "ai_off"))
+        return
+
+    allowed, plan, used, limit = await consume_request(message.from_user.id)
+    if not allowed:
+        await message.answer(tr(lang, "limit"), reply_markup=plans_keyboard(lang))
+        return
+
+    photo = message.photo[-1]
+    if photo.file_size and photo.file_size > 8 * 1024 * 1024:
+        await message.answer("Фото слишком большое. Отправь изображение размером до 8 МБ.")
+        return
+
+    waiting = await message.answer("🖼 Изучаю фотографию...")
+    try:
+        telegram_file = await bot.get_file(photo.file_id)
+        buffer = await bot.download_file(telegram_file.file_path)
+        image_bytes = buffer.getvalue() if hasattr(buffer, "getvalue") else buffer.read()
+        prompt = message.caption or (
+            "Распознай задание на фотографии. Реши его и подробно, "
+            "но понятно объясни ход решения. Если это не задание, опиши "
+            "изображение и помоги с вопросом по нему."
+        )
+        answer = await analyze_image(image_bytes, "image/jpeg", prompt)
+        await waiting.edit_text(answer[:3900])
+    except Exception:
+        log.exception("Image analysis failed")
+        await waiting.edit_text("Не получилось разобрать фото. Попробуй отправить более чёткое изображение.")
+
+
+@dp.message(F.voice | F.audio)
+async def audio_handler(message: Message, bot: Bot):
+    lang = await get_language(message.from_user.id)
+    if not is_ai_configured():
+        await message.answer(tr(lang, "ai_off"))
+        return
+
+    allowed, plan, used, limit = await consume_request(message.from_user.id)
+    if not allowed:
+        await message.answer(tr(lang, "limit"), reply_markup=plans_keyboard(lang))
+        return
+
+    audio = message.voice or message.audio
+    if audio.file_size and audio.file_size > 18 * 1024 * 1024:
+        await message.answer("Аудиофайл слишком большой. Отправь запись до 18 МБ.")
+        return
+
+    waiting = await message.answer("🎧 Расшифровываю аудио...")
+    try:
+        telegram_file = await bot.get_file(audio.file_id)
+        buffer = await bot.download_file(telegram_file.file_path)
+        audio_bytes = buffer.getvalue() if hasattr(buffer, "getvalue") else buffer.read()
+        transcript = await transcribe_audio(audio_bytes)
+        try:
+            answer = await generate_reply(
+                message.from_user.id,
+                "Пользователь прислал аудиозапись. Вот её расшифровка:\\n"
+                + transcript
+                + "\\n\\nЕсли это вопрос или задание — ответь на него. "
+                  "Если это лекция или объяснение — сделай краткий пересказ "
+                  "и выдели главные мысли. Отвечай на языке записи.",
+                mode="chat",
+            )
+            result = "📝 <b>Расшифровка:</b>\\n" + transcript + "\\n\\n💡 <b>Ответ:</b>\\n" + answer
+        except Exception:
+            log.exception("Audio follow-up answer failed; returning transcript")
+            result = "📝 <b>Расшифровка:</b>\\n" + transcript
+        await waiting.edit_text(result[:3900], parse_mode="HTML")
+    except Exception:
+        log.exception("Audio transcription failed")
+        await waiting.edit_text("Не получилось распознать аудио. Попробуй отправить запись ещё раз.")
 
 
 @dp.message()
