@@ -7,7 +7,7 @@ Python 3.11+ · aiogram 3 · SQLite (starter) · Mistral-compatible Chat Complet
 - Multilingual Telegram interface: Russian, Belarusian, English, and Polish.
 - AI Chat and AI Writer modes using the configured Mistral-compatible API.
 - Short in-process conversation context; `/newchat` clears it.
-- Daily request quotas: FREE 10, PLUS 100, PRO 300.
+- Per-user daily request quotas: FREE 20, PLUS 100, PRO 300. Each Telegram account has its own counter, reset daily in UTC.
 - Telegram Stars invoices (`XTR`) for PLUS (100 Stars) and PRO (250 Stars) digital AI service plans.
 - Server-side pre-checkout validation, successful-payment verification, duplicate-charge protection, and payment history.
 - 30-day plans are one-time purchases and do **not** auto-renew.
