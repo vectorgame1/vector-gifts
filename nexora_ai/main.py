@@ -56,7 +56,7 @@ BILLING_TEXT = {
         "paid": "✅ Оплата получена! Тариф {plan} активирован до {expires}.",
         "limit": "На сегодня лимит AI-запросов исчерпан. Выбери тариф с большим лимитом.",
         "support": "По вопросам платежей напиши: {support}",
-        "terms": "NEXORA AI предоставляет цифровые AI-функции. Оплата тарифов проводится внутри Telegram в Stars (XTR). PLUS и PRO действуют 30 дней с момента подтверждения платежа и не продлеваются автоматически. Для вопросов по оплате используй /paysupport. Запросы к AI могут обрабатываться сторонним AI-провайдером.",
+        "terms": "NEXORA AI предоставляет цифровые AI-функции. Оплата тарифов проводится внутри Telegram в Stars (XTR). PRO действует 30 дней с момента подтверждения платежа и не продлеваются автоматически. Для вопросов по оплате используй /paysupport. Запросы к AI могут обрабатываться сторонним AI-провайдером.",
         "chat_mode": "💬 Режим AI Chat включён. Напиши сообщение.",
         "writer_mode": "✍️ Режим AI Writer включён. Напиши, какой текст нужно создать или отредактировать.",
         "images_unavailable": "🖼 Для генерации отправь: /image описание картинки. Функция доступна PRO.",
@@ -72,7 +72,7 @@ BILLING_TEXT = {
         "paid": "✅ Аплата атрымана! Тарыф {plan} актыўны да {expires}.",
         "limit": "Дзённы ліміт AI-запытаў вычарпаны. Абяры іншы тарыф.",
         "support": "Пытанні па аплаце: {support}",
-        "terms": "NEXORA AI прадастаўляе лічбавыя AI-функцыі. Аплата праводзіцца ў Telegram Stars (XTR). PLUS і PRO дзейнічаюць 30 дзён і не падаўжаюцца аўтаматычна. Падтрымка: /paysupport.",
+        "terms": "NEXORA AI прадастаўляе лічбавыя AI-функцыі. Аплата праводзіцца ў Telegram Stars (XTR). PRO дзейнічае 30 дзён і не падаўжаюцца аўтаматычна. Падтрымка: /paysupport.",
         "chat_mode": "💬 Рэжым AI Chat уключаны. Напішы паведамленне.",
         "writer_mode": "✍️ Рэжым AI Writer уключаны. Напішы, які тэкст стварыць або адрэдагаваць.",
         "images_unavailable": "🖼 Генерацыя выяў пакуль не падключана.",
@@ -88,7 +88,7 @@ BILLING_TEXT = {
         "paid": "✅ Payment received! {plan} is active until {expires}.",
         "limit": "Your daily AI request limit is reached. Choose a plan with a higher limit.",
         "support": "For payment support, contact: {support}",
-        "terms": "NEXORA AI provides digital AI features. Plan payments are processed inside Telegram in Stars (XTR). PLUS and PRO last 30 days from confirmed payment and do not renew automatically. For payment issues use /paysupport. AI requests may be processed by a third-party AI provider.",
+        "terms": "NEXORA AI provides digital AI features. Plan payments are processed inside Telegram in Stars (XTR). PRO lasts 30 days from confirmed payment and do not renew automatically. For payment issues use /paysupport. AI requests may be processed by a third-party AI provider.",
         "chat_mode": "💬 AI Chat mode is on. Send a message.",
         "writer_mode": "✍️ AI Writer mode is on. Tell me what to write or edit.",
         "images_unavailable": "🖼 To generate an image, send: /image describe your image. Available in PRO.",
@@ -104,7 +104,7 @@ BILLING_TEXT = {
         "paid": "✅ Płatność otrzymana! Plan {plan} jest aktywny do {expires}.",
         "limit": "Dzienny limit zapytań AI został osiągnięty. Wybierz wyższy plan.",
         "support": "Pomoc dotycząca płatności: {support}",
-        "terms": "NEXORA AI udostępnia cyfrowe funkcje AI. Płatności są realizowane w Telegram Stars (XTR). PLUS i PRO działają przez 30 dni i nie odnawiają się automatycznie. Pomoc: /paysupport.",
+        "terms": "NEXORA AI udostępnia cyfrowe funkcje AI. Płatności są realizowane w Telegram Stars (XTR). PRO działa przez 30 dni i nie odnawiają się automatycznie. Pomoc: /paysupport.",
         "chat_mode": "💬 Włączono tryb AI Chat. Napisz wiadomość.",
         "writer_mode": "✍️ Włączono AI Writer. Napisz, jaki tekst utworzyć lub poprawić.",
         "images_unavailable": "🖼 Aby wygenerować obraz, wyślij: /image opisz obraz. Dostępne w PRO.",
@@ -341,7 +341,7 @@ async def consume_pro_feature(user_id: int, feature: str):
             return False, "free"
         plan, expiry_raw, usage_date, images_used, slides_used = row
         active = False
-        if plan in {"pro", "plus"}:
+        if plan == "pro":
             try:
                 expiry = datetime.fromisoformat(expiry_raw) if expiry_raw else None
                 active = bool(expiry and expiry > datetime.now(timezone.utc))
@@ -367,8 +367,9 @@ async def consume_pro_feature(user_id: int, feature: str):
         else:
             slides_used += 1
         await db.execute(
-            "UPDATE users SET daily_images=?, daily_slides=?, usage_date=? WHERE telegram_id=?",
-            (images_used, slides_used, today, user_id),
+            "UPDATE users SET daily_requests=CASE WHEN usage_date IS NULL OR usage_date!=? THEN 0 ELSE daily_requests END, "
+            "daily_images=?, daily_slides=?, usage_date=? WHERE telegram_id=?",
+            (today, images_used, slides_used, today, user_id),
         )
         await db.commit()
         return True, "pro"
