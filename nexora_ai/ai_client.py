@@ -1,8 +1,11 @@
 import asyncio
+import logging
 import os
 from collections import defaultdict, deque
 
 import aiohttp
+
+logger = logging.getLogger(__name__)
 
 # Cloudflare Workers AI, using its OpenAI-compatible Chat Completions endpoint.
 CLOUDFLARE_ACCOUNT_ID = os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip()
@@ -90,12 +93,42 @@ async def generate_reply(user_id: int, user_text: str, mode: str = "chat") -> st
                         raise RuntimeError(
                             f"Cloudflare Workers AI returned HTTP {response.status}: {body}"
                         )
+                    logger.info(
+                        "Cloudflare AI HTTP response: status=%s content_type=%s model=%s",
+                        response.status,
+                        response.headers.get("Content-Type", "unknown"),
+                        AI_MODEL,
+                    )
                     data = await response.json(content_type=None)
 
-            try:
-                candidate = data["choices"][0]["message"]["content"]
-            except (KeyError, IndexError, TypeError):
-                candidate = ""
+            # Log response shape only. Never log prompts, generated text, headers,
+            # account identifiers, or API credentials.
+            choices = data.get("choices") if isinstance(data, dict) else None
+            first_choice = choices[0] if isinstance(choices, list) and choices else None
+            message_data = (
+                first_choice.get("message")
+                if isinstance(first_choice, dict)
+                else None
+            )
+            raw_candidate = (
+                message_data.get("content")
+                if isinstance(message_data, dict)
+                else None
+            )
+            logger.info(
+                "Cloudflare AI response shape: top_level_keys=%s choices_type=%s "
+                "choices_count=%s first_choice_keys=%s message_keys=%s "
+                "content_type=%s content_length=%s finish_reason=%s",
+                sorted(data.keys()) if isinstance(data, dict) else type(data).__name__,
+                type(choices).__name__,
+                len(choices) if isinstance(choices, list) else None,
+                sorted(first_choice.keys()) if isinstance(first_choice, dict) else None,
+                sorted(message_data.keys()) if isinstance(message_data, dict) else None,
+                type(raw_candidate).__name__,
+                len(raw_candidate) if isinstance(raw_candidate, str) else None,
+                first_choice.get("finish_reason") if isinstance(first_choice, dict) else None,
+            )
+            candidate = raw_candidate if isinstance(raw_candidate, str) else ""
 
             if isinstance(candidate, str) and candidate.strip():
                 answer = candidate.strip()
