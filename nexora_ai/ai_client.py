@@ -52,13 +52,20 @@ async def generate_reply(user_id: int, user_text: str, mode: str = "chat") -> st
     selected_mode = mode if mode in MODE_PROMPTS else "chat"
     history = _histories[(user_id, selected_mode)]
     messages = [
-        {"role": "system", "content": BASE_PROMPT + "\n" + MODE_PROMPTS[selected_mode]}
+        {
+            "role": "system",
+            "content": (
+                BASE_PROMPT
+                + "\\n"
+                + MODE_PROMPTS[selected_mode]
+                + "\\nGive complete, useful answers. Finish every list and sentence. "
+                  "If the answer is long, organize it into clear sections."
+            ),
+        }
     ]
     messages.extend(history)
     messages.append({"role": "user", "content": user_text[:6000]})
 
-    # Bound a single slow model call. Retry only transient provider responses;
-    # do not repeat a request that has already timed out.
     timeout = aiohttp.ClientTimeout(total=45, connect=10, sock_read=38)
     url = (
         "https://api.cloudflare.com/client/v4/accounts/"
@@ -68,88 +75,101 @@ async def generate_reply(user_id: int, user_text: str, mode: str = "chat") -> st
         "Authorization": f"Bearer {CLOUDFLARE_API_TOKEN}",
         "Content-Type": "application/json",
     }
-    payload = {
-        "model": AI_MODEL,
-        "messages": messages,
-        "temperature": 0.7,
-        "max_tokens": 900,
-    }
 
-    answer = ""
-    for attempt in range(2):
-        try:
-            async with aiohttp.ClientSession(timeout=timeout) as session:
-                async with session.post(url, headers=headers, json=payload) as response:
-                    if response.status == 429 or response.status >= 500:
-                        body = (await response.text())[:500]
-                        if attempt == 0:
-                            await asyncio.sleep(0.8)
-                            continue
-                        raise RuntimeError(
-                            f"Cloudflare Workers AI returned HTTP {response.status}: {body}"
+    parts = []
+    max_continuations = 4
+    for part_number in range(max_continuations):
+        payload = {
+            "model": AI_MODEL,
+            "messages": messages,
+            "temperature": 0.7,
+            "max_tokens": 900,
+        }
+        data = None
+        for attempt in range(2):
+            try:
+                async with aiohttp.ClientSession(timeout=timeout) as session:
+                    async with session.post(url, headers=headers, json=payload) as response:
+                        if response.status == 429 or response.status >= 500:
+                            body = (await response.text())[:500]
+                            if attempt == 0:
+                                await asyncio.sleep(1.0)
+                                continue
+                            raise RuntimeError(
+                                f"Cloudflare Workers AI returned HTTP {response.status}: {body}"
+                            )
+                        if response.status >= 400:
+                            body = (await response.text())[:500]
+                            raise RuntimeError(
+                                f"Cloudflare Workers AI returned HTTP {response.status}: {body}"
+                            )
+                        logger.info(
+                            "Cloudflare AI HTTP response: status=%s content_type=%s model=%s part=%s",
+                            response.status,
+                            response.headers.get("Content-Type", "unknown"),
+                            AI_MODEL,
+                            part_number + 1,
                         )
-                    if response.status >= 400:
-                        body = (await response.text())[:500]
-                        raise RuntimeError(
-                            f"Cloudflare Workers AI returned HTTP {response.status}: {body}"
-                        )
-                    logger.info(
-                        "Cloudflare AI HTTP response: status=%s content_type=%s model=%s",
-                        response.status,
-                        response.headers.get("Content-Type", "unknown"),
-                        AI_MODEL,
-                    )
-                    data = await response.json(content_type=None)
-
-            # Log response shape only. Never log prompts, generated text, headers,
-            # account identifiers, or API credentials.
-            choices = data.get("choices") if isinstance(data, dict) else None
-            first_choice = choices[0] if isinstance(choices, list) and choices else None
-            message_data = (
-                first_choice.get("message")
-                if isinstance(first_choice, dict)
-                else None
-            )
-            raw_candidate = (
-                message_data.get("content")
-                if isinstance(message_data, dict)
-                else None
-            )
-            logger.info(
-                "Cloudflare AI response shape: top_level_keys=%s choices_type=%s "
-                "choices_count=%s first_choice_keys=%s message_keys=%s "
-                "content_type=%s content_length=%s finish_reason=%s",
-                sorted(data.keys()) if isinstance(data, dict) else type(data).__name__,
-                type(choices).__name__,
-                len(choices) if isinstance(choices, list) else None,
-                sorted(first_choice.keys()) if isinstance(first_choice, dict) else None,
-                sorted(message_data.keys()) if isinstance(message_data, dict) else None,
-                type(raw_candidate).__name__,
-                len(raw_candidate) if isinstance(raw_candidate, str) else None,
-                first_choice.get("finish_reason") if isinstance(first_choice, dict) else None,
-            )
-            candidate = raw_candidate if isinstance(raw_candidate, str) else ""
-
-            if isinstance(candidate, str) and candidate.strip():
-                answer = candidate.strip()
+                        data = await response.json(content_type=None)
                 break
+            except (asyncio.TimeoutError, aiohttp.ClientError) as exc:
+                if attempt == 0:
+                    await asyncio.sleep(0.8)
+                    continue
+                raise RuntimeError(
+                    "Cloudflare Workers AI request timed out or failed at the network layer"
+                ) from exc
 
-            if attempt == 0:
-                await asyncio.sleep(0.8)
-                continue
+        choices = data.get("choices") if isinstance(data, dict) else None
+        first_choice = choices[0] if isinstance(choices, list) and choices else None
+        message_data = (
+            first_choice.get("message") if isinstance(first_choice, dict) else None
+        )
+        candidate = (
+            message_data.get("content") if isinstance(message_data, dict) else None
+        )
+        finish_reason = (
+            first_choice.get("finish_reason") if isinstance(first_choice, dict) else None
+        )
+        logger.info(
+            "Cloudflare AI response shape: top_level_keys=%s choices_count=%s "
+            "message_keys=%s content_type=%s content_length=%s finish_reason=%s",
+            sorted(data.keys()) if isinstance(data, dict) else type(data).__name__,
+            len(choices) if isinstance(choices, list) else None,
+            sorted(message_data.keys()) if isinstance(message_data, dict) else None,
+            type(candidate).__name__,
+            len(candidate) if isinstance(candidate, str) else None,
+            finish_reason,
+        )
+
+        if not isinstance(candidate, str) or not candidate.strip():
             raise RuntimeError("Cloudflare Workers AI returned an empty response")
-        except (asyncio.TimeoutError, aiohttp.ClientError) as exc:
-            raise RuntimeError(
-                "Cloudflare Workers AI request timed out or failed at the network layer"
-            ) from exc
 
+        part = candidate.strip()
+        parts.append(part)
+        if finish_reason != "length":
+            break
+
+        # Ask the model to continue from its exact previous output. Keeping the
+        # partial assistant message in context avoids repeating the beginning.
+        messages.append({"role": "assistant", "content": part})
+        messages.append({
+            "role": "user",
+            "content": "Continue exactly where you stopped. Do not repeat previous text. "
+                       "Finish the current sentence/list and provide a complete answer.",
+        })
+    else:
+        raise RuntimeError(
+            "Cloudflare Workers AI repeatedly reached its output limit; refusing to send an incomplete answer"
+        )
+
+    answer = "\\n\\n".join(parts).strip()
     if not answer:
         raise RuntimeError("Cloudflare Workers AI returned an empty response")
 
     history.append({"role": "user", "content": user_text[:6000]})
     history.append({"role": "assistant", "content": answer})
     return answer
-
 
 async def analyze_image(image_bytes: bytes, mime_type: str, prompt: str) -> str:
     """Analyze a user-provided image with Cloudflare's vision-capable Qwen model."""
