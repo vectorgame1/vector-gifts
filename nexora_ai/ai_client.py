@@ -48,7 +48,7 @@ async def generate_reply(user_id: int, user_text: str, mode: str = "chat") -> st
     selected_mode = mode if mode in MODE_PROMPTS else "chat"
     history = _histories[(user_id, selected_mode)]
     messages = [
-        {"role": "system", "content": BASE_PROMPT + "\\n" + MODE_PROMPTS[selected_mode]}
+        {"role": "system", "content": BASE_PROMPT + "\n" + MODE_PROMPTS[selected_mode]}
     ]
     messages.extend(history)
     messages.append({"role": "user", "content": user_text[:6000]})
