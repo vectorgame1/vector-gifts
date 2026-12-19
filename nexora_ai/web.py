@@ -1,5 +1,6 @@
 import logging
 import os
+from urllib.parse import urlsplit
 
 from aiohttp import web
 from aiogram import Bot
@@ -22,10 +23,27 @@ async def on_startup(bot: Bot) -> None:
     if not PUBLIC_URL:
         raise RuntimeError("RENDER_EXTERNAL_URL is missing.")
     await init_db()
+
+    # Identify the configured bot without ever logging its token.
+    me = await bot.get_me()
+    log.info("Telegram token belongs to bot username=@%s id=%s", me.username, me.id)
+
+    target_url = f"{PUBLIC_URL}{WEBHOOK_PATH}"
     await bot.set_webhook(
-        f"{PUBLIC_URL}{WEBHOOK_PATH}",
+        target_url,
         secret_token=WEBHOOK_SECRET or None,
         drop_pending_updates=True,
+    )
+
+    # Verify Telegram's stored webhook configuration; never print credentials.
+    info = await bot.get_webhook_info()
+    parsed = urlsplit(info.url) if info.url else None
+    safe_target = f"{parsed.scheme}://{parsed.netloc}{parsed.path}" if parsed else "(empty)"
+    log.info(
+        "Telegram webhook verified: url=%s pending_updates=%s last_error=%s",
+        safe_target,
+        info.pending_update_count,
+        info.last_error_message or "(none)",
     )
     log.info("NEXORA AI webhook configured")
 
