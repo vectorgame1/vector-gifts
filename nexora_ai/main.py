@@ -453,10 +453,10 @@ async def terms_command(message: Message):
 
 
 RULES_TEXT = {
-    "ru": "<b>Правила NEXORA AI</b>\\n\\n1. Используй бота законно и уважительно.\\n2. Не отправляй пароли, коды подтверждения, платёжные данные и другую личную информацию.\\n3. Не используй сервис для травли, обмана, угроз или создания опасного контента.\\n4. Проверяй ответы ИИ: он может ошибаться.\\n5. Не загружай материалы, на использование которых у тебя нет прав.\\n6. Не пытайся перегружать сервис или обходить ограничения.\\n7. Доступность функций и лимиты могут меняться.",
-    "be": "<b>Правілы NEXORA AI</b>\\n\\n1. Карыстайся ботам законна і паважліва.\\n2. Не дасылай паролі, коды пацвярджэння і асабістыя даныя.\\n3. Не выкарыстоўвай сэрвіс для здзекаў, падману, пагроз або небяспечнага кантэнту.\\n4. Правярай адказы ІІ — ён можа памыляцца.\\n5. Не загружай матэрыялы, на выкарыстанне якіх не маеш правоў.\\n6. Не перагружай сэрвіс і не абыходзь абмежаванні.\\n7. Функцыі і ліміты могуць змяняцца.",
-    "en": "<b>NEXORA AI Rules</b>\\n\\n1. Use the bot lawfully and respectfully.\\n2. Do not send passwords, verification codes, payment details, or other sensitive personal data.\\n3. Do not use the service for harassment, deception, threats, or dangerous content.\\n4. Check AI responses; they may be wrong.\\n5. Do not upload material you do not have rights to use.\\n6. Do not overload the service or bypass limits.\\n7. Features and limits may change.",
-    "pl": "<b>Zasady NEXORA AI</b>\\n\\n1. Korzystaj z bota zgodnie z prawem i z szacunkiem.\\n2. Nie wysyłaj haseł, kodów weryfikacyjnych, danych płatniczych ani innych danych osobowych.\\n3. Nie używaj usługi do nękania, oszustw, gróźb ani niebezpiecznych treści.\\n4. Weryfikuj odpowiedzi AI — mogą zawierać błędy.\\n5. Nie przesyłaj materiałów, do których nie masz praw.\\n6. Nie przeciążaj usługi i nie omijaj limitów.\\n7. Funkcje i limity mogą się zmieniać."
+    "ru": "<b>Правила NEXORA AI</b>\n\n1. Используй бота законно и уважительно.\n2. Не отправляй пароли, коды подтверждения, платёжные данные и другую личную информацию.\n3. Не используй сервис для травли, обмана, угроз или создания опасного контента.\n4. Проверяй ответы ИИ: он может ошибаться.\n5. Не загружай материалы, на использование которых у тебя нет прав.\n6. Не пытайся перегружать сервис или обходить ограничения.\n7. Доступность функций и лимиты могут меняться.",
+    "be": "<b>Правілы NEXORA AI</b>\n\n1. Карыстайся ботам законна і паважліва.\n2. Не дасылай паролі, коды пацвярджэння і асабістыя даныя.\n3. Не выкарыстоўвай сэрвіс для здзекаў, падману, пагроз або небяспечнага кантэнту.\n4. Правярай адказы ІІ — ён можа памыляцца.\n5. Не загружай матэрыялы, на выкарыстанне якіх не маеш правоў.\n6. Не перагружай сэрвіс і не абыходзь абмежаванні.\n7. Функцыі і ліміты могуць змяняцца.",
+    "en": "<b>NEXORA AI Rules</b>\n\n1. Use the bot lawfully and respectfully.\n2. Do not send passwords, verification codes, payment details, or other sensitive personal data.\n3. Do not use the service for harassment, deception, threats, or dangerous content.\n4. Check AI responses; they may be wrong.\n5. Do not upload material you do not have rights to use.\n6. Do not overload the service or bypass limits.\n7. Features and limits may change.",
+    "pl": "<b>Zasady NEXORA AI</b>\n\n1. Korzystaj z bota zgodnie z prawem i z szacunkiem.\n2. Nie wysyłaj haseł, kodów weryfikacyjnych, danych płatniczych ani innych danych osobowych.\n3. Nie używaj usługi do nękania, oszustw, gróźb ani niebezpiecznych treści.\n4. Weryfikuj odpowiedzi AI — mogą zawierać błędy.\n5. Nie przesyłaj materiałów, do których nie masz praw.\n6. Nie przeciążaj usługi i nie omijaj limitów.\n7. Funkcje i limity mogą się zmieniać."
 }
 
 
@@ -469,12 +469,12 @@ async def rules_command(message: Message):
 @dp.message(Command("support"))
 async def support_command(message: Message):
     lang = await get_language(message.from_user.id)
-    contact = f"@{SUPPORT_USERNAME}" if SUPPORT_USERNAME else "ответь на это сообщение с описанием проблемы"
+    contact = f"@{SUPPORT_USERNAME}" if SUPPORT_USERNAME else "контакт поддержки пока не настроен. Для вопросов по оплате используй /paysupport."
     labels = {
-        "ru": f"<b>Поддержка NEXORA AI</b>\\n\\nОпиши, что пытался сделать, что произошло и какой текст ошибки появился. Не присылай пароли, коды подтверждения или платёжные данные.\\n\\nКонтакт: {contact}",
-        "be": f"<b>Падтрымка NEXORA AI</b>\\n\\nАпішы, што ты рабіў і якая памылка з'явілася. Не дасылай паролі і асабістыя даныя.\\n\\nКантакт: {contact}",
-        "en": f"<b>NEXORA AI Support</b>\\n\\nDescribe what you tried to do and the error you received. Do not send passwords or payment details.\\n\\nContact: {contact}",
-        "pl": f"<b>Pomoc NEXORA AI</b>\\n\\nOpisz, co próbowałeś zrobić i jaki błąd się pojawił. Nie wysyłaj haseł ani danych płatniczych.\\n\\nKontakt: {contact}",
+        "ru": f"<b>Поддержка NEXORA AI</b>\n\nОпиши, что пытался сделать, что произошло и какой текст ошибки появился. Не присылай пароли, коды подтверждения или платёжные данные.\n\n{contact}",
+        "be": f"<b>Падтрымка NEXORA AI</b>\n\nАпішы, што ты рабіў і якая памылка з'явілася. Не дасылай паролі і асабістыя даныя.\n\n{contact}",
+        "en": f"<b>NEXORA AI Support</b>\n\nDescribe what you tried to do and the error you received. Do not send passwords or payment details.\n\n{contact}",
+        "pl": f"<b>Pomoc NEXORA AI</b>\n\nOpisz, co próbowałeś zrobić i jaki błąd się pojawił. Nie wysyłaj haseł ani danych płatniczych.\n\n{contact}",
     }
     await message.answer(labels.get(lang, labels["ru"]), parse_mode="HTML")
 
@@ -668,7 +668,7 @@ async def reply_menu_action(message: Message):
             await db.commit()
         await message.answer(tr(lang, "writer_mode"), reply_markup=main_keyboard(lang))
     elif text == t["images"]:
-        await message.answer("🖼 Чтобы создать изображение, отправь команду:\\n/image описание картинки", reply_markup=main_keyboard(lang))
+        await message.answer("🖼 Чтобы создать изображение, отправь команду:\n/image описание картинки", reply_markup=main_keyboard(lang))
     elif text == "Slides":
         await message.answer("📊 Для презентации отправь: /slides тема презентации. Функция доступна PRO.", reply_markup=main_keyboard(lang))
     elif text == t["profile"]:
@@ -945,9 +945,9 @@ async def audio_handler(message: Message, bot: Bot):
         try:
             answer = await generate_reply(
                 message.from_user.id,
-                "Пользователь прислал аудиозапись. Вот её расшифровка:\\n"
+                "Пользователь прислал аудиозапись. Вот её расшифровка:\n"
                 + transcript
-                + "\\n\\nЕсли это вопрос или задание — ответь на него. "
+                + "\n\nЕсли это вопрос или задание — ответь на него. "
                   "Если это лекция или объяснение — сделай краткий пересказ "
                   "и выдели главные мысли. Отвечай на языке записи.",
                 mode="chat",
