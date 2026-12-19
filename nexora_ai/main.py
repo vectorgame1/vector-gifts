@@ -294,6 +294,9 @@ async def consume_request(user_id: int):
             (user_id,),
         )
         row = await cursor.fetchone()
+        if user_id in ADMIN_IDS:
+            await db.commit()
+            return True, "admin", 0, 0
         if not row:
             await db.rollback()
             return False, "free", 0, PLAN_LIMITS["free"]
@@ -336,6 +339,9 @@ async def consume_pro_feature(user_id: int, feature: str):
             (user_id,),
         )
         row = await cursor.fetchone()
+        if user_id in ADMIN_IDS:
+            await db.commit()
+            return True, "admin"
         if not row:
             await db.rollback()
             return False, "free"
