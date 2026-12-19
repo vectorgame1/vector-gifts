@@ -115,6 +115,32 @@ def tr(lang: str, key: str, **kwargs) -> str:
     return template.format(**kwargs)
 
 
+def split_telegram_text(text: str, limit: int = 3900) -> list[str]:
+    """Split long plain-text answers into Telegram-safe messages."""
+    text = (text or "").strip()
+    chunks = []
+    while len(text) > limit:
+        cut = text.rfind("\\n", 0, limit)
+        if cut < limit // 2:
+            cut = text.rfind(" ", 0, limit)
+        if cut < limit // 2:
+            cut = limit
+        chunks.append(text[:cut].strip())
+        text = text[cut:].strip()
+    if text:
+        chunks.append(text)
+    return chunks
+
+
+async def deliver_long_answer(message: Message, waiting: Message, text: str) -> None:
+    chunks = split_telegram_text(text)
+    if not chunks:
+        raise RuntimeError("AI returned an empty answer")
+    await waiting.edit_text(chunks[0])
+    for chunk in chunks[1:]:
+        await message.answer(chunk)
+
+
 def main_keyboard(lang: str) -> InlineKeyboardMarkup:
     t = TEXTS[lang]
     kb = InlineKeyboardBuilder()
@@ -607,7 +633,7 @@ async def photo_handler(message: Message, bot: Bot):
             "изображение и помоги с вопросом по нему."
         )
         answer = await analyze_image(image_bytes, "image/jpeg", prompt)
-        await waiting.edit_text(answer[:3900])
+        await deliver_long_answer(message, waiting, answer)
     except Exception:
         log.exception("Image analysis failed")
         await waiting.edit_text("Не получилось разобрать фото. Попробуй отправить более чёткое изображение.")
@@ -650,7 +676,7 @@ async def audio_handler(message: Message, bot: Bot):
         except Exception:
             log.exception("Audio follow-up answer failed; returning transcript")
             result = "📝 Расшифровка:\n" + transcript
-        await waiting.edit_text(result[:3900])
+        await deliver_long_answer(message, waiting, result)
     except Exception:
         log.exception("Audio transcription failed")
         await waiting.edit_text("Не получилось распознать аудио. Попробуй отправить запись ещё раз.")
@@ -679,7 +705,7 @@ async def chat_fallback(message: Message):
     waiting = await message.answer("⏳")
     try:
         answer = await generate_reply(message.from_user.id, message.text, mode=mode)
-        await waiting.edit_text(answer)
+        await deliver_long_answer(message, waiting, answer)
     except AIConfigurationError:
         await waiting.edit_text(tr(lang, "ai_off"))
     except Exception:
