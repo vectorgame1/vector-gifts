@@ -173,6 +173,23 @@ def main_keyboard(lang: str) -> ReplyKeyboardMarkup:
     )
 
 
+def settings_keyboard(mode: str, lang: str = "ru") -> InlineKeyboardMarkup:
+    labels = {
+        "ru": ("💬 AI Chat", "✍️ AI Writer", "🌐 Язык", "🧹 Очистить историю"),
+        "be": ("💬 AI Chat", "✍️ AI Writer", "🌐 Мова", "🧹 Ачысціць гісторыю"),
+        "en": ("💬 AI Chat", "✍️ AI Writer", "🌐 Language", "🧹 Clear history"),
+        "pl": ("💬 AI Chat", "✍️ AI Writer", "🌐 Język", "🧹 Wyczyść historię"),
+    }
+    chat, writer, language, clear = labels.get(lang, labels["ru"])
+    kb = InlineKeyboardBuilder()
+    kb.button(text=("✅ " if mode == "chat" else "") + chat, callback_data="settings:mode:chat")
+    kb.button(text=("✅ " if mode == "writer" else "") + writer, callback_data="settings:mode:writer")
+    kb.button(text=language, callback_data="menu:language")
+    kb.button(text=clear, callback_data="settings:clear")
+    kb.adjust(2, 1, 1)
+    return kb.as_markup()
+
+
 def language_keyboard() -> InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
     for code, label in LANGUAGES.items():
@@ -196,7 +213,9 @@ def plans_keyboard(lang: str) -> InlineKeyboardMarkup:
 
 
 async def init_db() -> None:
-    async with aiosqlite.connect(DB_PATH) as db:
+    async with aiosqlite.connect(DB_PATH, timeout=15) as db:
+        await db.execute("PRAGMA journal_mode=WAL")
+        await db.execute("PRAGMA busy_timeout=15000")
         await db.execute("""
             CREATE TABLE IF NOT EXISTS users (
                 telegram_id INTEGER PRIMARY KEY,
@@ -265,7 +284,7 @@ async def init_db() -> None:
 
 
 async def save_user(user, language: str | None = None) -> str:
-    async with aiosqlite.connect(DB_PATH) as db:
+    async with aiosqlite.connect(DB_PATH, timeout=15) as db:
         cursor = await db.execute(
             "SELECT language FROM users WHERE telegram_id = ?", (user.id,)
         )
@@ -285,7 +304,7 @@ async def save_user(user, language: str | None = None) -> str:
 
 
 async def get_user(user_id: int):
-    async with aiosqlite.connect(DB_PATH) as db:
+    async with aiosqlite.connect(DB_PATH, timeout=15) as db:
         db.row_factory = aiosqlite.Row
         cursor = await db.execute("SELECT * FROM users WHERE telegram_id = ?", (user_id,))
         return await cursor.fetchone()
@@ -305,7 +324,7 @@ async def get_active_plan(row) -> tuple[str, str]:
         except ValueError:
             expiry = None
         if expiry is None or expiry <= datetime.now(timezone.utc):
-            async with aiosqlite.connect(DB_PATH) as db:
+            async with aiosqlite.connect(DB_PATH, timeout=15) as db:
                 await db.execute(
                     "UPDATE users SET plan='free', plan_expires_at=NULL WHERE telegram_id=?",
                     (row["telegram_id"],),
@@ -359,7 +378,7 @@ async def refund_request(user_id: int) -> None:
     if user_id in ADMIN_IDS:
         return
     today = datetime.now(timezone.utc).date().isoformat()
-    async with aiosqlite.connect(DB_PATH) as db:
+    async with aiosqlite.connect(DB_PATH, timeout=15) as db:
         await db.execute(
             "UPDATE users SET daily_requests=MAX(0, daily_requests-1) "
             "WHERE telegram_id=? AND usage_date=?",
@@ -370,7 +389,7 @@ async def refund_request(user_id: int) -> None:
 
 async def consume_request(user_id: int):
     today = datetime.now(timezone.utc).date().isoformat()
-    async with aiosqlite.connect(DB_PATH) as db:
+    async with aiosqlite.connect(DB_PATH, timeout=15) as db:
         await db.execute("BEGIN IMMEDIATE")
         cursor = await db.execute(
             "SELECT plan, plan_expires_at, daily_requests, usage_date FROM users WHERE telegram_id=?",
@@ -414,7 +433,7 @@ async def consume_pro_feature(user_id: int, feature: str):
     if feature not in {"images", "slides"}:
         return False, "unknown"
     today = datetime.now(timezone.utc).date().isoformat()
-    async with aiosqlite.connect(DB_PATH) as db:
+    async with aiosqlite.connect(DB_PATH, timeout=15) as db:
         await db.execute("BEGIN IMMEDIATE")
         cursor = await db.execute(
             "SELECT plan, plan_expires_at, usage_date, daily_images, daily_slides "
@@ -482,7 +501,7 @@ async def refund_pro_feature(user_id: int, feature: str) -> None:
         return
     today = datetime.now(timezone.utc).date().isoformat()
     column = "daily_images" if feature == "images" else "daily_slides"
-    async with aiosqlite.connect(DB_PATH) as db:
+    async with aiosqlite.connect(DB_PATH, timeout=15) as db:
         await db.execute(
             f"UPDATE users SET {column}=MAX(0, {column}-1) "
             "WHERE telegram_id=? AND usage_date=?",
@@ -498,7 +517,7 @@ async def create_invoice(bot: Bot, user_id: int, plan: str, lang: str):
     if price <= 0:
         return False
     payload = f"nexora:{plan}:{user_id}:{secrets.token_hex(8)}"
-    async with aiosqlite.connect(DB_PATH) as db:
+    async with aiosqlite.connect(DB_PATH, timeout=15) as db:
         await db.execute(
             "INSERT INTO payment_orders(payload, telegram_id, plan, amount, currency) VALUES (?, ?, ?, ?, ?)",
             (payload, user_id, plan, price, CURRENCY),
@@ -516,7 +535,7 @@ async def create_invoice(bot: Bot, user_id: int, plan: str, lang: str):
         )
         return True
     except Exception:
-        async with aiosqlite.connect(DB_PATH) as db:
+        async with aiosqlite.connect(DB_PATH, timeout=15) as db:
             await db.execute("DELETE FROM payment_orders WHERE payload=? AND status='pending'", (payload,))
             await db.commit()
         raise
@@ -605,12 +624,80 @@ async def miniapp_verification_complete(message: Message):
 async def help_command(message: Message):
     lang = await get_language(message.from_user.id)
     help_texts = {
-        "ru": "<b>Команды NEXORA AI</b>\n/start — открыть главное меню\n/help — список команд\n/newchat — начать новый диалог\n/language — сменить язык\n/image описание — создать изображение\n/slides тема — создать презентацию\n/rules — правила использования\n/support — поддержка\n/privacy — данные и конфиденциальность\n\nТакже можно просто отправить вопрос или текст.",
-        "be": "<b>Каманды NEXORA AI</b>\n/start — галоўнае меню\n/help — спіс каманд\n/newchat — пачаць новы дыялог\n/language — змяніць мову\n/image апісанне — стварыць выяву\n/slides тэма — стварыць прэзентацыю\n/rules — правілы\n/support — падтрымка\n/privacy — даныя і прыватнасць\n\nМожна проста даслаць пытанне або тэкст.",
-        "en": "<b>NEXORA AI commands</b>\n/start — open the main menu\n/help — show commands\n/newchat — start a new conversation\n/language — change language\n/image description — create an image\n/slides topic — create a presentation\n/rules — usage rules\n/support — support\n/privacy — data and privacy\n\nYou can also just send a question or text.",
-        "pl": "<b>Polecenia NEXORA AI</b>\n/start — otwórz menu główne\n/help — lista poleceń\n/newchat — rozpocznij nową rozmowę\n/language — zmień język\n/image opis — utwórz obraz\n/slides temat — utwórz prezentację\n/rules — zasady\n/support — pomoc\n/privacy — dane i prywatność\n\nMożesz też po prostu wysłać pytanie lub tekst.",
+        "ru": "<b>Команды NEXORA AI</b>\n/start — открыть главное меню\n/help — список команд\n/newchat — начать новый диалог\n/language — сменить язык\n/image описание — создать изображение\n/slides тема — создать презентацию\n/rules — правила использования\n/support — поддержка\n/privacy — данные и конфиденциальность\n/settings — настройки\n\nТакже можно просто отправить вопрос или текст.",
+        "be": "<b>Каманды NEXORA AI</b>\n/start — галоўнае меню\n/help — спіс каманд\n/newchat — пачаць новы дыялог\n/language — змяніць мову\n/image апісанне — стварыць выяву\n/slides тэма — стварыць прэзентацыю\n/rules — правілы\n/support — падтрымка\n/privacy — даныя і прыватнасць\n/settings — налады\n\nМожна проста даслаць пытанне або тэкст.",
+        "en": "<b>NEXORA AI commands</b>\n/start — open the main menu\n/help — show commands\n/newchat — start a new conversation\n/language — change language\n/image description — create an image\n/slides topic — create a presentation\n/rules — usage rules\n/support — support\n/privacy — data and privacy\n/settings — preferences\n\nYou can also just send a question or text.",
+        "pl": "<b>Polecenia NEXORA AI</b>\n/start — otwórz menu główne\n/help — lista poleceń\n/newchat — rozpocznij nową rozmowę\n/language — zmień język\n/image opis — utwórz obraz\n/slides temat — utwórz prezentację\n/rules — zasady\n/support — pomoc\n/privacy — dane i prywatność\n/settings — ustawienia\n\nMożesz też po prostu wysłać pytanie lub tekst.",
     }
     await message.answer(help_texts.get(lang, help_texts["ru"]), parse_mode="HTML")
+
+
+@dp.message(Command("settings"))
+async def settings_command(message: Message):
+    lang = await save_user(message.from_user)
+    row = await get_user(message.from_user.id)
+    mode = row["ai_mode"] if row and row["ai_mode"] in {"chat", "writer"} else "chat"
+    labels = {
+        "ru": ("⚙️ <b>Настройки NEXORA</b>", "Текущий режим:"),
+        "be": ("⚙️ <b>Налады NEXORA</b>", "Бягучы рэжым:"),
+        "en": ("⚙️ <b>NEXORA settings</b>", "Current mode:"),
+        "pl": ("⚙️ <b>Ustawienia NEXORA</b>", "Aktualny tryb:"),
+    }
+    title, current = labels.get(lang, labels["ru"])
+    mode_label = "AI Writer" if mode == "writer" else "AI Chat"
+    await message.answer(
+        f"{title}\\n{current} <b>{mode_label}</b>",
+        reply_markup=settings_keyboard(mode, lang),
+        parse_mode="HTML",
+    )
+
+
+@dp.callback_query(F.data.startswith("settings:"))
+async def settings_action(callback: CallbackQuery):
+    parts = callback.data.split(":")
+    action = parts[1] if len(parts) > 1 else ""
+    lang = await get_language(callback.from_user.id)
+
+    if action == "mode" and len(parts) == 3 and parts[2] in {"chat", "writer"}:
+        mode = parts[2]
+        async with aiosqlite.connect(DB_PATH, timeout=15) as db:
+            await db.execute(
+                "UPDATE users SET ai_mode=? WHERE telegram_id=?",
+                (mode, callback.from_user.id),
+            )
+            await db.commit()
+        row = await get_user(callback.from_user.id)
+        await callback.message.edit_reply_markup(
+            reply_markup=settings_keyboard(row["ai_mode"] if row else mode, lang)
+        )
+        await callback.answer("Режим изменён" if lang == "ru" else "Mode updated")
+        await callback.message.answer(tr(lang, "chat_mode" if mode == "chat" else "writer_mode"))
+        return
+
+    if action == "clear" and len(parts) == 3 and parts[2] == "confirm":
+        await clear_history(callback.from_user.id)
+        await callback.message.edit_text("🧹 История диалогов очищена.")
+        await callback.answer()
+        return
+
+    if action == "clear" and len(parts) == 3 and parts[2] == "cancel":
+        await callback.message.edit_text("Очистка отменена.")
+        await callback.answer()
+        return
+
+    if action == "clear":
+        kb = InlineKeyboardBuilder()
+        kb.button(text="Да, очистить", callback_data="settings:clear:confirm")
+        kb.button(text="Отмена", callback_data="settings:clear:cancel")
+        kb.adjust(2)
+        await callback.message.answer(
+            "Очистить сохранённую историю диалогов? Это действие нельзя отменить.",
+            reply_markup=kb.as_markup(),
+        )
+        await callback.answer()
+        return
+
+    await callback.answer("Неизвестное действие", show_alert=True)
 
 
 @dp.message(Command("language"))
@@ -634,7 +721,7 @@ async def admin_stats_command(message: Message):
         return
 
     today = datetime.now(timezone.utc).date().isoformat()
-    async with aiosqlite.connect(DB_PATH) as db:
+    async with aiosqlite.connect(DB_PATH, timeout=15) as db:
         cursor = await db.execute(
             "SELECT COUNT(*), SUM(CASE WHEN usage_date=? AND daily_requests>0 THEN 1 ELSE 0 END), "
             "SUM(CASE WHEN plan='plus' AND plan_expires_at>? THEN 1 ELSE 0 END), "
@@ -690,38 +777,38 @@ async def privacy_command(message: Message):
     lang = await get_language(message.from_user.id)
     privacy_texts = {
         "ru": (
-            "<b>Данные и конфиденциальность</b>\\n\\n"
+            "<b>Данные и конфиденциальность</b>\n\n"
             "NEXORA сохраняет Telegram ID, имя пользователя (если указано), выбранный язык, "
             "настройки тарифа и техническую историю последних сообщений для работы контекста. "
-            "История хранится в базе данных бота; команда /newchat удаляет сохранённый контекст диалогов.\\n\\n"
+            "История хранится в базе данных бота; команда /newchat удаляет сохранённый контекст диалогов.\n\n"
             "Текст запросов, изображения и аудио могут передаваться подключённым AI-провайдерам "
             "для выполнения запроса. Не отправляй пароли, коды подтверждения, платёжные данные "
-            "или другую конфиденциальную информацию.\\n\\n"
+            "или другую конфиденциальную информацию.\n\n"
             "Платёжные записи содержат идентификаторы операций, сумму и валюту для учёта и поддержки. "
             "По вопросам данных обратись через /support."
         ),
         "be": (
-            "<b>Даныя і прыватнасць</b>\\n\\n"
+            "<b>Даныя і прыватнасць</b>\n\n"
             "NEXORA захоўвае Telegram ID, імя карыстальніка (калі ёсць), мову, звесткі пра тарыф "
-            "і апошнія паведамленні для кантэксту. Каманда /newchat выдаляе захаваны кантэкст дыялогаў.\\n\\n"
+            "і апошнія паведамленні для кантэксту. Каманда /newchat выдаляе захаваны кантэкст дыялогаў.\n\n"
             "Тэкст, выявы і аўдыё могуць перадавацца AI-правайдарам для апрацоўкі. Не дасылай паролі, "
             "коды пацвярджэння або плацежныя даныя. Па пытаннях даных: /support."
         ),
         "en": (
-            "<b>Data and privacy</b>\\n\\n"
+            "<b>Data and privacy</b>\n\n"
             "NEXORA stores your Telegram ID, optional username, selected language, plan information, "
-            "and recent conversation messages to provide context. /newchat deletes saved conversation context.\\n\\n"
+            "and recent conversation messages to provide context. /newchat deletes saved conversation context.\n\n"
             "Your prompts, images, and audio may be sent to connected AI providers to process your request. "
-            "Do not send passwords, verification codes, payment details, or other sensitive information.\\n\\n"
+            "Do not send passwords, verification codes, payment details, or other sensitive information.\n\n"
             "Payment records include transaction identifiers, amount, and currency for accounting and support. "
             "Contact /support with data questions."
         ),
         "pl": (
-            "<b>Dane i prywatność</b>\\n\\n"
+            "<b>Dane i prywatność</b>\n\n"
             "NEXORA przechowuje identyfikator Telegram, opcjonalną nazwę użytkownika, wybrany język, "
-            "informacje o planie i ostatnie wiadomości potrzebne do zachowania kontekstu. /newchat usuwa zapisany kontekst rozmów.\\n\\n"
+            "informacje o planie i ostatnie wiadomości potrzebne do zachowania kontekstu. /newchat usuwa zapisany kontekst rozmów.\n\n"
             "Wiadomości, obrazy i audio mogą być przekazywane dostawcom AI w celu realizacji żądania. "
-            "Nie wysyłaj haseł, kodów weryfikacyjnych ani danych płatniczych.\\n\\n"
+            "Nie wysyłaj haseł, kodów weryfikacyjnych ani danych płatniczych.\n\n"
             "Dane płatności obejmują identyfikatory transakcji, kwotę i walutę. W sprawach danych użyj /support."
         ),
     }
@@ -781,7 +868,7 @@ async def buy_plan(callback: CallbackQuery, bot: Bot):
 
 @dp.pre_checkout_query()
 async def process_pre_checkout(query: PreCheckoutQuery):
-    async with aiosqlite.connect(DB_PATH) as db:
+    async with aiosqlite.connect(DB_PATH, timeout=15) as db:
         cursor = await db.execute(
             """SELECT telegram_id, plan, amount, currency, status
                FROM payment_orders WHERE payload=?""",
@@ -810,7 +897,7 @@ async def successful_payment(message: Message):
     charge_id = payment.telegram_payment_charge_id
     payload = payment.invoice_payload
     now = datetime.now(timezone.utc)
-    async with aiosqlite.connect(DB_PATH) as db:
+    async with aiosqlite.connect(DB_PATH, timeout=15) as db:
         await db.execute("BEGIN IMMEDIATE")
         cursor = await db.execute(
             """SELECT telegram_id, plan, amount, currency, status
@@ -893,12 +980,12 @@ async def menu_action(callback: CallbackQuery):
             parse_mode="HTML",
         )
     elif action == "chat":
-        async with aiosqlite.connect(DB_PATH) as db:
+        async with aiosqlite.connect(DB_PATH, timeout=15) as db:
             await db.execute("UPDATE users SET ai_mode='chat' WHERE telegram_id=?", (callback.from_user.id,))
             await db.commit()
         await callback.message.answer(tr(lang, "chat_mode"))
     elif action == "writer":
-        async with aiosqlite.connect(DB_PATH) as db:
+        async with aiosqlite.connect(DB_PATH, timeout=15) as db:
             await db.execute("UPDATE users SET ai_mode='writer' WHERE telegram_id=?", (callback.from_user.id,))
             await db.commit()
         await callback.message.answer(tr(lang, "writer_mode"))
@@ -928,12 +1015,12 @@ async def reply_menu_action(message: Message):
     text = message.text.strip()
 
     if text == t["chat"]:
-        async with aiosqlite.connect(DB_PATH) as db:
+        async with aiosqlite.connect(DB_PATH, timeout=15) as db:
             await db.execute("UPDATE users SET ai_mode='chat' WHERE telegram_id=?", (message.from_user.id,))
             await db.commit()
         await message.answer(tr(lang, "chat_mode"), reply_markup=main_keyboard(lang))
     elif text == t["writer"]:
-        async with aiosqlite.connect(DB_PATH) as db:
+        async with aiosqlite.connect(DB_PATH, timeout=15) as db:
             await db.execute("UPDATE users SET ai_mode='writer' WHERE telegram_id=?", (message.from_user.id,))
             await db.commit()
         await message.answer(tr(lang, "writer_mode"), reply_markup=main_keyboard(lang))
