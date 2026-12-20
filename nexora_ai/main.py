@@ -30,7 +30,7 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 from config import (
     BOT_TOKEN, DB_PATH, ADMIN_IDS,
-    PRO_PRICE_STARS, SUPPORT_USERNAME,
+    PLUS_PRICE_STARS, PRO_PRICE_STARS, SUPPORT_USERNAME,
 )
 from i18n import LANGUAGES, TEXTS, detect_language
 from verification import VerificationMiddleware, verification_enabled, is_user_verified, verification_keyboard, verification_prompt
@@ -48,7 +48,10 @@ if verification_enabled():
 
 PLAN_LIMITS = {"free": 20, "plus": 100, "pro": 300}
 PLAN_LABELS = {"free": "FREE", "plus": "PLUS", "pro": "PRO"}
+PLAN_PRICES = {"plus": PLUS_PRICE_STARS, "pro": PRO_PRICE_STARS}
+PLAN_RANK = {"free": 0, "plus": 1, "pro": 2}
 FREE_DAILY_IMAGES = 2
+PLUS_DAILY_IMAGES = 3
 PRO_DAILY_IMAGES = 5
 PRO_DAILY_SLIDES = 3
 PLAN_DAYS = 30
@@ -56,7 +59,7 @@ CURRENCY = "XTR"
 
 BILLING_TEXT = {
     "ru": {
-        "plans": "💎 <b>NEXORA PREMIUM</b>\n\nFREE — 20 AI-запросов в день.\nPRO — 300 AI-запросов в день + изображения и презентации.\n\nPRO действует 30 дней, без автопродления.",
+        "plans": "💎 <b>NEXORA PREMIUM</b>\n\nFREE — 20 AI-запросов/день · 2 изображения/день.\nPLUS — 75 ⭐ / 30 дней · 100 AI-запросов/день · 3 изображения/день.\nPRO — 150 ⭐ / 30 дней · 300 AI-запросов/день · 5 изображений/день · презентации PowerPoint.\n\nТарифы не продлеваются автоматически.",
         "profile": "👤 <b>Твой профиль</b>\nID: <code>{user_id}</code>\nТариф: <b>{plan}</b>\nИспользовано сегодня: {used}/{limit}\nДействует до: {expires}",
         "buy": "Оплатить {plan} за {price} ⭐",
         "unavailable": "Покупка этого тарифа пока не настроена.",
@@ -72,7 +75,7 @@ BILLING_TEXT = {
         "checkout_error": "Не удалось подтвердить заказ. Попробуй создать новый счёт.",
     },
     "be": {
-        "plans": "💎 <b>NEXORA PREMIUM</b>\n\nFREE — 20 AI-запытаў у дзень.\nPRO — 300 запытаў у дзень + выявы і прэзентацыі.\n\nPRO дзейнічае 30 дзён без аўтападаўжэння.",
+        "plans": "💎 <b>NEXORA PREMIUM</b>\n\nFREE — 20 запытаў/дзень · 2 выявы/дзень.\nPLUS — 75 ⭐ / 30 дзён · 100 запытаў/дзень · 3 выявы/дзень.\nPRO — 150 ⭐ / 30 дзён · 300 запытаў/дзень · 5 выяў/дзень · прэзентацыі PowerPoint.\n\nТарыфы не падаўжаюцца аўтаматычна.",
         "profile": "👤 <b>Твой профіль</b>\nID: <code>{user_id}</code>\nТарыф: <b>{plan}</b>\nСёння выкарыстана: {used}/{limit}\nДзейнічае да: {expires}",
         "buy": "Аплаціць {plan} за {price} ⭐",
         "unavailable": "Купля гэтага тарыфу пакуль не наладжана.",
@@ -88,7 +91,7 @@ BILLING_TEXT = {
         "checkout_error": "Не атрымалася пацвердзіць заказ. Ствары новы рахунак.",
     },
     "en": {
-        "plans": "💎 <b>NEXORA PREMIUM</b>\n\nFREE — 20 AI requests per day.\nPRO — 300 AI requests per day + images and slides.\n\nPRO lasts 30 days and does not auto-renew.",
+        "plans": "💎 <b>NEXORA PREMIUM</b>\n\nFREE — 20 requests/day · 2 images/day.\nPLUS — 75 ⭐ / 30 days · 100 requests/day · 3 images/day.\nPRO — 150 ⭐ / 30 days · 300 requests/day · 5 images/day · PowerPoint presentations.\n\nPlans do not auto-renew.",
         "profile": "👤 <b>Your profile</b>\nID: <code>{user_id}</code>\nPlan: <b>{plan}</b>\nUsed today: {used}/{limit}\nExpires: {expires}",
         "buy": "Buy {plan} for {price} ⭐",
         "unavailable": "This plan is not available yet.",
@@ -104,7 +107,7 @@ BILLING_TEXT = {
         "checkout_error": "The order could not be verified. Please create a new invoice.",
     },
     "pl": {
-        "plans": "💎 <b>NEXORA PREMIUM</b>\n\nFREE — 20 zapytań AI dziennie.\nPRO — 300 zapytań AI dziennie + obrazy i prezentacje.\n\nPRO trwa 30 dni i nie odnawia się automatycznie.",
+        "plans": "💎 <b>NEXORA PREMIUM</b>\n\nFREE — 20 zapytań/dzień · 2 obrazy/dzień.\nPLUS — 75 ⭐ / 30 dni · 100 zapytań/dzień · 3 obrazy/dzień.\nPRO — 150 ⭐ / 30 dni · 300 zapytań/dzień · 5 obrazów/dzień · prezentacje PowerPoint.\n\nPlany nie odnawiają się automatycznie.",
         "profile": "👤 <b>Twój profil</b>\nID: <code>{user_id}</code>\nPlan: <b>{plan}</b>\nDziś użyto: {used}/{limit}\nWygasa: {expires}",
         "buy": "Kup {plan} za {price} ⭐",
         "unavailable": "Ten plan nie jest jeszcze skonfigurowany.",
@@ -180,11 +183,13 @@ def language_keyboard() -> InlineKeyboardMarkup:
 
 def plans_keyboard(lang: str) -> InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
-    price = PRO_PRICE_STARS
-    if price > 0:
-        kb.button(text=tr(lang, "buy", plan="PRO", price=price), callback_data="buy:pro")
-    else:
-        kb.button(text="PRO · скоро", callback_data="buy:pro")
+    for plan in ("plus", "pro"):
+        price = PLAN_PRICES[plan]
+        label = PLAN_LABELS[plan]
+        if price > 0:
+            kb.button(text=tr(lang, "buy", plan=label, price=price), callback_data=f"buy:{plan}")
+        else:
+            kb.button(text=f"{label} · скоро", callback_data=f"buy:{plan}")
     kb.button(text="⬅️ Menu", callback_data="menu:home")
     kb.adjust(1)
     return kb.as_markup()
@@ -426,8 +431,14 @@ async def consume_pro_feature(user_id: int, feature: str):
         if feature == "slides" and not active_pro:
             await db.commit()
             return False, "free"
+        active_plus = False
+        if plan == "plus" and expiry_raw:
+            try:
+                active_plus = datetime.fromisoformat(expiry_raw) > datetime.now(timezone.utc)
+            except ValueError:
+                active_plus = False
         limit = (
-            (PRO_DAILY_IMAGES if active_pro else FREE_DAILY_IMAGES)
+            (PRO_DAILY_IMAGES if active_pro else PLUS_DAILY_IMAGES if active_plus else FREE_DAILY_IMAGES)
             if feature == "images" else PRO_DAILY_SLIDES
         )
         used = images_used if feature == "images" else slides_used
@@ -467,9 +478,9 @@ async def refund_pro_feature(user_id: int, feature: str) -> None:
 
 
 async def create_invoice(bot: Bot, user_id: int, plan: str, lang: str):
-    if plan != "pro":
+    if plan not in PLAN_PRICES:
         return False
-    price = PRO_PRICE_STARS
+    price = PLAN_PRICES[plan]
     if price <= 0:
         return False
     payload = f"nexora:{plan}:{user_id}:{secrets.token_hex(8)}"
@@ -656,11 +667,11 @@ async def change_language(callback: CallbackQuery):
 @dp.callback_query(F.data.startswith("buy:"))
 async def buy_plan(callback: CallbackQuery, bot: Bot):
     plan = callback.data.split(":", 1)[1]
-    if plan != "pro":
+    if plan not in PLAN_PRICES:
         await callback.answer("Unknown plan", show_alert=True)
         return
     lang = await get_language(callback.from_user.id)
-    price = PRO_PRICE_STARS
+    price = PLAN_PRICES[plan]
     if price <= 0:
         await callback.answer(tr(lang, "unavailable"), show_alert=True)
         return
@@ -688,7 +699,8 @@ async def process_pre_checkout(query: PreCheckoutQuery):
         and order[2] == query.total_amount
         and order[3] == query.currency == CURRENCY
         and order[4] == "pending"
-        and order[1] == "pro"
+        and order[1] in PLAN_PRICES
+        and PLAN_PRICES.get(order[1]) == query.total_amount
     )
     if valid:
         await query.answer(ok=True)
@@ -731,12 +743,16 @@ async def successful_payment(message: Message):
         user_row = await user_cursor.fetchone()
         current_plan = user_row[0] if user_row else "free"
         expiry_raw = user_row[1] if user_row else None
+        purchased_plan = order[1]
+        effective_plan = purchased_plan
         base = now
-        if current_plan == order[1] and expiry_raw:
+        if expiry_raw:
             try:
                 current_expiry = datetime.fromisoformat(expiry_raw)
                 if current_expiry > now:
                     base = current_expiry
+                    if PLAN_RANK.get(current_plan, 0) > PLAN_RANK[purchased_plan]:
+                        effective_plan = current_plan
             except ValueError:
                 pass
         expires = base + timedelta(days=PLAN_DAYS)
@@ -751,13 +767,13 @@ async def successful_payment(message: Message):
         )
         await db.execute(
             "UPDATE users SET plan=?, plan_expires_at=? WHERE telegram_id=?",
-            (order[1], expires_iso, message.from_user.id),
+            (effective_plan, expires_iso, message.from_user.id),
         )
         await db.commit()
 
     lang = await get_language(message.from_user.id)
     await message.answer(
-        tr(lang, "paid", plan=PLAN_LABELS[order[1]], expires=expires.strftime("%Y-%m-%d %H:%M UTC")),
+        tr(lang, "paid", plan=PLAN_LABELS[effective_plan], expires=expires.strftime("%Y-%m-%d %H:%M UTC")),
         reply_markup=main_keyboard(lang),
     )
 
