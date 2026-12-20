@@ -1,0 +1,76 @@
+import asyncio
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+import aiosqlite
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+import ai_client
+from main import calculate_expression, split_telegram_text
+
+
+class CoreHelpersTests(unittest.TestCase):
+    def test_split_respects_message_limit(self):
+        chunks = split_telegram_text(("word " * 80).strip(), limit=32)
+        self.assertGreater(len(chunks), 1)
+        self.assertTrue(all(0 < len(chunk) <= 32 for chunk in chunks))
+
+    def test_split_empty_answer(self):
+        self.assertEqual(split_telegram_text("   "), [])
+
+    def test_calculator_handles_arithmetic(self):
+        self.assertEqual(calculate_expression("2 * (3 + 4)"), "14")
+
+    def test_calculator_rejects_code_and_invalid_math(self):
+        self.assertIsNone(calculate_expression("__import__('os').system('echo nope')"))
+        self.assertIsNone(calculate_expression("1 / 0"))
+
+
+class HistoryTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.db_path = str(Path(self.temp_dir.name) / "history.sqlite3")
+        self.original_db_path = ai_client.DB_PATH
+        ai_client.DB_PATH = self.db_path
+        async with aiosqlite.connect(self.db_path) as db:
+            await db.execute(
+                """
+                CREATE TABLE chat_history (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    telegram_id INTEGER NOT NULL,
+                    mode TEXT NOT NULL,
+                    role TEXT NOT NULL,
+                    content TEXT NOT NULL
+                )
+                """
+            )
+            for index in range(12):
+                await db.execute(
+                    "INSERT INTO chat_history (telegram_id, mode, role, content) VALUES (?, ?, ?, ?)",
+                    (101, "chat", "user" if index % 2 == 0 else "assistant", f"message-{index}"),
+                )
+            await db.execute(
+                "INSERT INTO chat_history (telegram_id, mode, role, content) VALUES (?, ?, ?, ?)",
+                (202, "chat", "user", "other-user-secret"),
+            )
+            await db.commit()
+
+    async def asyncTearDown(self):
+        ai_client.DB_PATH = self.original_db_path
+        self.temp_dir.cleanup()
+
+    async def test_history_is_limited_and_isolated_by_user_and_mode(self):
+        history = await ai_client._load_history(101, "chat")
+        self.assertEqual(len(history), 8)
+        self.assertEqual(history[0]["content"], "message-4")
+        self.assertEqual(history[-1]["content"], "message-11")
+        self.assertNotIn("other-user-secret", str(history))
+        self.assertEqual(await ai_client._load_history(101, "writer"), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
