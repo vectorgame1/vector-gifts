@@ -336,7 +336,7 @@ async def build_profile_text(user_id: int, lang: str) -> str:
         f"<b>{title}</b>\n"
         f"<i>{subtitle}</i>\n\n"
         f"┌ <b>ID</b>  <code>{user_id}</code>\n"
-        f"├ <b>{plan_label}</b>  <b>{PLAN_LABELS[plan]}</b>\n"
+        f"├ <b>{plan_label}</b>  <b>{plan_display}</b>\n"
         f"└ <b>СТАТУС</b>  {status}\n\n"
         f"📊 <b>{usage_label}</b>\n"
         f"<code>{bar}</code>\n"
