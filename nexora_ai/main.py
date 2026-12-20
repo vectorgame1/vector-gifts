@@ -59,14 +59,14 @@ CURRENCY = "XTR"
 
 BILLING_TEXT = {
     "ru": {
-        "plans": "💎 <b>NEXORA PREMIUM</b>\n\nFREE — 20 AI-запросов/день · 2 изображения/день.\nPLUS — 75 ⭐ / 30 дней · 100 AI-запросов/день · 3 изображения/день.\nPRO — 150 ⭐ / 30 дней · 300 AI-запросов/день · 5 изображений/день · презентации PowerPoint.\n\nТарифы не продлеваются автоматически.",
+        "plans": "💎 <b>NEXORA PREMIUM</b>\n\nFREE — 20 AI-запросов в день.\nPLUS — 75 ⭐ / 30 дней · 100 AI-запросов в день.\nPRO — 150 ⭐ / 30 дней · 300 AI-запросов в день + презентации PowerPoint.\n\nТарифы не продлеваются автоматически.",
         "profile": "👤 <b>Твой профиль</b>\nID: <code>{user_id}</code>\nТариф: <b>{plan}</b>\nИспользовано сегодня: {used}/{limit}\nДействует до: {expires}",
         "buy": "Оплатить {plan} за {price} ⭐",
         "unavailable": "Покупка этого тарифа пока не настроена.",
         "paid": "✅ Оплата получена! Тариф {plan} активирован до {expires}.",
         "limit": "На сегодня лимит AI-запросов исчерпан. Выбери тариф с большим лимитом.",
         "support": "По вопросам платежей напиши: {support}",
-        "terms": "NEXORA AI предоставляет цифровые AI-функции. Оплата тарифов проводится внутри Telegram в Stars (XTR). PRO действует 30 дней с момента подтверждения платежа и не продлеваются автоматически. Для вопросов по оплате используй /paysupport. Запросы к AI могут обрабатываться сторонним AI-провайдером.",
+        "terms": "NEXORA AI предоставляет цифровые AI-функции. PLUS и PRO оплачиваются внутри Telegram в Stars (XTR), действуют 30 дней и не продлеваются автоматически. Для вопросов по оплате используй /paysupport. Запросы к AI могут обрабатываться сторонним AI-провайдером.",
         "chat_mode": "💬 Режим AI Chat включён. Напиши сообщение.",
         "writer_mode": "✍️ Режим AI Writer включён. Напиши, какой текст нужно создать или отредактировать.",
         "images_unavailable": "🖼 🖼 Бесплатно доступно 2 изображения в день! Отправь: /image описание картинки.",
@@ -75,14 +75,14 @@ BILLING_TEXT = {
         "checkout_error": "Не удалось подтвердить заказ. Попробуй создать новый счёт.",
     },
     "be": {
-        "plans": "💎 <b>NEXORA PREMIUM</b>\n\nFREE — 20 запытаў/дзень · 2 выявы/дзень.\nPLUS — 75 ⭐ / 30 дзён · 100 запытаў/дзень · 3 выявы/дзень.\nPRO — 150 ⭐ / 30 дзён · 300 запытаў/дзень · 5 выяў/дзень · прэзентацыі PowerPoint.\n\nТарыфы не падаўжаюцца аўтаматычна.",
+        "plans": "💎 <b>NEXORA PREMIUM</b>\n\nFREE — 20 запытаў у дзень.\nPLUS — 75 ⭐ / 30 дзён · 100 запытаў у дзень.\nPRO — 150 ⭐ / 30 дзён · 300 запытаў у дзень + прэзентацыі PowerPoint.\n\nТарыфы не падаўжаюцца аўтаматычна.",
         "profile": "👤 <b>Твой профіль</b>\nID: <code>{user_id}</code>\nТарыф: <b>{plan}</b>\nСёння выкарыстана: {used}/{limit}\nДзейнічае да: {expires}",
         "buy": "Аплаціць {plan} за {price} ⭐",
         "unavailable": "Купля гэтага тарыфу пакуль не наладжана.",
         "paid": "✅ Аплата атрымана! Тарыф {plan} актыўны да {expires}.",
         "limit": "Дзённы ліміт AI-запытаў вычарпаны. Абяры іншы тарыф.",
         "support": "Пытанні па аплаце: {support}",
-        "terms": "NEXORA AI прадастаўляе лічбавыя AI-функцыі. Аплата праводзіцца ў Telegram Stars (XTR). PRO дзейнічае 30 дзён і не падаўжаюцца аўтаматычна. Падтрымка: /paysupport.",
+        "terms": "NEXORA AI прадастаўляе лічбавыя AI-функцыі. PLUS і PRO аплачваюцца ў Telegram Stars (XTR), дзейнічаюць 30 дзён і не падаўжаюцца аўтаматычна. Падтрымка: /paysupport.",
         "chat_mode": "💬 Рэжым AI Chat уключаны. Напішы паведамленне.",
         "writer_mode": "✍️ Рэжым AI Writer уключаны. Напішы, які тэкст стварыць або адрэдагаваць.",
         "images_unavailable": "🖼 Генерацыя выяў пакуль не падключана.",
@@ -91,14 +91,14 @@ BILLING_TEXT = {
         "checkout_error": "Не атрымалася пацвердзіць заказ. Ствары новы рахунак.",
     },
     "en": {
-        "plans": "💎 <b>NEXORA PREMIUM</b>\n\nFREE — 20 requests/day · 2 images/day.\nPLUS — 75 ⭐ / 30 days · 100 requests/day · 3 images/day.\nPRO — 150 ⭐ / 30 days · 300 requests/day · 5 images/day · PowerPoint presentations.\n\nPlans do not auto-renew.",
+        "plans": "💎 <b>NEXORA PREMIUM</b>\n\nFREE — 20 AI requests per day.\nPLUS — 75 ⭐ / 30 days · 100 AI requests per day.\nPRO — 150 ⭐ / 30 days · 300 AI requests per day + PowerPoint presentations.\n\nPlans do not auto-renew.",
         "profile": "👤 <b>Your profile</b>\nID: <code>{user_id}</code>\nPlan: <b>{plan}</b>\nUsed today: {used}/{limit}\nExpires: {expires}",
         "buy": "Buy {plan} for {price} ⭐",
         "unavailable": "This plan is not available yet.",
         "paid": "✅ Payment received! {plan} is active until {expires}.",
         "limit": "Your daily AI request limit is reached. Choose a plan with a higher limit.",
         "support": "For payment support, contact: {support}",
-        "terms": "NEXORA AI provides digital AI features. Plan payments are processed inside Telegram in Stars (XTR). PRO lasts 30 days from confirmed payment and do not renew automatically. For payment issues use /paysupport. AI requests may be processed by a third-party AI provider.",
+        "terms": "NEXORA AI provides digital AI features. PLUS and PRO are paid inside Telegram in Stars (XTR), last 30 days, and do not auto-renew. For payment issues use /paysupport. AI requests may be processed by a third-party AI provider.",
         "chat_mode": "💬 AI Chat mode is on. Send a message.",
         "writer_mode": "✍️ AI Writer mode is on. Tell me what to write or edit.",
         "images_unavailable": "🖼 🖼 2 free images per day! Send: /image describe your image.",
@@ -107,14 +107,14 @@ BILLING_TEXT = {
         "checkout_error": "The order could not be verified. Please create a new invoice.",
     },
     "pl": {
-        "plans": "💎 <b>NEXORA PREMIUM</b>\n\nFREE — 20 zapytań/dzień · 2 obrazy/dzień.\nPLUS — 75 ⭐ / 30 dni · 100 zapytań/dzień · 3 obrazy/dzień.\nPRO — 150 ⭐ / 30 dni · 300 zapytań/dzień · 5 obrazów/dzień · prezentacje PowerPoint.\n\nPlany nie odnawiają się automatycznie.",
+        "plans": "💎 <b>NEXORA PREMIUM</b>\n\nFREE — 20 zapytań AI dziennie.\nPLUS — 75 ⭐ / 30 dni · 100 zapytań AI dziennie.\nPRO — 150 ⭐ / 30 dni · 300 zapytań AI dziennie + prezentacje PowerPoint.\n\nPlany nie odnawiają się automatycznie.",
         "profile": "👤 <b>Twój profil</b>\nID: <code>{user_id}</code>\nPlan: <b>{plan}</b>\nDziś użyto: {used}/{limit}\nWygasa: {expires}",
         "buy": "Kup {plan} za {price} ⭐",
         "unavailable": "Ten plan nie jest jeszcze skonfigurowany.",
         "paid": "✅ Płatność otrzymana! Plan {plan} jest aktywny do {expires}.",
         "limit": "Dzienny limit zapytań AI został osiągnięty. Wybierz wyższy plan.",
         "support": "Pomoc dotycząca płatności: {support}",
-        "terms": "NEXORA AI udostępnia cyfrowe funkcje AI. Płatności są realizowane w Telegram Stars (XTR). PRO działa przez 30 dni i nie odnawiają się automatycznie. Pomoc: /paysupport.",
+        "terms": "NEXORA AI udostępnia cyfrowe funkcje AI. PLUS i PRO są opłacane w Telegram Stars (XTR), działają przez 30 dni i nie odnawiają się automatycznie. Pomoc: /paysupport.",
         "chat_mode": "💬 Włączono tryb AI Chat. Napisz wiadomość.",
         "writer_mode": "✍️ Włączono AI Writer. Napisz, jaki tekst utworzyć lub poprawić.",
         "images_unavailable": "🖼 🖼 2 darmowe obrazy dziennie! Wyślij: /image opisz obraz.",
@@ -459,7 +459,7 @@ async def consume_pro_feature(user_id: int, feature: str):
             (today, images_used, slides_used, today, user_id),
         )
         await db.commit()
-        return True, "pro" if active_pro else "free"
+        return True, "pro" if active_pro else "plus" if active_plus else "free"
 
 
 async def refund_pro_feature(user_id: int, feature: str) -> None:
@@ -1053,9 +1053,11 @@ async def image_generation_command(message: Message):
         return
     allowed, tier = await consume_pro_feature(message.from_user.id, "images")
     if not allowed:
-        daily_limit = PRO_DAILY_IMAGES if tier == "limit" else FREE_DAILY_IMAGES
+        user_row = await get_user(message.from_user.id)
+        active_plan, _ = await get_active_plan(user_row) if user_row else ("free", "—")
+        daily_limit = {"free": FREE_DAILY_IMAGES, "plus": PLUS_DAILY_IMAGES, "pro": PRO_DAILY_IMAGES}[active_plan]
         await message.answer(
-            f"На сегодня лимит изображений исчерпан ({daily_limit} в день). "
+            f"На сегодня лимит изображений исчерпан ({daily_limit} в день). 
             "Лимит обновится завтра."
         )
         return
