@@ -69,6 +69,82 @@ async def generate_reply(
     max_tokens: int = 500,
     account: str = "secondary",
 ) -> str:
+    # Prefer TryFlama for normal chat; Cloudflare remains the automatic fallback.
+    tryflama_key = os.getenv("TRYFLAMA_API_KEY", "").strip()
+    if account == "secondary" and tryflama_key:
+        selected_mode = mode if mode in MODE_PROMPTS else "chat"
+        history = _histories[(user_id, selected_mode)]
+        tryflama_messages = [
+            {
+                "role": "system",
+                "content": (
+                    BASE_PROMPT + "\\n" + MODE_PROMPTS[selected_mode]
+                    + "\\nGive complete, useful answers. Finish every list and sentence. "
+                    "If the answer is long, organize it into clear sections."
+                ),
+            },
+            *history,
+            {"role": "user", "content": user_text[:6000]},
+        ]
+        tryflama_model = os.getenv(
+            "TRYFLAMA_CHAT_MODEL", "deepseek-v4.1-flash-1017"
+        ).strip()
+        tryflama_url = "https://ai.tryflama.com/v1/chat/completions"
+        tryflama_headers = {
+            "Authorization": f"Bearer {tryflama_key}",
+            "Content-Type": "application/json",
+        }
+        tryflama_payload = {
+            "model": tryflama_model,
+            "messages": tryflama_messages,
+            "temperature": 0.7,
+            "max_tokens": max(256, min(int(max_tokens), 3000)),
+        }
+        try:
+            timeout = aiohttp.ClientTimeout(total=45, connect=10, sock_read=38)
+            async with aiohttp.ClientSession(timeout=timeout) as session:
+                async with session.post(
+                    tryflama_url,
+                    headers=tryflama_headers,
+                    json=tryflama_payload,
+                ) as response:
+                    if response.status >= 400:
+                        body = (await response.text())[:400]
+                        raise RuntimeError(
+                            f"TryFlama returned HTTP {response.status}: {body}"
+                        )
+                    tryflama_data = await response.json(content_type=None)
+            choices = (
+                tryflama_data.get("choices")
+                if isinstance(tryflama_data, dict) else None
+            )
+            first_choice = (
+                choices[0] if isinstance(choices, list) and choices else None
+            )
+            message_data = (
+                first_choice.get("message")
+                if isinstance(first_choice, dict) else None
+            )
+            answer = (
+                message_data.get("content")
+                if isinstance(message_data, dict) else None
+            )
+            if not isinstance(answer, str) or not answer.strip():
+                raise RuntimeError("TryFlama returned an empty chat response")
+            answer = answer.strip()
+            history.append({"role": "user", "content": user_text[:6000]})
+            history.append({"role": "assistant", "content": answer})
+            logger.info(
+                "TryFlama chat succeeded: model=%s content_length=%s",
+                tryflama_model, len(answer),
+            )
+            return answer
+        except Exception as exc:
+            logger.warning(
+                "TryFlama chat failed; falling back to Cloudflare: %s",
+                type(exc).__name__,
+            )
+
     account_id, api_token, selected_model = get_cloudflare_credentials(account)
     if not is_ai_configured(account):
         raise AIConfigurationError(
