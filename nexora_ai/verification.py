@@ -19,7 +19,7 @@ log = logging.getLogger("nexora.verification")
 TURNSTILE_SITE_KEY = os.getenv("TURNSTILE_SITE_KEY", "").strip()
 TURNSTILE_SECRET_KEY = os.getenv("TURNSTILE_SECRET_KEY", "").strip()
 PUBLIC_URL = os.getenv("RENDER_EXTERNAL_URL", "https://nexora-ai-3628.onrender.com").rstrip("/")
-MINIAPP_URL = os.getenv("NEXORA_MINIAPP_URL", f"{PUBLIC_URL}/miniapp").strip()
+MINIAPP_URL = os.getenv("MINIAPP_URL", os.getenv("NEXORA_MINIAPP_URL", f"{PUBLIC_URL}/miniapp")).strip()
 
 
 def verification_enabled() -> bool:
