@@ -91,12 +91,6 @@ def is_ai_configured(account: str | None = None) -> bool:
     )
 
 
-def clear_history(user_id: int) -> None:
-    for key in list(_histories):
-        if key[0] == user_id:
-            _histories.pop(key, None)
-
-
 async def generate_reply(
     user_id: int,
     user_text: str,
