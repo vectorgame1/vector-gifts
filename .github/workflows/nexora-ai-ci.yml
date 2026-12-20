@@ -22,5 +22,7 @@ jobs:
           python-version: "3.11"
       - name: Install dependencies
         run: python -m pip install -r nexora_ai/requirements.txt
+      - name: Run unit tests
+        run: python -m unittest discover -s nexora_ai/tests -v
       - name: Compile Python files
         run: python -m compileall -q nexora_ai
