@@ -1,19 +1,24 @@
 # NEXORA AI — Telegram AI assistant
 
-Python 3.11+ · aiogram 3 · SQLite (starter) · Mistral-compatible Chat Completions · Telegram Stars
+Python 3.11+ · aiogram 3 · SQLite · Cloudflare Workers AI · optional TryFlama chat · Telegram Stars
 
-## Features in this branch
+## Features
 
-- Multilingual Telegram interface: Russian, Belarusian, English, and Polish.
-- AI Chat and AI Writer modes using the configured Mistral-compatible API.
-- Short in-process conversation context; `/newchat` clears it.
-- Per-user daily request quotas: FREE 20, PLUS 100, PRO 300. Each Telegram account has its own counter, reset daily in UTC.
-- Telegram Stars invoices (`XTR`) for PLUS (75 Stars) and PRO (150 Stars) digital AI service plans.
-- Server-side pre-checkout validation, successful-payment verification, duplicate-charge protection, and payment history.
-- 30-day plans are one-time purchases and do **not** auto-renew.
-- `/terms` and `/paysupport` commands.
+- Multilingual interface: Russian, Belarusian, English, and Polish.
+- AI Chat and AI Writer with per-user conversation context; `/newchat` clears saved context.
+- Daily AI request limits: FREE 20, PLUS 100, PRO 300.
+- Image generation, photo analysis, audio transcription, and PowerPoint presentations (plan limits apply).
+- Telegram Stars checkout (`XTR`) for PLUS (75 Stars) and PRO (150 Stars), each valid for 30 days without automatic renewal.
+- Server-side payment validation, duplicate-charge protection, and payment history.
+- `/admin` aggregate dashboard restricted to IDs in `ADMIN_IDS`.
+- `/privacy`, `/terms`, `/paysupport`, and `/support` help users understand data handling and get assistance.
 
-Image generation is not connected in this branch. It needs a separate image provider, API key, and usage-cost limits.
+## AI provider configuration
+
+- Primary Cloudflare credentials (`CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`) are used for image generation.
+- Secondary Cloudflare credentials (`CF_ACCOUNT_ID_2`, `CF_API_TOKEN_2`) are used for photo analysis, audio transcription, and fallback chat.
+- `TRYFLAMA_API_KEY` is optional for chat. When configured, it is tried first; Cloudflare is the fallback.
+- Never commit real tokens or send them in chat.
 
 ## Local setup
 
@@ -25,30 +30,28 @@ pip install -r requirements.txt
 cp .env.example .env
 ```
 
-Set `BOT_TOKEN`, `AI_API_KEY`, and optionally `ADMIN_IDS` in `.env`. Never commit real secrets.
-
-Default prices:
-- `PLUS_PRICE_STARS=75`
-- `PRO_PRICE_STARS=150`
-
-You can override these values with environment variables. Digital goods and services inside Telegram must be sold in Telegram Stars with currency `XTR`.
-
-Run:
+Set the required environment variables in `.env` or your hosting provider's secret settings. Start the bot with:
 
 ```bash
 python main.py
 ```
 
-## Important production checklist
+## Validation
 
-1. Configure secrets only in the hosting provider's environment settings.
-2. Set `PLUS_PRICE_STARS=75` and `PRO_PRICE_STARS=150` in the hosting environment; environment values override code defaults.
-3. Attach persistent storage or migrate SQLite to PostgreSQL before a public launch.
-4. Test invoices and payment handling before accepting live payments.
-5. Keep `/paysupport` available and respond to payment issues.
-6. Review Telegram's current Stars requirements: https://core.telegram.org/bots/payments-stars
-7. Add a dedicated image-generation provider before advertising AI Images as available.
+From the `nexora_ai` directory:
 
-## Environment variables
+```bash
+python -m unittest discover -v
+python -m compileall -q .
+```
 
-See `.env.example`.
+## Production notes
+
+1. Use persistent storage for SQLite or migrate to a managed database before scaling to multiple instances.
+2. Keep `ADMIN_IDS` limited to trusted administrators.
+3. Review Telegram's current Stars requirements: https://core.telegram.org/bots/payments-stars
+4. Keep `/paysupport` available for payment questions.
+5. AI prompts and media are sent to the configured AI providers; explain this to users and avoid collecting sensitive data.
+6. Verify all provider quotas, terms, and availability before enabling public use. No provider should be assumed to be unlimited or permanently free.
+
+See `.env.example` for the supported environment variables.
