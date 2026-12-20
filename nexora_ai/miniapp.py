@@ -86,8 +86,7 @@ function renderCaptcha(){{
    const response=await fetch('/api/verify',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify({{initData:telegramInitData,turnstileToken:token}})}});
    const data=await response.json();
    if(!response.ok||!data.ok)throw new Error(data.error||'Проверка не пройдена');
-   setStatus('Готово! Проверка пройдена. Вернись в чат с NEXORA AI.');
-   if(tg?.sendData)tg.sendData('verified');
+   setStatus('Готово! Проверка пройдена. Закрой это окно и отправь /start боту NEXORA AI.');
   }}catch(error){{setStatus(error.message||'Ошибка проверки. Попробуй ещё раз.');window.turnstile.reset();}}
  }},'expired-callback':()=>setStatus('Проверка истекла. Подтверди ещё раз.'),'error-callback':()=>setStatus('Ошибка Cloudflare. Обнови страницу.')}})
 }}
@@ -100,7 +99,7 @@ async function boot(){{
   if(telegramInitData)break;
   await new Promise(resolve=>setTimeout(resolve,100));
  }}
- if(!telegramInitData){{setStatus('Данные Telegram не найдены: приложение открыто без параметров Web App. Проверь, что кнопка отправлена как KeyboardButton с WebAppInfo.');return;}}
+ if(!telegramInitData){{setStatus('Данные Telegram не найдены. Открой проверку кнопкой под сообщением бота в личном чате Telegram.');return;}}
  if(tg){{tg.ready();tg.expand();}}
  for(let i=0;i<50&&!window.turnstile;i++){{await new Promise(resolve=>setTimeout(resolve,100));}}
  if(!window.turnstile){{setStatus('Не удалось загрузить проверку Cloudflare. Проверь подключение и обнови Mini App.');return;}}
