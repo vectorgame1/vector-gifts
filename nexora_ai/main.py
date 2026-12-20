@@ -685,6 +685,49 @@ async def rules_command(message: Message):
     await message.answer(RULES_TEXT.get(lang, RULES_TEXT["ru"]), parse_mode="HTML")
 
 
+@dp.message(Command("privacy"))
+async def privacy_command(message: Message):
+    lang = await get_language(message.from_user.id)
+    privacy_texts = {
+        "ru": (
+            "<b>Данные и конфиденциальность</b>\\n\\n"
+            "NEXORA сохраняет Telegram ID, имя пользователя (если указано), выбранный язык, "
+            "настройки тарифа и техническую историю последних сообщений для работы контекста. "
+            "История хранится в базе данных бота; команда /newchat удаляет сохранённый контекст диалогов.\\n\\n"
+            "Текст запросов, изображения и аудио могут передаваться подключённым AI-провайдерам "
+            "для выполнения запроса. Не отправляй пароли, коды подтверждения, платёжные данные "
+            "или другую конфиденциальную информацию.\\n\\n"
+            "Платёжные записи содержат идентификаторы операций, сумму и валюту для учёта и поддержки. "
+            "По вопросам данных обратись через /support."
+        ),
+        "be": (
+            "<b>Даныя і прыватнасць</b>\\n\\n"
+            "NEXORA захоўвае Telegram ID, імя карыстальніка (калі ёсць), мову, звесткі пра тарыф "
+            "і апошнія паведамленні для кантэксту. Каманда /newchat выдаляе захаваны кантэкст дыялогаў.\\n\\n"
+            "Тэкст, выявы і аўдыё могуць перадавацца AI-правайдарам для апрацоўкі. Не дасылай паролі, "
+            "коды пацвярджэння або плацежныя даныя. Па пытаннях даных: /support."
+        ),
+        "en": (
+            "<b>Data and privacy</b>\\n\\n"
+            "NEXORA stores your Telegram ID, optional username, selected language, plan information, "
+            "and recent conversation messages to provide context. /newchat deletes saved conversation context.\\n\\n"
+            "Your prompts, images, and audio may be sent to connected AI providers to process your request. "
+            "Do not send passwords, verification codes, payment details, or other sensitive information.\\n\\n"
+            "Payment records include transaction identifiers, amount, and currency for accounting and support. "
+            "Contact /support with data questions."
+        ),
+        "pl": (
+            "<b>Dane i prywatność</b>\\n\\n"
+            "NEXORA przechowuje identyfikator Telegram, opcjonalną nazwę użytkownika, wybrany język, "
+            "informacje o planie i ostatnie wiadomości potrzebne do zachowania kontekstu. /newchat usuwa zapisany kontekst rozmów.\\n\\n"
+            "Wiadomości, obrazy i audio mogą być przekazywane dostawcom AI w celu realizacji żądania. "
+            "Nie wysyłaj haseł, kodów weryfikacyjnych ani danych płatniczych.\\n\\n"
+            "Dane płatności obejmują identyfikatory transakcji, kwotę i walutę. W sprawach danych użyj /support."
+        ),
+    }
+    await message.answer(privacy_texts.get(lang, privacy_texts["ru"]), parse_mode="HTML")
+
+
 @dp.message(Command("support"))
 async def support_command(message: Message):
     lang = await get_language(message.from_user.id)
