@@ -78,7 +78,7 @@ async def generate_reply(
             {
                 "role": "system",
                 "content": (
-                    BASE_PROMPT + "\\n" + MODE_PROMPTS[selected_mode]
+                    BASE_PROMPT + "\n" + MODE_PROMPTS[selected_mode]
                     + "\\nGive complete, useful answers. Finish every list and sentence. "
                     "If the answer is long, organize it into clear sections."
                 ),
