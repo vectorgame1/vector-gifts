@@ -1,9 +1,9 @@
 import asyncio
 import logging
 import os
-from collections import defaultdict, deque
 
 import aiohttp
+import aiosqlite
 
 logger = logging.getLogger(__name__)
 
@@ -38,7 +38,42 @@ MODE_PROMPTS = {
     "writer": "You are in AI Writer mode. Help draft, rewrite, proofread, translate, and structure text. Ask a concise clarification only when essential.",
 }
 
-_histories = defaultdict(lambda: deque(maxlen=8))
+DB_PATH = os.getenv("DB_PATH", "nexora.sqlite3").strip() or "nexora.sqlite3"
+
+
+async def _load_history(user_id: int, mode: str) -> list[dict[str, str]]:
+    async with aiosqlite.connect(DB_PATH) as db:
+        cursor = await db.execute(
+            "SELECT role, content FROM chat_history "
+            "WHERE telegram_id=? AND mode=? ORDER BY id DESC LIMIT 8",
+            (user_id, mode),
+        )
+        rows = await cursor.fetchall()
+    return [{"role": role, "content": content} for role, content in reversed(rows)]
+
+
+async def _save_turn(user_id: int, mode: str, user_text: str, answer: str) -> None:
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute(
+            "INSERT INTO chat_history (telegram_id, mode, role, content) VALUES (?, ?, 'user', ?)",
+            (user_id, mode, user_text[:6000]),
+        )
+        await db.execute(
+            "INSERT INTO chat_history (telegram_id, mode, role, content) VALUES (?, ?, 'assistant', ?)",
+            (user_id, mode, answer[:12000]),
+        )
+        await db.execute(
+            "DELETE FROM chat_history WHERE telegram_id=? AND mode=? AND id NOT IN "
+            "(SELECT id FROM chat_history WHERE telegram_id=? AND mode=? ORDER BY id DESC LIMIT 8)",
+            (user_id, mode, user_id, mode),
+        )
+        await db.commit()
+
+
+async def clear_history(user_id: int) -> None:
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("DELETE FROM chat_history WHERE telegram_id=?", (user_id,))
+        await db.commit()
 
 
 class AIConfigurationError(RuntimeError):
@@ -73,7 +108,7 @@ async def generate_reply(
     tryflama_key = os.getenv("TRYFLAMA_API_KEY", "").strip()
     if account == "secondary" and tryflama_key:
         selected_mode = mode if mode in MODE_PROMPTS else "chat"
-        history = _histories[(user_id, selected_mode)]
+        history = await _load_history(user_id, selected_mode)
         tryflama_messages = [
             {
                 "role": "system",
@@ -132,8 +167,7 @@ async def generate_reply(
             if not isinstance(answer, str) or not answer.strip():
                 raise RuntimeError("TryFlama returned an empty chat response")
             answer = answer.strip()
-            history.append({"role": "user", "content": user_text[:6000]})
-            history.append({"role": "assistant", "content": answer})
+            await _save_turn(user_id, selected_mode, user_text, answer)
             logger.info(
                 "TryFlama chat succeeded: model=%s content_length=%s",
                 tryflama_model, len(answer),
@@ -152,7 +186,7 @@ async def generate_reply(
         )
 
     selected_mode = mode if mode in MODE_PROMPTS else "chat"
-    history = _histories[(user_id, selected_mode)]
+    history = await _load_history(user_id, selected_mode)
     messages = [
         {
             "role": "system",
@@ -354,8 +388,7 @@ async def generate_reply(
     if not answer:
         raise RuntimeError("Cloudflare Workers AI returned an empty response")
 
-    history.append({"role": "user", "content": user_text[:6000]})
-    history.append({"role": "assistant", "content": answer})
+    await _save_turn(user_id, selected_mode, user_text, answer)
     return answer
 
 async def prepare_image_prompt(prompt: str, account: str = "primary") -> str:
