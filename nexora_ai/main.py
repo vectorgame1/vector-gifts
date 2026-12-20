@@ -1272,7 +1272,6 @@ async def audio_handler(message: Message, bot: Bot):
             )
             result = "📝 Расшифровка:\n" + transcript + "\n\n💡 Ответ:\n" + answer
         except Exception:
-            await refund_request(message.from_user.id)
             log.exception("Audio follow-up answer failed; returning transcript")
             result = "📝 Расшифровка:\n" + transcript
         await deliver_long_answer(message, waiting, result)
