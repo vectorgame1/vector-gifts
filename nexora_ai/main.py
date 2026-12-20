@@ -212,7 +212,6 @@ async def init_db() -> None:
             "daily_images": "ALTER TABLE users ADD COLUMN daily_images INTEGER NOT NULL DEFAULT 0",
             "daily_slides": "ALTER TABLE users ADD COLUMN daily_slides INTEGER NOT NULL DEFAULT 0",
             "verified": "ALTER TABLE users ADD COLUMN verified INTEGER NOT NULL DEFAULT 0",
-            "mood_enabled": "ALTER TABLE users ADD COLUMN mood_enabled INTEGER NOT NULL DEFAULT 1",
         }
         for column, sql in migrations.items():
             if column not in columns:
@@ -593,10 +592,10 @@ async def miniapp_verification_complete(message: Message):
 async def help_command(message: Message):
     lang = await get_language(message.from_user.id)
     help_texts = {
-        "ru": "<b>Команды NEXORA AI</b>\n/start — открыть главное меню\n/newchat — начать новый диалог\n/mood — настройки стикеров\n/mood on — включить автостикеры\n/language — сменить язык\n/image описание — создать изображение\n/slides тема — создать презентацию\n/rules — правила использования\n/support — поддержка\n\nТакже можно просто отправить вопрос или текст.",
-        "be": "<b>Каманды NEXORA AI</b>\n/start — галоўнае меню\n/newchat — пачаць новы дыялог\n/mood — налады стыкераў\n/mood on — уключыць аўтастыкеры\n/language — змяніць мову\n/image апісанне — стварыць выяву\n/slides тэма — стварыць прэзентацыю\n/rules — правілы\n/support — падтрымка\n\nМожна проста даслаць пытанне або тэкст.",
-        "en": "<b>NEXORA AI commands</b>\n/start — open the main menu\n/newchat — start a new conversation\n/mood — sticker settings\n/mood on — enable automatic stickers\n/language — change language\n/image description — create an image\n/slides topic — create a presentation\n/rules — usage rules\n/support — support\n\nYou can also just send a question or text.",
-        "pl": "<b>Polecenia NEXORA AI</b>\n/start — otwórz menu główne\n/newchat — rozpocznij nową rozmowę\n/mood — ustawienia naklejek\n/moodset happy — dodaj naklejkę radości\n/language — zmień język\n/image opis — utwórz obraz\n/slides temat — utwórz prezentację\n/rules — zasady\n/support — pomoc\n\nMożesz też po prostu wysłać pytanie lub tekst.",
+        "ru": "<b>Команды NEXORA AI</b>\n/start — открыть главное меню\n/help — список команд\n/newchat — начать новый диалог\n/language — сменить язык\n/image описание — создать изображение\n/slides тема — создать презентацию\n/rules — правила использования\n/support — поддержка\n\nТакже можно просто отправить вопрос или текст.",
+        "be": "<b>Каманды NEXORA AI</b>\n/start — галоўнае меню\n/help — спіс каманд\n/newchat — пачаць новы дыялог\n/language — змяніць мову\n/image апісанне — стварыць выяву\n/slides тэма — стварыць прэзентацыю\n/rules — правілы\n/support — падтрымка\n\nМожна проста даслаць пытанне або тэкст.",
+        "en": "<b>NEXORA AI commands</b>\n/start — open the main menu\n/help — show commands\n/newchat — start a new conversation\n/language — change language\n/image description — create an image\n/slides topic — create a presentation\n/rules — usage rules\n/support — support\n\nYou can also just send a question or text.",
+        "pl": "<b>Polecenia NEXORA AI</b>\n/start — otwórz menu główne\n/help — lista poleceń\n/newchat — rozpocznij nową rozmowę\n/language — zmień język\n/image opis — utwórz obraz\n/slides temat — utwórz prezentację\n/rules — zasady\n/support — pomoc\n\nMożesz też po prostu wysłać pytanie lub tekst.",
     }
     await message.answer(help_texts.get(lang, help_texts["ru"]), parse_mode="HTML")
 
@@ -612,210 +611,6 @@ async def new_chat_command(message: Message):
     await clear_history(message.from_user.id)
     lang = await get_language(message.from_user.id)
     await message.answer(tr(lang, "new_chat"))
-
-
-MOOD_LABELS = {
-    "happy": "радость",
-    "thanks": "благодарность",
-    "wow": "удивление",
-    "confused": "непонимание",
-    "sad": "грусть",
-    "night": "спокойной ночи",
-    "thinking": "размышление",
-}
-
-
-def detect_mood(text: str) -> str | None:
-    value = (text or "").casefold()
-    keywords = {
-        "thanks": ("спасибо", "благодарю", "thanks", "thank you", "dziękuję", "dziekuje", "дзякуй"),
-        "night": ("спокойной ночи", "доброй ночи", "good night", "goodnight", "dobranoc", "дабранач"),
-        "confused": ("не понял", "не понимаю", "запутался", "confused", "не разумею", "nie rozumiem"),
-        "wow": ("ничего себе", "ого", "вау", "wow", "omg", "niesamowite", "нічога сабе"),
-        "happy": ("ура", "класс", "супер", "круто", "отлично", "здорово", "great", "awesome", "yay", "świetnie", "выдатна"),
-        "sad": ("грустно", "печально", "мне плохо", "sad", "upset", "smutno", "сумна"),
-        "thinking": ("хм", "интересно", "подумаю", "hmm", "thinking", "ciekawe"),
-    }
-    for mood, phrases in keywords.items():
-        if any(phrase in value for phrase in phrases):
-            return mood
-    return None
-
-
-# Public Telegram sticker sets curated from public sticker directories.
-# The Bot API has no global sticker-pack search, so we try known public set names.
-PUBLIC_MOOD_PACKS = (
-    "FunkyGoose", "MiaBunny", "ColoredCats", "Crocosaurus", "MrCat",
-    "LightningBug", "Flame", "MrCroco", "SweetyStrawberry", "TrickyFox",
-    "TwisterDog", "Hands4Friends", "UtyaDuck", "HeavensLamby", "CatCatCat",
-    "HighFox", "OwledDidi", "TendyTiger", "LongGoose", "WolfAlpha",
-    "DonutTheDog", "RedShibaInu", "CutieMadeline", "LadyCat", "YellowBoy",
-    "FroggoInLove", "MagicMandrake", "CloudiaSheep", "KangarooFighter",
-    "SnappyCrab", "SteampunkJulia", "TidyTieTom", "Memes", "ColorfulMessages",
-    "StinkyLove", "BadCupid", "Turtle", "ChappyBunny", "Borzoi",
-    "CuteNurse", "Banana", "IceMan", "SpottyGiraffe", "WallyOwl",
-    "AsianBunny", "SushiCat", "r2dog2", "Memelandiya", "ale_vid_lol_by_fstikbot",
-)
-_MOOD_PUBLIC_CACHE: dict[str, list[str]] | None = None
-_MOOD_PUBLIC_CACHE_LOCK = asyncio.Lock()
-
-
-def _sticker_matches_mood(sticker, mood: str) -> bool:
-    emoji = (getattr(sticker, "emoji", None) or "").casefold()
-    groups = {
-        "happy": ("😀", "😃", "😄", "😁", "😆", "😂", "🤣", "😊", "🥰", "😍", "🎉", "👍", "🐰", "🐱"),
-        "thanks": ("🙏", "🤝", "💗", "❤️", "🥰", "😊", "👍"),
-        "wow": ("😮", "😲", "🤯", "😱", "😍", "✨", "🔥"),
-        "confused": ("🤔", "🤨", "😕", "😵", "🧐", "🙃"),
-        "sad": ("😢", "😭", "🥺", "😔", "💔", "😿"),
-        "night": ("🌙", "🌛", "🌜", "😴", "💤", "⭐", "🌟"),
-        "thinking": ("🤔", "🧐", "💭", "😶", "🙄"),
-    }
-    return any(token in emoji for token in groups.get(mood, ()))
-
-
-async def _get_public_mood_stickers(bot: Bot, mood: str) -> list[str]:
-    global _MOOD_PUBLIC_CACHE
-    async with _MOOD_PUBLIC_CACHE_LOCK:
-        if _MOOD_PUBLIC_CACHE is None:
-            all_ids: list[str] = []
-            mood_ids = {key: [] for key in MOOD_LABELS}
-            semaphore = asyncio.Semaphore(5)
-
-            async def load_pack(pack_name: str):
-                async with semaphore:
-                    try:
-                        return await bot.get_sticker_set(pack_name)
-                    except Exception:
-                        # A directory entry may be removed, private, or unavailable to Bot API.
-                        log.debug("Public sticker set unavailable: %s", pack_name)
-                        return None
-
-            sticker_sets = await asyncio.gather(
-                *(load_pack(name) for name in PUBLIC_MOOD_PACKS)
-            )
-            for sticker_set in sticker_sets:
-                if not sticker_set:
-                    continue
-                for sticker in sticker_set.stickers:
-                    file_id = getattr(sticker, "file_id", None)
-                    if not file_id:
-                        continue
-                    all_ids.append(file_id)
-                    for category in MOOD_LABELS:
-                        if _sticker_matches_mood(sticker, category):
-                            mood_ids[category].append(file_id)
-            fallback = list(dict.fromkeys(all_ids))
-            _MOOD_PUBLIC_CACHE = {
-                category: list(dict.fromkeys(ids)) or fallback
-                for category, ids in mood_ids.items()
-            }
-    return _MOOD_PUBLIC_CACHE.get(mood, [])
-
-async def send_mood_sticker(message: Message, bot: Bot, source_text: str) -> None:
-    mood = detect_mood(source_text)
-    if not mood:
-        return
-    row = await get_user(message.from_user.id)
-    if not row or not row["mood_enabled"]:
-        return
-    try:
-        stickers = await _get_public_mood_stickers(bot, mood)
-        if not stickers:
-            return
-        await bot.send_sticker(
-            chat_id=message.chat.id,
-            sticker=secrets.choice(stickers),
-            reply_to_message_id=message.message_id,
-        )
-    except Exception:
-        log.warning("Automatic public mood sticker could not be sent", exc_info=True)
-
-
-@dp.message(Command("mood"))
-async def mood_command(message: Message):
-    await save_user(message.from_user)
-    value = (message.text or "").partition(" ")[2].strip().casefold()
-    if value in {"on", "вкл", "включить", "yes", "tak"}:
-        enabled = 1
-    elif value in {"off", "выкл", "выключить", "no", "nie"}:
-        enabled = 0
-    else:
-        row = await get_user(message.from_user.id)
-        state = "включены" if row and row["mood_enabled"] else "выключены"
-        await message.answer(
-            f"🎭 NEXORA Mood: {state}.\n"
-            "Включить: /mood on\nВыключить: /mood off"
-        )
-        return
-    async with aiosqlite.connect(DB_PATH) as db:
-        await db.execute(
-            "UPDATE users SET mood_enabled=? WHERE telegram_id=?",
-            (enabled, message.from_user.id),
-        )
-        await db.commit()
-    await message.answer("🎭 NEXORA Mood включён!" if enabled else "🎭 NEXORA Mood выключен.")
-
-
-@dp.message(Command("moodset"))
-async def moodset_command(message: Message):
-    await save_user(message.from_user)
-    key = (message.text or "").partition(" ")[2].strip().casefold()
-    aliases = {
-        "радость": "happy", "ура": "happy", "happy": "happy",
-        "спасибо": "thanks", "благодарность": "thanks", "thanks": "thanks",
-        "удивление": "wow", "вау": "wow", "wow": "wow",
-        "непонимание": "confused", "confused": "confused",
-        "грусть": "sad", "sad": "sad",
-        "ночь": "night", "спокойной ночи": "night", "night": "night",
-        "размышление": "thinking", "мысли": "thinking", "thinking": "thinking",
-    }
-    mood = aliases.get(key)
-    if not mood:
-        await message.answer(
-            "Выбери категорию стикера:\n"
-            "/moodset happy — радость\n/moodset thanks — благодарность\n"
-            "/moodset wow — удивление\n/moodset confused — непонимание\n"
-            "/moodset sad — грусть\n/moodset night — спокойной ночи\n"
-            "/moodset thinking — размышление\n\n"
-            "После команды отправь один стикер — я сохраню его для этой реакции."
-        )
-        return
-    async with aiosqlite.connect(DB_PATH) as db:
-        await db.execute(
-            "INSERT INTO mood_pending(telegram_id, mood) VALUES (?, ?) "
-            "ON CONFLICT(telegram_id) DO UPDATE SET mood=excluded.mood",
-            (message.from_user.id, mood),
-        )
-        await db.commit()
-    await message.answer(
-        f"Отправь следующим сообщением стикер для реакции «{MOOD_LABELS[mood]}»."
-    )
-
-
-@dp.message(F.sticker)
-async def save_mood_sticker(message: Message):
-    async with aiosqlite.connect(DB_PATH) as db:
-        cursor = await db.execute(
-            "SELECT mood FROM mood_pending WHERE telegram_id=?",
-            (message.from_user.id,),
-        )
-        row = await cursor.fetchone()
-        if not row:
-            return
-        mood = row[0]
-        await db.execute(
-            "INSERT OR IGNORE INTO mood_stickers(telegram_id, mood, file_id) VALUES (?, ?, ?)",
-            (message.from_user.id, mood, message.sticker.file_id),
-        )
-        await db.execute(
-            "DELETE FROM mood_pending WHERE telegram_id=?",
-            (message.from_user.id,),
-        )
-        await db.commit()
-    await message.answer(
-        f"Готово! Стикер сохранён для реакции «{MOOD_LABELS[mood]}» 🎭"
-    )
 
 
 @dp.message(Command("terms"))
@@ -1442,7 +1237,6 @@ async def chat_fallback(message: Message, bot: Bot):
     try:
         answer = await generate_reply(message.from_user.id, message.text, mode=mode)
         await deliver_long_answer(message, waiting, answer)
-        await send_mood_sticker(message, bot, message.text)
     except AIConfigurationError:
         await waiting.edit_text(tr(lang, "ai_off"))
     except Exception:
