@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 import ai_client
-from main import calculate_expression, split_telegram_text
+from main import calculate_expression, split_telegram_text, settings_keyboard
 
 
 class CoreHelpersTests(unittest.TestCase):
@@ -21,6 +21,18 @@ class CoreHelpersTests(unittest.TestCase):
 
     def test_split_empty_answer(self):
         self.assertEqual(split_telegram_text("   "), [])
+
+    def test_settings_keyboard_has_mode_language_and_clear_actions(self):
+        keyboard = settings_keyboard("writer", "en")
+        buttons = [button for row in keyboard.inline_keyboard for button in row]
+        callbacks = {button.callback_data for button in buttons}
+        self.assertIn("settings:mode:chat", callbacks)
+        self.assertIn("settings:mode:writer", callbacks)
+        self.assertIn("menu:language", callbacks)
+        self.assertIn("settings:clear", callbacks)
+        writer_button = next(button for button in buttons if button.callback_data == "settings:mode:writer")
+        self.assertTrue(writer_button.text.startswith("✅"))
+
 
     def test_calculator_handles_arithmetic(self):
         self.assertEqual(calculate_expression("2 * (3 + 4)"), "14")
