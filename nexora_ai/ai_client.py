@@ -43,7 +43,7 @@ DB_PATH = os.getenv("DB_PATH", "nexora.sqlite3").strip() or "nexora.sqlite3"
 
 async def _load_history(user_id: int, mode: str) -> list[dict[str, str]]:
     """Load a bounded, newest-first context window for the selected user and mode."""
-    async with aiosqlite.connect(DB_PATH) as db:
+    async with aiosqlite.connect(DB_PATH, timeout=15) as db:
         cursor = await db.execute(
             "SELECT role, content FROM chat_history "
             "WHERE telegram_id=? AND mode=? ORDER BY id DESC LIMIT 8",
@@ -65,7 +65,7 @@ async def _load_history(user_id: int, mode: str) -> list[dict[str, str]]:
 
 
 async def _save_turn(user_id: int, mode: str, user_text: str, answer: str) -> None:
-    async with aiosqlite.connect(DB_PATH) as db:
+    async with aiosqlite.connect(DB_PATH, timeout=15) as db:
         await db.execute(
             "INSERT INTO chat_history (telegram_id, mode, role, content) VALUES (?, ?, 'user', ?)",
             (user_id, mode, user_text[:6000]),
@@ -83,7 +83,7 @@ async def _save_turn(user_id: int, mode: str, user_text: str, answer: str) -> No
 
 
 async def clear_history(user_id: int) -> None:
-    async with aiosqlite.connect(DB_PATH) as db:
+    async with aiosqlite.connect(DB_PATH, timeout=15) as db:
         await db.execute("DELETE FROM chat_history WHERE telegram_id=?", (user_id,))
         await db.commit()
 
