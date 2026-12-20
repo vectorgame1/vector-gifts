@@ -231,20 +231,8 @@ async def init_db() -> None:
             "CREATE INDEX IF NOT EXISTS idx_chat_history_user_mode "
             "ON chat_history(telegram_id, mode, id)"
         )
-        await db.execute("""
-            CREATE TABLE IF NOT EXISTS mood_stickers (
-                telegram_id INTEGER NOT NULL,
-                mood TEXT NOT NULL,
-                file_id TEXT NOT NULL,
-                PRIMARY KEY (telegram_id, mood, file_id)
-            )
-        """)
-        await db.execute("""
-            CREATE TABLE IF NOT EXISTS mood_pending (
-                telegram_id INTEGER PRIMARY KEY,
-                mood TEXT NOT NULL
-            )
-        """)
+        await db.execute("DROP TABLE IF EXISTS mood_stickers")
+        await db.execute("DROP TABLE IF EXISTS mood_pending")
         await db.execute("""
             CREATE TABLE IF NOT EXISTS payment_orders (
                 payload TEXT PRIMARY KEY,
