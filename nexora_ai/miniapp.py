@@ -17,7 +17,7 @@ log = logging.getLogger("nexora.miniapp")
 TURNSTILE_SITE_KEY = os.getenv("TURNSTILE_SITE_KEY", "").strip()
 TURNSTILE_SECRET_KEY = os.getenv("TURNSTILE_SECRET_KEY", "").strip()
 PUBLIC_URL = os.getenv("RENDER_EXTERNAL_URL", "https://nexora-ai-3628.onrender.com").rstrip("/")
-MINIAPP_URL = os.getenv("NEXORA_MINIAPP_URL", f"{PUBLIC_URL}/miniapp").strip()
+MINIAPP_URL = os.getenv("MINIAPP_URL", os.getenv("NEXORA_MINIAPP_URL", f"{PUBLIC_URL}/miniapp")).strip()
 
 
 def verification_enabled() -> bool:
@@ -69,11 +69,9 @@ async def miniapp_page(request: web.Request) -> web.Response:
 <h1>Проверка безопасности</h1><p>Подтверди, что ты настоящий пользователь. Это нужно сделать один раз для своего аккаунта Telegram.</p>
 <div id="captcha"></div><div id="status">Загружаем проверку…</div></main>
 <script>
-const tg=window.Telegram?.WebApp;tg?.ready();tg?.expand();
+let tg=null;
 const statusEl=document.getElementById('status');
 function setStatus(s){{statusEl.textContent=s;}}
-if(!tg?.initData){{setStatus('Открой эту страницу через кнопку в Telegram.');}}
-else if(!window.turnstile){{setTimeout(()=>{{if(!window.turnstile)setStatus('Не удалось загрузить проверку. Обнови Mini App.');}},2500);}}
 function renderCaptcha(){{
  if(!window.turnstile||!tg?.initData)return;
  window.turnstile.render('#captcha',{{sitekey:'{site_key}',theme:'dark',callback:async token=>{{
@@ -87,7 +85,19 @@ function renderCaptcha(){{
   }}catch(error){{setStatus(error.message||'Ошибка проверки. Попробуй ещё раз.');window.turnstile.reset();}}
  }},'expired-callback':()=>setStatus('Проверка истекла. Подтверди ещё раз.'),'error-callback':()=>setStatus('Ошибка Cloudflare. Обнови страницу.')}})
 }}
-const poll=setInterval(()=>{{if(window.turnstile){{clearInterval(poll);renderCaptcha();}}}},150);
+async function boot(){{
+ // Telegram may populate initData shortly after the WebView and SDK are created.
+ for(let i=0;i<50;i++){{
+  const app=window.Telegram?.WebApp;
+  if(app?.initData){{tg=app;tg.ready();tg.expand();break;}}
+  await new Promise(resolve=>setTimeout(resolve,100));
+ }}
+ if(!tg?.initData){{setStatus('Telegram не передал данные Mini App. Закрой окно и снова открой его кнопкой в чате с ботом.');return;}}
+ for(let i=0;i<50&&!window.turnstile;i++){{await new Promise(resolve=>setTimeout(resolve,100));}}
+ if(!window.turnstile){{setStatus('Не удалось загрузить проверку Cloudflare. Проверь подключение и обнови Mini App.');return;}}
+ renderCaptcha();
+}}
+boot();
 </script></body></html>"""
     return web.Response(text=body, content_type="text/html")
 
