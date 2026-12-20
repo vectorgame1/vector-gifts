@@ -1,6 +1,7 @@
 import ast
 import asyncio
 import logging
+import html
 import io
 import json
 import math
@@ -59,7 +60,7 @@ BILLING_TEXT = {
         "plans": "💎 <b>NEXORA PREMIUM</b>\n\nFREE — 20 AI-запросов в день.\nPRO — 300 AI-запросов в день + изображения и презентации.\n\nPRO действует 30 дней, без автопродления.",
         "profile": "👤 <b>Твой профиль</b>\nID: <code>{user_id}</code>\nТариф: <b>{plan}</b>\nИспользовано сегодня: {used}/{limit}\nДействует до: {expires}",
         "buy": "Оплатить {plan} за {price} ⭐",
-        "unavailable": "Покупка этого тарифа пока не настроена. Администратор должен задать цену в переменных окружения.",
+        "unavailable": "Покупка этого тарифа пока не настроена.",
         "paid": "✅ Оплата получена! Тариф {plan} активирован до {expires}.",
         "limit": "На сегодня лимит AI-запросов исчерпан. Выбери тариф с большим лимитом.",
         "support": "По вопросам платежей напиши: {support}",
@@ -91,7 +92,7 @@ BILLING_TEXT = {
         "plans": "💎 <b>NEXORA PREMIUM</b>\n\nFREE — 20 AI requests per day.\nPRO — 300 AI requests per day + images and slides.\n\nPRO lasts 30 days and does not auto-renew.",
         "profile": "👤 <b>Your profile</b>\nID: <code>{user_id}</code>\nPlan: <b>{plan}</b>\nUsed today: {used}/{limit}\nExpires: {expires}",
         "buy": "Buy {plan} for {price} ⭐",
-        "unavailable": "This plan is not configured yet. The operator must set its price in environment variables.",
+        "unavailable": "This plan is not available yet.",
         "paid": "✅ Payment received! {plan} is active until {expires}.",
         "limit": "Your daily AI request limit is reached. Choose a plan with a higher limit.",
         "support": "For payment support, contact: {support}",
@@ -218,6 +219,20 @@ async def init_db() -> None:
                 await db.execute(sql)
 
         await db.execute("""
+            CREATE TABLE IF NOT EXISTS chat_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                telegram_id INTEGER NOT NULL,
+                mode TEXT NOT NULL,
+                role TEXT NOT NULL CHECK(role IN ('user', 'assistant')),
+                content TEXT NOT NULL,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+        await db.execute(
+            "CREATE INDEX IF NOT EXISTS idx_chat_history_user_mode "
+            "ON chat_history(telegram_id, mode, id)"
+        )
+        await db.execute("""
             CREATE TABLE IF NOT EXISTS payment_orders (
                 payload TEXT PRIMARY KEY,
                 telegram_id INTEGER NOT NULL,
@@ -302,40 +317,31 @@ async def build_profile_text(user_id: int, lang: str) -> str:
     plan, expires = await get_active_plan(row)
     today = datetime.now(timezone.utc).date().isoformat()
     used = row["daily_requests"] if row["usage_date"] == today else 0
-    is_admin = user_id in ADMIN_IDS
-    limit = "∞" if is_admin else str(PLAN_LIMITS[plan])
-    plan_name = "ADMIN" if is_admin else PLAN_LABELS[plan]
-    if is_admin:
-        quota = f"{used} / ∞"
-        bar = "━━━━━━━━━━"
-        note = "Лимиты для администратора отключены"
-    else:
-        cap = PLAN_LIMITS[plan]
-        ratio = min(1.0, used / cap) if cap else 0
-        filled = min(10, int(ratio * 10))
-        bar = "█" * filled + "░" * (10 - filled)
-        quota = f"{used} / {cap}"
-        note = f"Использовано {int(ratio * 100)}% дневного лимита"
+    cap = PLAN_LIMITS[plan]
+    ratio = min(1.0, used / cap) if cap else 0
+    filled = min(10, int(ratio * 10))
+    bar = "█" * filled + "░" * (10 - filled)
+    quota = f"{used} / {cap}"
+    note = f"Использовано {int(ratio * 100)}% дневного лимита"
     labels = {
-        "ru": ("ТВОЙ ПРОФИЛЬ", "Пользователь NEXORA AI", "ТАРИФ", "AI-ЗАПРОСЫ СЕГОДНЯ", "ПОДПИСКА ДО", "АККАУНТ АДМИНИСТРАТОРА"),
-        "be": ("ТВОЙ ПРОФІЛЬ", "Карыстальнік NEXORA AI", "ТАРЫФ", "AI-ЗАПЫТЫ СЁННЯ", "ПАДПІСКА ДА", "УЛІКОВЫ ЗАПІС АДМІНІСТРАТАРА"),
-        "en": ("YOUR PROFILE", "NEXORA AI user", "PLAN", "AI REQUESTS TODAY", "PLAN EXPIRES", "ADMINISTRATOR ACCOUNT"),
-        "pl": ("TWÓJ PROFIL", "Użytkownik NEXORA AI", "PLAN", "ZAPYTANIA AI DZISIAJ", "PLAN DO", "KONTO ADMINISTRATORA"),
+        "ru": ("ТВОЙ ПРОФИЛЬ", "Пользователь NEXORA AI", "ТАРИФ", "AI-ЗАПРОСЫ СЕГОДНЯ", "ПОДПИСКА ДО", "Аккаунт активен"),
+        "be": ("ТВОЙ ПРОФІЛЬ", "Карыстальнік NEXORA AI", "ТАРЫФ", "AI-ЗАПЫТЫ СЁННЯ", "ПАДПІСКА ДА", "Уліковы запіс актыўны"),
+        "en": ("YOUR PROFILE", "NEXORA AI user", "PLAN", "AI REQUESTS TODAY", "PLAN EXPIRES", "Account active"),
+        "pl": ("TWÓJ PROFIL", "Użytkownik NEXORA AI", "PLAN", "ZAPYTANIA AI DZISIAJ", "PLAN DO", "Konto aktywne"),
     }
-    title, subtitle, plan_label, usage_label, expiry_label, admin_label = labels.get(lang, labels["ru"])
-    status = admin_label if is_admin else "Аккаунт активен"
+    title, subtitle, plan_label, usage_label, expiry_label, status = labels.get(lang, labels["ru"])
     return (
-        f"✦ <b>N E X O R A   A I</b>\n"
-        f"<b>{title}</b>\n"
-        f"<i>{subtitle}</i>\n\n"
-        f"┌ <b>ID</b>  <code>{user_id}</code>\n"
-        f"├ <b>{plan_label}</b>  <b>{plan_name}</b>\n"
-        f"└ <b>СТАТУС</b>  {status}\n\n"
-        f"📊 <b>{usage_label}</b>\n"
-        f"<code>{bar}</code>\n"
-        f"<b>{quota}</b>\n"
-        f"<i>{note}</i>\n\n"
-        f"◷ <b>{expiry_label}</b>\n"
+        f"✦ <b>N E X O R A   A I</b>\\n"
+        f"<b>{title}</b>\\n"
+        f"<i>{subtitle}</i>\\n\\n"
+        f"┌ <b>ID</b>  <code>{user_id}</code>\\n"
+        f"├ <b>{plan_label}</b>  <b>{PLAN_LABELS[plan]}</b>\\n"
+        f"└ <b>СТАТУС</b>  {status}\\n\\n"
+        f"📊 <b>{usage_label}</b>\\n"
+        f"<code>{bar}</code>\\n"
+        f"<b>{quota}</b>\\n"
+        f"<i>{note}</i>\\n\\n"
+        f"◷ <b>{expiry_label}</b>\\n"
         f"<code>{expires}</code>"
     )
 
@@ -488,6 +494,58 @@ async def create_invoice(bot: Bot, user_id: int, plan: str, lang: str):
         raise
 
 
+START_TEXT = {
+    "ru": (
+        "✨ <b>NEXORA AI</b>\n"
+        "Твой быстрый ИИ-помощник на каждый день.\n\n"
+        "💬 <b>AI Chat</b> — ответы на вопросы и помощь с учёбой.\n"
+        "✍️ <b>AI Writer</b> — тексты, идеи и переводы.\n"
+        "🖼 <b>Изображения</b> — создание картинок по описанию.\n"
+        "📊 <b>Презентации</b> — подготовка PowerPoint.\n"
+        "🧠 <b>Контекст диалога</b> — NEXORA помнит последние сообщения.\n\n"
+        "Выбери нужный раздел в меню или просто напиши сообщение.\n"
+        "Новый диалог: /newchat · Команды: /help"
+    ),
+    "be": (
+        "✨ <b>NEXORA AI</b>\n"
+        "Твой хуткі ІІ-памочнік на кожны дзень.\n\n"
+        "💬 <b>AI Chat</b> — адказы і дапамога з вучобай.\n"
+        "✍️ <b>AI Writer</b> — тэксты, ідэі і пераклады.\n"
+        "🖼 <b>Выявы</b> — стварэнне малюнкаў па апісанні.\n"
+        "📊 <b>Прэзентацыі</b> — падрыхтоўка PowerPoint.\n"
+        "🧠 <b>Кантэкст дыялогу</b> — NEXORA памятае апошнія паведамленні.\n\n"
+        "Абяры раздзел у меню або проста напішы паведамленне.\n"
+        "Новы дыялог: /newchat · Каманды: /help"
+    ),
+    "en": (
+        "✨ <b>NEXORA AI</b>\n"
+        "Your fast everyday AI assistant.\n\n"
+        "💬 <b>AI Chat</b> — answers, explanations and study help.\n"
+        "✍️ <b>AI Writer</b> — writing, ideas and translation.\n"
+        "🖼 <b>Images</b> — create pictures from a description.\n"
+        "📊 <b>Presentations</b> — build PowerPoint slides.\n"
+        "🧠 <b>Conversation context</b> — NEXORA remembers recent messages.\n\n"
+        "Choose a section below or simply send a message.\n"
+        "New chat: /newchat · Commands: /help"
+    ),
+    "pl": (
+        "✨ <b>NEXORA AI</b>\n"
+        "Twój szybki asystent AI na co dzień.\n\n"
+        "💬 <b>AI Chat</b> — odpowiedzi i pomoc w nauce.\n"
+        "✍️ <b>AI Writer</b> — teksty, pomysły i tłumaczenia.\n"
+        "🖼 <b>Obrazy</b> — tworzenie grafik z opisu.\n"
+        "📊 <b>Prezentacje</b> — przygotowanie slajdów PowerPoint.\n"
+        "🧠 <b>Kontekst rozmowy</b> — NEXORA pamięta ostatnie wiadomości.\n\n"
+        "Wybierz sekcję w menu lub po prostu napisz wiadomość.\n"
+        "Nowy czat: /newchat · Komendy: /help"
+    ),
+}
+
+
+def welcome_text(lang: str) -> str:
+    return START_TEXT.get(lang, START_TEXT["ru"])
+
+
 @dp.message(CommandStart())
 async def start(message: Message):
     lang = await save_user(message.from_user)
@@ -498,11 +556,7 @@ async def start(message: Message):
             parse_mode="HTML",
         )
         return
-    t = TEXTS[lang]
-    welcome = t["welcome"].format(name=message.from_user.first_name or "друг")
-    if message.from_user.id in ADMIN_IDS:
-        welcome += "\n\n👑 <b>ADMIN MODE</b> · внутренние лимиты отключены"
-    await message.answer(welcome, reply_markup=main_keyboard(lang), parse_mode="HTML")
+    await message.answer(welcome_text(lang), reply_markup=main_keyboard(lang), parse_mode="HTML")
 
 
 @dp.message(F.web_app_data)
@@ -511,15 +565,24 @@ async def miniapp_verification_complete(message: Message):
         await message.answer("Проверка не подтверждена. Используй /start и повтори попытку.")
         return
     lang = await get_language(message.from_user.id)
-    t = TEXTS[lang]
-    welcome = t["welcome"].format(name=message.from_user.first_name or "друг")
-    if message.from_user.id in ADMIN_IDS:
-        welcome += "\n\n👑 <b>ADMIN MODE</b> · внутренние лимиты отключены"
+    welcome = welcome_text(lang)
     await message.answer(
         "✅ <b>Проверка пройдена!</b>\n\n" + welcome,
         reply_markup=main_keyboard(lang),
         parse_mode="HTML",
     )
+
+
+@dp.message(Command("help"))
+async def help_command(message: Message):
+    lang = await get_language(message.from_user.id)
+    help_texts = {
+        "ru": "<b>Команды NEXORA AI</b>\\n/start — открыть главное меню\\n/newchat — начать новый диалог\\n/language — сменить язык\\n/image описание — создать изображение\\n/slides тема — создать презентацию\\n/rules — правила использования\\n/support — поддержка\\n\\nТакже можно просто отправить вопрос или текст.",
+        "be": "<b>Каманды NEXORA AI</b>\\n/start — галоўнае меню\\n/newchat — пачаць новы дыялог\\n/language — змяніць мову\\n/image апісанне — стварыць выяву\\n/slides тэма — стварыць прэзентацыю\\n/rules — правілы\\n/support — падтрымка\\n\\nМожна проста даслаць пытанне або тэкст.",
+        "en": "<b>NEXORA AI commands</b>\\n/start — open the main menu\\n/newchat — start a new conversation\\n/language — change language\\n/image description — create an image\\n/slides topic — create a presentation\\n/rules — usage rules\\n/support — support\\n\\nYou can also just send a question or text.",
+        "pl": "<b>Polecenia NEXORA AI</b>\\n/start — otwórz menu główne\\n/newchat — rozpocznij nową rozmowę\\n/language — zmień język\\n/image opis — utwórz obraz\\n/slides temat — utwórz prezentację\\n/rules — zasady\\n/support — pomoc\\n\\nMożesz też po prostu wysłać pytanie lub tekst.",
+    }
+    await message.answer(help_texts.get(lang, help_texts["ru"]), parse_mode="HTML")
 
 
 @dp.message(Command("language"))
@@ -530,7 +593,7 @@ async def language_command(message: Message):
 
 @dp.message(Command("newchat"))
 async def new_chat_command(message: Message):
-    clear_history(message.from_user.id)
+    await clear_history(message.from_user.id)
     lang = await get_language(message.from_user.id)
     await message.answer(tr(lang, "new_chat"))
 
@@ -704,7 +767,7 @@ async def menu_action(callback: CallbackQuery):
 
     if action == "home":
         await callback.message.answer(
-            t["welcome"].format(name=callback.from_user.first_name or "friend"),
+            welcome_text(lang),
             reply_markup=main_keyboard(lang),
             parse_mode="HTML",
         )
@@ -775,21 +838,6 @@ async def reply_menu_action(message: Message):
         await message.answer(RULES_TEXT.get(lang, RULES_TEXT["ru"]), parse_mode="HTML", reply_markup=main_keyboard(lang))
     elif text == t["support"]:
         await support_command(message)
-
-
-@dp.message(Command("admin"))
-async def admin_command(message: Message):
-    if message.from_user.id not in ADMIN_IDS:
-        return
-    async with aiosqlite.connect(DB_PATH) as db:
-        users = (await (await db.execute("SELECT COUNT(*) FROM users")).fetchone())[0]
-        paid = (await (await db.execute("SELECT COUNT(*) FROM users WHERE plan != 'free'")).fetchone())[0]
-        payments = (await (await db.execute("SELECT COUNT(*) FROM payments")).fetchone())[0]
-    lang = await get_language(message.from_user.id)
-    await message.answer(
-        f"👑 <b>NEXORA ADMIN</b>\n\n🆔 ID: <code>{message.from_user.id}</code>\n👥 Пользователей: {users}\n💎 Активных платных тарифов: {paid}\n⭐ Успешных платежей: {payments}\n♾ Внутренние лимиты: отключены",
-        parse_mode="HTML",
-    )
 
 
 _MATH_OPERATORS = {
