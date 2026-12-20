@@ -10,7 +10,7 @@ Python 3.11+ · aiogram 3 · SQLite · Cloudflare Workers AI · optional TryFlam
 - Image generation, photo analysis, audio transcription, and PowerPoint presentations (plan limits apply).
 - Telegram Stars checkout (`XTR`) for PLUS (75 Stars) and PRO (150 Stars), each valid for 30 days without automatic renewal.
 - Server-side payment validation, duplicate-charge protection, and payment history.
-- `/admin` aggregate dashboard restricted to IDs in `ADMIN_IDS`.
+- `/admin` aggregate dashboard restricted to IDs in `ADMIN_IDS`.\n- `/settings` for AI mode, language, and conversation-history controls.
 - `/privacy`, `/terms`, `/paysupport`, and `/support` help users understand data handling and get assistance.
 
 ## AI provider configuration
@@ -47,7 +47,7 @@ python -m compileall -q .
 
 ## Production notes
 
-1. Use persistent storage for SQLite or migrate to a managed database before scaling to multiple instances.
+1. Use persistent storage for SQLite. WAL mode and a busy timeout improve concurrent access, but SQLite remains a single-host database; migrate to a managed database before running multiple instances.
 2. Keep `ADMIN_IDS` limited to trusted administrators.
 3. Review Telegram's current Stars requirements: https://core.telegram.org/bots/payments-stars
 4. Keep `/paysupport` available for payment questions.
