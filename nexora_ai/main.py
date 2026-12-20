@@ -354,6 +354,20 @@ async def build_profile_text(user_id: int, lang: str) -> str:
     )
 
 
+async def refund_request(user_id: int) -> None:
+    """Restore one daily AI request after a failed provider operation."""
+    if user_id in ADMIN_IDS:
+        return
+    today = datetime.now(timezone.utc).date().isoformat()
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute(
+            "UPDATE users SET daily_requests=MAX(0, daily_requests-1) "
+            "WHERE telegram_id=? AND usage_date=?",
+            (user_id, today),
+        )
+        await db.commit()
+
+
 async def consume_request(user_id: int):
     today = datetime.now(timezone.utc).date().isoformat()
     async with aiosqlite.connect(DB_PATH) as db:
@@ -730,7 +744,13 @@ async def successful_payment(message: Message):
         if duplicate:
             await db.commit()
             return
-        if not order or order[0] != message.from_user.id or order[2] != payment.total_amount or order[3] != payment.currency or payment.currency != CURRENCY or order[4] != "pending":
+        if (not order or order[0] != message.from_user.id
+                or order[2] != payment.total_amount
+                or order[3] != payment.currency
+                or payment.currency != CURRENCY
+                or order[4] != "pending"
+                or order[1] not in PLAN_PRICES
+                or PLAN_PRICES.get(order[1]) != payment.total_amount):
             await db.rollback()
             log.error("Unmatched successful payment from user %s", message.from_user.id)
             await message.answer("Оплата получена, но заказ требует проверки поддержки. Используй /paysupport.")
@@ -1068,7 +1088,8 @@ async def image_generation_command(message: Message):
         await waiting.delete()
     except Exception:
         log.exception("PRO image generation failed")
-        await waiting.edit_text("Не получилось создать изображение. Попробуй изменить описание или повторить позже.")
+        await refund_pro_feature(message.from_user.id, "images")
+        await waiting.edit_text("Не получилось создать изображение. Дневной лимит восстановлен. Попробуй изменить описание или повторить позже.")
 
 
 @dp.message(Command("slides"))
@@ -1149,14 +1170,14 @@ async def photo_handler(message: Message, bot: Bot):
         await message.answer(tr(lang, "ai_off"))
         return
 
-    allowed, plan, used, limit = await consume_request(message.from_user.id)
-    if not allowed:
-        await message.answer(tr(lang, "limit"), reply_markup=plans_keyboard(lang))
-        return
-
     photo = message.photo[-1]
     if photo.file_size and photo.file_size > 8 * 1024 * 1024:
         await message.answer("Фото слишком большое. Отправь изображение размером до 8 МБ.")
+        return
+
+    allowed, plan, used, limit = await consume_request(message.from_user.id)
+    if not allowed:
+        await message.answer(tr(lang, "limit"), reply_markup=plans_keyboard(lang))
         return
 
     waiting = await message.answer("🖼 Изучаю фотографию...")
@@ -1173,7 +1194,8 @@ async def photo_handler(message: Message, bot: Bot):
         await deliver_long_answer(message, waiting, answer)
     except Exception:
         log.exception("Image analysis failed")
-        await waiting.edit_text("Не получилось разобрать фото. Попробуй отправить более чёткое изображение.")
+        await refund_request(message.from_user.id)
+        await waiting.edit_text("Не получилось разобрать фото. Лимит восстановлен. Попробуй отправить более чёткое изображение.")
 
 
 @dp.message(F.voice | F.audio)
@@ -1183,14 +1205,14 @@ async def audio_handler(message: Message, bot: Bot):
         await message.answer(tr(lang, "ai_off"))
         return
 
-    allowed, plan, used, limit = await consume_request(message.from_user.id)
-    if not allowed:
-        await message.answer(tr(lang, "limit"), reply_markup=plans_keyboard(lang))
-        return
-
     audio = message.voice or message.audio
     if audio.file_size and audio.file_size > 18 * 1024 * 1024:
         await message.answer("Аудиофайл слишком большой. Отправь запись до 18 МБ.")
+        return
+
+    allowed, plan, used, limit = await consume_request(message.from_user.id)
+    if not allowed:
+        await message.answer(tr(lang, "limit"), reply_markup=plans_keyboard(lang))
         return
 
     waiting = await message.answer("🎧 Расшифровываю аудио...")
@@ -1216,7 +1238,8 @@ async def audio_handler(message: Message, bot: Bot):
         await deliver_long_answer(message, waiting, result)
     except Exception:
         log.exception("Audio transcription failed")
-        await waiting.edit_text("Не получилось распознать аудио. Попробуй отправить запись ещё раз.")
+        await refund_request(message.from_user.id)
+        await waiting.edit_text("Не получилось распознать аудио. Лимит восстановлен. Попробуй отправить запись ещё раз.")
 
 
 @dp.message()
