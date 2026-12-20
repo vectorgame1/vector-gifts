@@ -42,6 +42,7 @@ DB_PATH = os.getenv("DB_PATH", "nexora.sqlite3").strip() or "nexora.sqlite3"
 
 
 async def _load_history(user_id: int, mode: str) -> list[dict[str, str]]:
+    """Load a bounded, newest-first context window for the selected user and mode."""
     async with aiosqlite.connect(DB_PATH) as db:
         cursor = await db.execute(
             "SELECT role, content FROM chat_history "
@@ -49,7 +50,18 @@ async def _load_history(user_id: int, mode: str) -> list[dict[str, str]]:
             (user_id, mode),
         )
         rows = await cursor.fetchall()
-    return [{"role": role, "content": content} for role, content in reversed(rows)]
+
+    history = []
+    remaining = 6000
+    for role, content in reversed(rows):
+        if remaining <= 0:
+            break
+        safe_content = (content or "").strip()[-min(1800, remaining):]
+        if not safe_content:
+            continue
+        history.append({"role": role, "content": safe_content})
+        remaining -= len(safe_content)
+    return history
 
 
 async def _save_turn(user_id: int, mode: str, user_text: str, answer: str) -> None:
