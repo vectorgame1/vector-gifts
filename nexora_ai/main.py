@@ -316,12 +316,14 @@ async def build_profile_text(user_id: int, lang: str) -> str:
     plan, expires = await get_active_plan(row)
     today = datetime.now(timezone.utc).date().isoformat()
     used = row["daily_requests"] if row["usage_date"] == today else 0
+    unlimited = user_id in ADMIN_IDS
     cap = PLAN_LIMITS[plan]
     ratio = min(1.0, used / cap) if cap else 0
-    filled = min(10, int(ratio * 10))
+    filled = 10 if unlimited else min(10, int(ratio * 10))
     bar = "█" * filled + "░" * (10 - filled)
-    quota = f"{used} / {cap}"
-    note = f"Использовано {int(ratio * 100)}% дневного лимита"
+    quota = f"{used} / ∞" if unlimited else f"{used} / {cap}"
+    note = "Лимит запросов не ограничен" if unlimited else f"Использовано {int(ratio * 100)}% дневного лимита"
+    plan_display = "Безлимит" if unlimited else PLAN_LABELS[plan]
     labels = {
         "ru": ("ТВОЙ ПРОФИЛЬ", "Пользователь NEXORA AI", "ТАРИФ", "AI-ЗАПРОСЫ СЕГОДНЯ", "ПОДПИСКА ДО", "Аккаунт активен"),
         "be": ("ТВОЙ ПРОФІЛЬ", "Карыстальнік NEXORA AI", "ТАРЫФ", "AI-ЗАПЫТЫ СЁННЯ", "ПАДПІСКА ДА", "Уліковы запіс актыўны"),
