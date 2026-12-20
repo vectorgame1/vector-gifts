@@ -15,6 +15,18 @@ AI_MODEL = os.getenv(
     "@cf/meta/llama-3.1-8b-instruct",
 ).strip()
 
+
+def get_cloudflare_credentials(account: str = "primary"):
+    """Return credentials for the selected Cloudflare account without logging secrets."""
+    if account == "secondary":
+        account_id = os.getenv("CF_ACCOUNT_ID_2", "").strip()
+        api_token = os.getenv("CF_API_TOKEN_2", "").strip()
+        model = os.getenv("CF_AI_MODEL_2", AI_MODEL).strip()
+        return account_id, api_token, model
+    account_id = os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip()
+    api_token = os.getenv("CLOUDFLARE_API_TOKEN", "").strip()
+    return account_id, api_token, AI_MODEL
+
 BASE_PROMPT = """You are NEXORA AI, a helpful multilingual assistant.
 Reply in the language used by the user: Russian, Belarusian, English, Polish, or German. Help with school subjects including mathematics, chemistry, biology, physics, geography, and history. Explain answers clearly at a school level, show steps when useful, and distinguish facts from uncertainty.
 Be clear, friendly, honest, and age-appropriate. Do not claim to be ChatGPT or OpenAI.
@@ -33,8 +45,15 @@ class AIConfigurationError(RuntimeError):
     pass
 
 
-def is_ai_configured() -> bool:
-    return bool(CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN and AI_MODEL)
+def is_ai_configured(account: str | None = None) -> bool:
+    if account:
+        account_id, api_token, model = get_cloudflare_credentials(account)
+        return bool(account_id and api_token and model)
+    return any(
+        get_cloudflare_credentials(name)[0] and get_cloudflare_credentials(name)[1]
+        and get_cloudflare_credentials(name)[2]
+        for name in ("primary", "secondary")
+    )
 
 
 def clear_history(user_id: int) -> None:
@@ -48,8 +67,10 @@ async def generate_reply(
     user_text: str,
     mode: str = "chat",
     max_tokens: int = 500,
+    account: str = "secondary",
 ) -> str:
-    if not is_ai_configured():
+    account_id, api_token, selected_model = get_cloudflare_credentials(account)
+    if not is_ai_configured(account):
         raise AIConfigurationError(
             "Cloudflare Workers AI is not configured: account ID or API token is missing"
         )
@@ -74,10 +95,10 @@ async def generate_reply(
     timeout = aiohttp.ClientTimeout(total=35, connect=8, sock_read=28)
     url = (
         "https://api.cloudflare.com/client/v4/accounts/"
-        f"{CLOUDFLARE_ACCOUNT_ID}/ai/v1/chat/completions"
+        f"{account_id}/ai/v1/chat/completions"
     )
     headers = {
-        "Authorization": f"Bearer {CLOUDFLARE_API_TOKEN}",
+        "Authorization": f"Bearer {api_token}",
         "Content-Type": "application/json",
     }
 
@@ -85,7 +106,7 @@ async def generate_reply(
     max_continuations = 2
     for part_number in range(max_continuations):
         payload = {
-            "model": AI_MODEL,
+            "model": selected_model,
             "messages": messages,
             "temperature": 0.7,
             "max_tokens": max(256, min(int(max_tokens), 3000)),
@@ -112,7 +133,7 @@ async def generate_reply(
                             "Cloudflare AI HTTP response: status=%s content_type=%s model=%s part=%s",
                             response.status,
                             response.headers.get("Content-Type", "unknown"),
-                            AI_MODEL,
+                            selected_model,
                             part_number + 1,
                         )
                         data = await response.json(content_type=None)
@@ -155,7 +176,7 @@ async def generate_reply(
                 "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
                 "@cf/qwen/qwen3.8-27b",
             )
-            if AI_MODEL not in fallback_models:
+            if selected_model not in fallback_models:
                 for fallback_model in fallback_models:
                     logger.warning(
                         "Cloudflare model %s returned empty content on part %s; trying fallback %s",
@@ -261,23 +282,24 @@ async def generate_reply(
     history.append({"role": "assistant", "content": answer})
     return answer
 
-async def prepare_image_prompt(prompt: str) -> str:
+async def prepare_image_prompt(prompt: str, account: str = "primary") -> str:
     """Translate image requests to English while preserving every stated detail."""
     source = (prompt or "").strip()
     if not source:
         raise ValueError("Image prompt is empty")
-    if not is_ai_configured():
+    account_id, api_token, selected_model = get_cloudflare_credentials(account)
+    if not is_ai_configured(account):
         raise AIConfigurationError("Cloudflare Workers AI is not configured")
     url = (
         "https://api.cloudflare.com/client/v4/accounts/"
-        f"{CLOUDFLARE_ACCOUNT_ID}/ai/v1/chat/completions"
+        f"{account_id}/ai/v1/chat/completions"
     )
     headers = {
-        "Authorization": f"Bearer {CLOUDFLARE_API_TOKEN}",
+        "Authorization": f"Bearer {api_token}",
         "Content-Type": "application/json",
     }
     payload = {
-        "model": AI_MODEL,
+        "model": selected_model,
         "messages": [
             {
                 "role": "system",
@@ -311,16 +333,17 @@ async def prepare_image_prompt(prompt: str) -> str:
 
 async def generate_image(prompt: str) -> bytes:
     """Generate a JPEG with Cloudflare Workers AI FLUX.1 Schnell."""
-    if not is_ai_configured():
+    account_id, api_token, _ = get_cloudflare_credentials("primary")
+    if not is_ai_configured("primary"):
         raise AIConfigurationError("Cloudflare Workers AI is not configured")
-    clean_prompt = await prepare_image_prompt(prompt)
+    clean_prompt = await prepare_image_prompt(prompt, account="primary")
 
     url = (
         "https://api.cloudflare.com/client/v4/accounts/"
-        f"{CLOUDFLARE_ACCOUNT_ID}/ai/run/@cf/black-forest-labs/flux-1-schnell"
+        f"{account_id}/ai/run/@cf/black-forest-labs/flux-1-schnell"
     )
     headers = {
-        "Authorization": f"Bearer {CLOUDFLARE_API_TOKEN}",
+        "Authorization": f"Bearer {api_token}",
         "Content-Type": "application/json",
     }
     timeout = aiohttp.ClientTimeout(total=120, connect=10, sock_read=110)
@@ -352,7 +375,8 @@ async def generate_image(prompt: str) -> bytes:
 
 async def analyze_image(image_bytes: bytes, mime_type: str, prompt: str) -> str:
     """Analyze a user-provided image with Cloudflare's vision-capable Qwen model."""
-    if not is_ai_configured():
+    account_id, api_token, selected_model = get_cloudflare_credentials("secondary")
+    if not is_ai_configured("secondary"):
         raise AIConfigurationError("Cloudflare Workers AI is not configured")
 
     import base64
@@ -361,10 +385,10 @@ async def analyze_image(image_bytes: bytes, mime_type: str, prompt: str) -> str:
     data_url = f"data:{mime_type};base64,{encoded}"
     url = (
         "https://api.cloudflare.com/client/v4/accounts/"
-        f"{CLOUDFLARE_ACCOUNT_ID}/ai/v1/chat/completions"
+        f"{account_id}/ai/v1/chat/completions"
     )
     headers = {
-        "Authorization": f"Bearer {CLOUDFLARE_API_TOKEN}",
+        "Authorization": f"Bearer {api_token}",
         "Content-Type": "application/json",
     }
     payload = {
@@ -412,15 +436,16 @@ async def analyze_image(image_bytes: bytes, mime_type: str, prompt: str) -> str:
 
 async def transcribe_audio(audio_bytes: bytes) -> str:
     """Transcribe Telegram voice/audio bytes with Cloudflare Workers AI Whisper."""
-    if not is_ai_configured():
+    account_id, api_token, _ = get_cloudflare_credentials("secondary")
+    if not is_ai_configured("secondary"):
         raise AIConfigurationError("Cloudflare Workers AI is not configured")
 
     url = (
         "https://api.cloudflare.com/client/v4/accounts/"
-        f"{CLOUDFLARE_ACCOUNT_ID}/ai/run/@cf/openai/whisper"
+        f"{account_id}/ai/run/@cf/openai/whisper"
     )
     headers = {
-        "Authorization": f"Bearer {CLOUDFLARE_API_TOKEN}",
+        "Authorization": f"Bearer {api_token}",
         "Content-Type": "application/octet-stream",
     }
     timeout = aiohttp.ClientTimeout(total=90, connect=10, sock_read=80)
