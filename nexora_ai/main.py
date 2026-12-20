@@ -680,20 +680,31 @@ async def _get_public_mood_stickers(bot: Bot, mood: str) -> list[str]:
         if _MOOD_PUBLIC_CACHE is None:
             all_ids: list[str] = []
             mood_ids = {key: [] for key in MOOD_LABELS}
-            for pack_name in PUBLIC_MOOD_PACKS:
-                try:
-                    sticker_set = await bot.get_sticker_set(pack_name)
-                    for sticker in sticker_set.stickers:
-                        file_id = getattr(sticker, "file_id", None)
-                        if not file_id:
-                            continue
-                        all_ids.append(file_id)
-                        for category in MOOD_LABELS:
-                            if _sticker_matches_mood(sticker, category):
-                                mood_ids[category].append(file_id)
-                except Exception:
-                    # A directory entry may be removed, private, or unavailable to Bot API.
-                    log.debug("Public sticker set unavailable: %s", pack_name)
+            semaphore = asyncio.Semaphore(5)
+
+            async def load_pack(pack_name: str):
+                async with semaphore:
+                    try:
+                        return await bot.get_sticker_set(pack_name)
+                    except Exception:
+                        # A directory entry may be removed, private, or unavailable to Bot API.
+                        log.debug("Public sticker set unavailable: %s", pack_name)
+                        return None
+
+            sticker_sets = await asyncio.gather(
+                *(load_pack(name) for name in PUBLIC_MOOD_PACKS)
+            )
+            for sticker_set in sticker_sets:
+                if not sticker_set:
+                    continue
+                for sticker in sticker_set.stickers:
+                    file_id = getattr(sticker, "file_id", None)
+                    if not file_id:
+                        continue
+                    all_ids.append(file_id)
+                    for category in MOOD_LABELS:
+                        if _sticker_matches_mood(sticker, category):
+                            mood_ids[category].append(file_id)
             fallback = list(dict.fromkeys(all_ids))
             _MOOD_PUBLIC_CACHE = {
                 category: list(dict.fromkeys(ids)) or fallback
