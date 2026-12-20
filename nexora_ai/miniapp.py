@@ -70,18 +70,24 @@ async def miniapp_page(request: web.Request) -> web.Response:
 <div id="captcha"></div><div id="status">Загружаем проверку…</div></main>
 <script>
 let tg=null;
+let telegramInitData='';
 const statusEl=document.getElementById('status');
 function setStatus(s){{statusEl.textContent=s;}}
+function getLaunchData(){{
+ const query=new URLSearchParams(window.location.search);
+ const hash=new URLSearchParams(window.location.hash.replace(/^#/, ''));
+ return query.get('tgWebAppData')||hash.get('tgWebAppData')||'';
+}}
 function renderCaptcha(){{
- if(!window.turnstile||!tg?.initData)return;
+ if(!window.turnstile||!telegramInitData)return;
  window.turnstile.render('#captcha',{{sitekey:'{site_key}',theme:'dark',callback:async token=>{{
   setStatus('Проверяем…');
   try{{
-   const response=await fetch('/api/verify',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify({{initData:tg.initData,turnstileToken:token}})}});
+   const response=await fetch('/api/verify',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify({{initData:telegramInitData,turnstileToken:token}})}});
    const data=await response.json();
    if(!response.ok||!data.ok)throw new Error(data.error||'Проверка не пройдена');
-   setStatus('Готово! Возвращаемся в NEXORA AI…');
-   tg.sendData('verified');
+   setStatus('Готово! Проверка пройдена. Вернись в чат с NEXORA AI.');
+   if(tg?.sendData)tg.sendData('verified');
   }}catch(error){{setStatus(error.message||'Ошибка проверки. Попробуй ещё раз.');window.turnstile.reset();}}
  }},'expired-callback':()=>setStatus('Проверка истекла. Подтверди ещё раз.'),'error-callback':()=>setStatus('Ошибка Cloudflare. Обнови страницу.')}})
 }}
@@ -89,10 +95,13 @@ async function boot(){{
  // Telegram may populate initData shortly after the WebView and SDK are created.
  for(let i=0;i<50;i++){{
   const app=window.Telegram?.WebApp;
-  if(app?.initData){{tg=app;tg.ready();tg.expand();break;}}
+  if(app){{tg=app;if(app.initData){{telegramInitData=app.initData;break;}}}}
+  telegramInitData=getLaunchData();
+  if(telegramInitData)break;
   await new Promise(resolve=>setTimeout(resolve,100));
  }}
- if(!tg?.initData){{setStatus('Telegram не передал данные Mini App. Закрой окно и снова открой его кнопкой в чате с ботом.');return;}}
+ if(!telegramInitData){{setStatus('Данные Telegram не найдены: приложение открыто без параметров Web App. Проверь, что кнопка отправлена как KeyboardButton с WebAppInfo.');return;}}
+ if(tg){{tg.ready();tg.expand();}}
  for(let i=0;i<50&&!window.turnstile;i++){{await new Promise(resolve=>setTimeout(resolve,100));}}
  if(!window.turnstile){{setStatus('Не удалось загрузить проверку Cloudflare. Проверь подключение и обнови Mini App.');return;}}
  renderCaptcha();
