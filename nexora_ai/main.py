@@ -915,7 +915,7 @@ async def image_generation_command(message: Message):
     if not prompt:
         await message.answer("Напиши описание после команды, например: /image уютная библиотека в стиле акварели")
         return
-    if not is_ai_configured():
+    if not is_ai_configured("primary"):
         await message.answer(tr(lang, "ai_off"))
         return
     allowed, tier = await consume_pro_feature(message.from_user.id, "images")
@@ -943,7 +943,7 @@ async def slides_generation_command(message: Message):
     if not topic:
         await message.answer("Напиши тему после команды, например: /slides Солнечная система")
         return
-    if not is_ai_configured():
+    if not is_ai_configured("primary"):
         await message.answer(tr(lang, "ai_off"))
         return
 
@@ -1010,7 +1010,7 @@ async def slides_generation_command(message: Message):
 @dp.message(F.photo)
 async def photo_handler(message: Message, bot: Bot):
     lang = await get_language(message.from_user.id)
-    if not is_ai_configured():
+    if not is_ai_configured("secondary"):
         await message.answer(tr(lang, "ai_off"))
         return
 
@@ -1044,7 +1044,7 @@ async def photo_handler(message: Message, bot: Bot):
 @dp.message(F.voice | F.audio)
 async def audio_handler(message: Message, bot: Bot):
     lang = await get_language(message.from_user.id)
-    if not is_ai_configured():
+    if not is_ai_configured("secondary"):
         await message.answer(tr(lang, "ai_off"))
         return
 
@@ -1093,7 +1093,7 @@ async def chat_fallback(message: Message):
     if calculation is not None:
         await message.answer(f"= {calculation}")
         return
-    if not is_ai_configured():
+    if not is_ai_configured("secondary"):
         await message.answer(tr(lang, "ai_off"))
         return
 
