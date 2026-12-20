@@ -1057,7 +1057,7 @@ async def image_generation_command(message: Message):
         active_plan, _ = await get_active_plan(user_row) if user_row else ("free", "—")
         daily_limit = {"free": FREE_DAILY_IMAGES, "plus": PLUS_DAILY_IMAGES, "pro": PRO_DAILY_IMAGES}[active_plan]
         await message.answer(
-            f"На сегодня лимит изображений исчерпан ({daily_limit} в день). 
+            f"На сегодня лимит изображений исчерпан ({daily_limit} в день). "
             "Лимит обновится завтра."
         )
         return
