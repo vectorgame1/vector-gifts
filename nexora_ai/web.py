@@ -8,6 +8,7 @@ from aiogram.webhook.aiohttp_server import SimpleRequestHandler, setup_applicati
 
 from main import dp, init_db
 from config import BOT_TOKEN
+from miniapp import setup_miniapp_routes
 
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("nexora.web")
@@ -66,6 +67,7 @@ def create_app() -> web.Application:
     setup_application(app, dp, bot=bot)
     dp.startup.register(on_startup)
     dp.shutdown.register(on_shutdown)
+    setup_miniapp_routes(app)
     app.router.add_get("/health", lambda request: web.json_response({"status": "ok", "service": "nexora-ai"}))
     return app
 
