@@ -646,7 +646,7 @@ async def settings_command(message: Message):
     title, current = labels.get(lang, labels["ru"])
     mode_label = "AI Writer" if mode == "writer" else "AI Chat"
     await message.answer(
-        f"{title}\\n{current} <b>{mode_label}</b>",
+        f"{title}\n{current} <b>{mode_label}</b>",
         reply_markup=settings_keyboard(mode, lang),
         parse_mode="HTML",
     )
@@ -674,26 +674,31 @@ async def settings_action(callback: CallbackQuery):
         await callback.message.answer(tr(lang, "chat_mode" if mode == "chat" else "writer_mode"))
         return
 
+    clear_text = {
+        "ru": ("🧹 История диалогов очищена.", "Очистка отменена.", "Да, очистить", "Отмена", "Очистить сохранённую историю диалогов? Это действие нельзя отменить."),
+        "be": ("🧹 Гісторыя дыялогаў ачышчана.", "Ачыстка скасавана.", "Так, ачысціць", "Адмена", "Ачысціць захаваную гісторыю дыялогаў? Гэта нельга адмяніць."),
+        "en": ("🧹 Conversation history cleared.", "Clearing cancelled.", "Yes, clear", "Cancel", "Clear saved conversation history? This cannot be undone."),
+        "pl": ("🧹 Historia rozmów została wyczyszczona.", "Anulowano czyszczenie.", "Tak, wyczyść", "Anuluj", "Wyczyścić zapisaną historię rozmów? Tego nie można cofnąć."),
+    }
+    cleared, cancelled, yes_label, no_label, confirm_text = clear_text.get(lang, clear_text["ru"])
+
     if action == "clear" and len(parts) == 3 and parts[2] == "confirm":
         await clear_history(callback.from_user.id)
-        await callback.message.edit_text("🧹 История диалогов очищена.")
+        await callback.message.edit_text(cleared)
         await callback.answer()
         return
 
     if action == "clear" and len(parts) == 3 and parts[2] == "cancel":
-        await callback.message.edit_text("Очистка отменена.")
+        await callback.message.edit_text(cancelled)
         await callback.answer()
         return
 
     if action == "clear":
         kb = InlineKeyboardBuilder()
-        kb.button(text="Да, очистить", callback_data="settings:clear:confirm")
-        kb.button(text="Отмена", callback_data="settings:clear:cancel")
+        kb.button(text=yes_label, callback_data="settings:clear:confirm")
+        kb.button(text=no_label, callback_data="settings:clear:cancel")
         kb.adjust(2)
-        await callback.message.answer(
-            "Очистить сохранённую историю диалогов? Это действие нельзя отменить.",
-            reply_markup=kb.as_markup(),
-        )
+        await callback.message.answer(confirm_text, reply_markup=kb.as_markup())
         await callback.answer()
         return
 
