@@ -678,26 +678,28 @@ async def _get_public_mood_stickers(bot: Bot, mood: str) -> list[str]:
     global _MOOD_PUBLIC_CACHE
     async with _MOOD_PUBLIC_CACHE_LOCK:
         if _MOOD_PUBLIC_CACHE is None:
-            found: list[str] = []
+            all_ids: list[str] = []
+            mood_ids = {key: [] for key in MOOD_LABELS}
             for pack_name in PUBLIC_MOOD_PACKS:
                 try:
                     sticker_set = await bot.get_sticker_set(pack_name)
-                    found.extend(
-                        sticker.file_id for sticker in sticker_set.stickers
-                        if getattr(sticker, "file_id", None)
-                    )
+                    for sticker in sticker_set.stickers:
+                        file_id = getattr(sticker, "file_id", None)
+                        if not file_id:
+                            continue
+                        all_ids.append(file_id)
+                        for category in MOOD_LABELS:
+                            if _sticker_matches_mood(sticker, category):
+                                mood_ids[category].append(file_id)
                 except Exception:
-                    # A public directory entry may be removed, private, or unavailable to Bot API.
+                    # A directory entry may be removed, private, or unavailable to Bot API.
                     log.debug("Public sticker set unavailable: %s", pack_name)
-            _MOOD_PUBLIC_CACHE = list(dict.fromkeys(found))
-    # Prefer emoji-tagged stickers that fit the detected mood; fall back to the public pool.
-    # Cache contains file IDs only, so fetch metadata lazily when no mood-specific match exists.
-    if not _MOOD_PUBLIC_CACHE:
-        return []
-    # The first pass is intentionally cached across messages to avoid repeated directory lookups.
-    # Use mood-specific pools built from the sticker's Telegram emoji metadata on the first scan.
-    return _MOOD_PUBLIC_CACHE
-
+            fallback = list(dict.fromkeys(all_ids))
+            _MOOD_PUBLIC_CACHE = {
+                category: list(dict.fromkeys(ids)) or fallback
+                for category, ids in mood_ids.items()
+            }
+    return _MOOD_PUBLIC_CACHE.get(mood, [])
 
 async def send_mood_sticker(message: Message, bot: Bot, source_text: str) -> None:
     mood = detect_mood(source_text)
