@@ -33,6 +33,7 @@ from config import (
     PRO_PRICE_STARS, SUPPORT_USERNAME,
 )
 from i18n import LANGUAGES, TEXTS, detect_language
+from verification import VerificationMiddleware, verification_enabled, is_user_verified, verification_keyboard, verification_prompt
 from ai_client import (
     AIConfigurationError, generate_reply, is_ai_configured, clear_history,
     analyze_image, transcribe_audio, generate_image,
@@ -41,6 +42,9 @@ from ai_client import (
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("nexora")
 dp = Dispatcher()
+if verification_enabled():
+    dp.message.middleware(VerificationMiddleware())
+    dp.callback_query.middleware(VerificationMiddleware())
 
 PLAN_LIMITS = {"free": 20, "plus": 100, "pro": 300}
 PLAN_LABELS = {"free": "FREE", "plus": "PLUS", "pro": "PRO"}
@@ -207,6 +211,7 @@ async def init_db() -> None:
             "usage_date": "ALTER TABLE users ADD COLUMN usage_date TEXT",
             "daily_images": "ALTER TABLE users ADD COLUMN daily_images INTEGER NOT NULL DEFAULT 0",
             "daily_slides": "ALTER TABLE users ADD COLUMN daily_slides INTEGER NOT NULL DEFAULT 0",
+            "verified": "ALTER TABLE users ADD COLUMN verified INTEGER NOT NULL DEFAULT 0",
         }
         for column, sql in migrations.items():
             if column not in columns:
@@ -288,6 +293,51 @@ async def get_active_plan(row) -> tuple[str, str]:
             return "free", "—"
         return plan, expiry.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     return "free", "—"
+
+
+async def build_profile_text(user_id: int, lang: str) -> str:
+    row = await get_user(user_id)
+    if row is None:
+        return "Профиль пока не найден. Отправь /start."
+    plan, expires = await get_active_plan(row)
+    today = datetime.now(timezone.utc).date().isoformat()
+    used = row["daily_requests"] if row["usage_date"] == today else 0
+    is_admin = user_id in ADMIN_IDS
+    limit = "∞" if is_admin else str(PLAN_LIMITS[plan])
+    plan_name = "ADMIN" if is_admin else PLAN_LABELS[plan]
+    if is_admin:
+        quota = f"{used} / ∞"
+        bar = "━━━━━━━━━━"
+        note = "Лимиты для администратора отключены"
+    else:
+        cap = PLAN_LIMITS[plan]
+        ratio = min(1.0, used / cap) if cap else 0
+        filled = min(10, int(ratio * 10))
+        bar = "█" * filled + "░" * (10 - filled)
+        quota = f"{used} / {cap}"
+        note = f"Использовано {int(ratio * 100)}% дневного лимита"
+    labels = {
+        "ru": ("ТВОЙ ПРОФИЛЬ", "Пользователь NEXORA AI", "ТАРИФ", "AI-ЗАПРОСЫ СЕГОДНЯ", "ПОДПИСКА ДО", "АККАУНТ АДМИНИСТРАТОРА"),
+        "be": ("ТВОЙ ПРОФІЛЬ", "Карыстальнік NEXORA AI", "ТАРЫФ", "AI-ЗАПЫТЫ СЁННЯ", "ПАДПІСКА ДА", "УЛІКОВЫ ЗАПІС АДМІНІСТРАТАРА"),
+        "en": ("YOUR PROFILE", "NEXORA AI user", "PLAN", "AI REQUESTS TODAY", "PLAN EXPIRES", "ADMINISTRATOR ACCOUNT"),
+        "pl": ("TWÓJ PROFIL", "Użytkownik NEXORA AI", "PLAN", "ZAPYTANIA AI DZISIAJ", "PLAN DO", "KONTO ADMINISTRATORA"),
+    }
+    title, subtitle, plan_label, usage_label, expiry_label, admin_label = labels.get(lang, labels["ru"])
+    status = admin_label if is_admin else "Аккаунт активен"
+    return (
+        f"✦ <b>N E X O R A   A I</b>\n"
+        f"<b>{title}</b>\n"
+        f"<i>{subtitle}</i>\n\n"
+        f"┌ <b>ID</b>  <code>{user_id}</code>\n"
+        f"├ <b>{plan_label}</b>  <b>{plan_name}</b>\n"
+        f"└ <b>СТАТУС</b>  {status}\n\n"
+        f"📊 <b>{usage_label}</b>\n"
+        f"<code>{bar}</code>\n"
+        f"<b>{quota}</b>\n"
+        f"<i>{note}</i>\n\n"
+        f"◷ <b>{expiry_label}</b>\n"
+        f"<code>{expires}</code>"
+    )
 
 
 async def consume_request(user_id: int):
@@ -441,11 +491,35 @@ async def create_invoice(bot: Bot, user_id: int, plan: str, lang: str):
 @dp.message(CommandStart())
 async def start(message: Message):
     lang = await save_user(message.from_user)
+    if verification_enabled() and not await is_user_verified(message.from_user.id):
+        await message.answer(
+            verification_prompt(lang),
+            reply_markup=verification_keyboard(),
+            parse_mode="HTML",
+        )
+        return
     t = TEXTS[lang]
     welcome = t["welcome"].format(name=message.from_user.first_name or "друг")
     if message.from_user.id in ADMIN_IDS:
         welcome += "\n\n👑 <b>ADMIN MODE</b> · внутренние лимиты отключены"
     await message.answer(welcome, reply_markup=main_keyboard(lang), parse_mode="HTML")
+
+
+@dp.message(F.web_app_data)
+async def miniapp_verification_complete(message: Message):
+    if not verification_enabled() or not await is_user_verified(message.from_user.id):
+        await message.answer("Проверка не подтверждена. Используй /start и повтори попытку.")
+        return
+    lang = await get_language(message.from_user.id)
+    t = TEXTS[lang]
+    welcome = t["welcome"].format(name=message.from_user.first_name or "друг")
+    if message.from_user.id in ADMIN_IDS:
+        welcome += "\n\n👑 <b>ADMIN MODE</b> · внутренние лимиты отключены"
+    await message.answer(
+        "✅ <b>Проверка пройдена!</b>\n\n" + welcome,
+        reply_markup=main_keyboard(lang),
+        parse_mode="HTML",
+    )
 
 
 @dp.message(Command("language"))
@@ -649,13 +723,9 @@ async def menu_action(callback: CallbackQuery):
     elif action == "slides":
         await callback.message.answer("📊 Для создания презентации отправь: /slides тема презентации. Функция доступна PRO.")
     elif action == "profile":
-        row = await get_user(callback.from_user.id)
-        plan, expires = await get_active_plan(row)
-        today = datetime.now(timezone.utc).date().isoformat()
-        used = row["daily_requests"] if row["usage_date"] == today else 0
         await callback.message.answer(
-            tr(lang, "profile", user_id=callback.from_user.id, plan=PLAN_LABELS[plan],
-               used=used, limit=PLAN_LIMITS[plan], expires=expires)
+            await build_profile_text(callback.from_user.id, lang),
+            parse_mode="HTML",
         )
     elif action == "plans":
         await callback.message.answer(tr(lang, "plans"), reply_markup=plans_keyboard(lang), parse_mode="HTML")
@@ -692,14 +762,10 @@ async def reply_menu_action(message: Message):
         if row is None:
             await save_user(message.from_user, lang)
             row = await get_user(message.from_user.id)
-        plan, expires = await get_active_plan(row)
-        today = datetime.now(timezone.utc).date().isoformat()
-        used = row["daily_requests"] if row["usage_date"] == today else 0
-        limit = "∞" if message.from_user.id in ADMIN_IDS else PLAN_LIMITS[plan]
         await message.answer(
-            tr(lang, "profile", user_id=message.from_user.id, plan=PLAN_LABELS[plan],
-               used=used, limit=limit, expires=expires),
+            await build_profile_text(message.from_user.id, lang),
             reply_markup=main_keyboard(lang),
+            parse_mode="HTML",
         )
     elif text == "Premium":
         await message.answer(tr(lang, "plans"), reply_markup=plans_keyboard(lang), parse_mode="HTML")
