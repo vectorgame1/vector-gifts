@@ -10,7 +10,7 @@ from urllib.parse import parse_qsl, urlsplit
 import aiohttp
 import aiosqlite
 from aiogram import BaseMiddleware
-from aiogram.types import KeyboardButton, ReplyKeyboardMarkup, WebAppInfo
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 from aiohttp import web
 
 from config import BOT_TOKEN, DB_PATH
@@ -26,16 +26,14 @@ def verification_enabled() -> bool:
     return bool(BOT_TOKEN and TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY and MINIAPP_URL)
 
 
-def verification_keyboard() -> ReplyKeyboardMarkup:
-    return ReplyKeyboardMarkup(
-        keyboard=[[
-            KeyboardButton(
+def verification_keyboard() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[[
+            InlineKeyboardButton(
                 text="🛡 Пройти проверку",
                 web_app=WebAppInfo(url=MINIAPP_URL),
             )
-        ]],
-        resize_keyboard=True,
-        one_time_keyboard=True,
+        ]]
     )
 
 
