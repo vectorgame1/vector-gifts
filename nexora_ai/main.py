@@ -626,6 +626,45 @@ async def new_chat_command(message: Message):
     await message.answer(tr(lang, "new_chat"))
 
 
+@dp.message(Command("admin"))
+async def admin_stats_command(message: Message):
+    user_id = message.from_user.id
+    if user_id not in ADMIN_IDS:
+        await message.answer("Команда доступна только администраторам.")
+        return
+
+    today = datetime.now(timezone.utc).date().isoformat()
+    async with aiosqlite.connect(DB_PATH) as db:
+        cursor = await db.execute(
+            "SELECT COUNT(*), SUM(CASE WHEN usage_date=? AND daily_requests>0 THEN 1 ELSE 0 END), "
+            "SUM(CASE WHEN plan='plus' AND plan_expires_at>? THEN 1 ELSE 0 END), "
+            "SUM(CASE WHEN plan='pro' AND plan_expires_at>? THEN 1 ELSE 0 END) FROM users",
+            (today, datetime.now(timezone.utc).isoformat(), datetime.now(timezone.utc).isoformat()),
+        )
+        users_total, active_today, plus_active, pro_active = await cursor.fetchone()
+        cursor = await db.execute(
+            "SELECT COALESCE(SUM(amount), 0), COUNT(*) FROM payments"
+        )
+        stars_total, payments_total = await cursor.fetchone()
+        cursor = await db.execute(
+            "SELECT COUNT(*) FROM payment_orders WHERE status='pending'"
+        )
+        pending_orders = (await cursor.fetchone())[0]
+
+    await message.answer(
+        "📊 <b>NEXORA · ADMIN STATS</b>\n\n"
+        f"Пользователей: <b>{users_total or 0}</b>\n"
+        f"Активны сегодня: <b>{active_today or 0}</b>\n"
+        f"PLUS сейчас: <b>{plus_active or 0}</b>\n"
+        f"PRO сейчас: <b>{pro_active or 0}</b>\n\n"
+        f"Успешных платежей: <b>{payments_total or 0}</b>\n"
+        f"Получено Stars: <b>{stars_total or 0} ⭐</b>\n"
+        f"Ожидают оплаты: <b>{pending_orders}</b>\n"
+        "<i>Статистика без раскрытия данных отдельных пользователей.</i>",
+        parse_mode="HTML",
+    )
+
+
 @dp.message(Command("terms"))
 async def terms_command(message: Message):
     lang = await get_language(message.from_user.id)
@@ -1233,6 +1272,7 @@ async def audio_handler(message: Message, bot: Bot):
             )
             result = "📝 Расшифровка:\n" + transcript + "\n\n💡 Ответ:\n" + answer
         except Exception:
+            await refund_request(message.from_user.id)
             log.exception("Audio follow-up answer failed; returning transcript")
             result = "📝 Расшифровка:\n" + transcript
         await deliver_long_answer(message, waiting, result)
@@ -1267,8 +1307,10 @@ async def chat_fallback(message: Message, bot: Bot):
         answer = await generate_reply(message.from_user.id, message.text, mode=mode)
         await deliver_long_answer(message, waiting, answer)
     except AIConfigurationError:
+        await refund_request(message.from_user.id)
         await waiting.edit_text(tr(lang, "ai_off"))
     except Exception:
+        await refund_request(message.from_user.id)
         log.exception("AI request failed")
         error_text = {
             "ru": "Не удалось получить ответ от ИИ. Попробуй немного позже.",
