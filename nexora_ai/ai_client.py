@@ -148,6 +148,53 @@ async def generate_reply(
         )
 
         if not isinstance(candidate, str) or not candidate.strip():
+            # Some reasoning models can consume the whole output budget and return
+            # an empty continuation. Retry the original request once with a
+            # lightweight, non-reasoning chat model instead of failing the chat.
+            fallback_model = "@cf/meta/llama-3.1-8b-instruct"
+            if AI_MODEL != fallback_model:
+                logger.warning(
+                    "Cloudflare model %s returned empty content on part %s; retrying with %s",
+                    AI_MODEL, part_number + 1, fallback_model,
+                )
+                fallback_payload = {
+                    "model": fallback_model,
+                    "messages": [
+                        {
+                            "role": "system",
+                            "content": (
+                                BASE_PROMPT + "\\n" + MODE_PROMPTS[selected_mode]
+                                + "\\nGive a complete, concise, useful answer. Finish every sentence."
+                            ),
+                        },
+                        *history,
+                        {"role": "user", "content": user_text[:6000]},
+                    ],
+                    "temperature": 0.6,
+                    "max_tokens": max(400, min(int(max_tokens), 1200)),
+                }
+                async with aiohttp.ClientSession(timeout=timeout) as session:
+                    async with session.post(
+                        url, headers=headers, json=fallback_payload
+                    ) as response:
+                        if response.status >= 400:
+                            body = (await response.text())[:500]
+                            raise RuntimeError(
+                                f"Cloudflare fallback model returned HTTP {response.status}: {body}"
+                            )
+                        fallback_data = await response.json(content_type=None)
+                fallback_choices = fallback_data.get("choices") if isinstance(fallback_data, dict) else None
+                fallback_choice = fallback_choices[0] if isinstance(fallback_choices, list) and fallback_choices else None
+                fallback_message = fallback_choice.get("message") if isinstance(fallback_choice, dict) else None
+                fallback_candidate = fallback_message.get("content") if isinstance(fallback_message, dict) else None
+                if not isinstance(fallback_candidate, str) or not fallback_candidate.strip():
+                    raise RuntimeError("Cloudflare primary and fallback models returned empty responses")
+                logger.info(
+                    "Cloudflare fallback model succeeded: model=%s content_length=%s",
+                    fallback_model, len(fallback_candidate),
+                )
+                parts = [fallback_candidate.strip()]
+                break
             raise RuntimeError("Cloudflare Workers AI returned an empty response")
 
         part = candidate.strip()
