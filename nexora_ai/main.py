@@ -970,7 +970,7 @@ async def slides_generation_command(message: Message):
             "Topic: " + topic[:500]
         )
         outline = await generate_reply(
-            message.from_user.id, instruction, mode="writer", max_tokens=2600
+            message.from_user.id, instruction, mode="writer", max_tokens=2600, account="primary"
         )
         try:
             deck = extract_json_object(outline)
@@ -983,7 +983,7 @@ async def slides_generation_command(message: Message):
                 "Draft:\n" + outline[:7000]
             )
             repaired = await generate_reply(
-                message.from_user.id, repair_instruction, mode="writer", max_tokens=2600
+                message.from_user.id, repair_instruction, mode="writer", max_tokens=2600, account="primary"
             )
             deck = extract_json_object(repaired)
             file_bytes = build_presentation_bytes(deck)
