@@ -576,10 +576,10 @@ async def miniapp_verification_complete(message: Message):
 async def help_command(message: Message):
     lang = await get_language(message.from_user.id)
     help_texts = {
-        "ru": "<b>Команды NEXORA AI</b>\\n/start — открыть главное меню\\n/newchat — начать новый диалог\\n/language — сменить язык\\n/image описание — создать изображение\\n/slides тема — создать презентацию\\n/rules — правила использования\\n/support — поддержка\\n\\nТакже можно просто отправить вопрос или текст.",
-        "be": "<b>Каманды NEXORA AI</b>\\n/start — галоўнае меню\\n/newchat — пачаць новы дыялог\\n/language — змяніць мову\\n/image апісанне — стварыць выяву\\n/slides тэма — стварыць прэзентацыю\\n/rules — правілы\\n/support — падтрымка\\n\\nМожна проста даслаць пытанне або тэкст.",
-        "en": "<b>NEXORA AI commands</b>\\n/start — open the main menu\\n/newchat — start a new conversation\\n/language — change language\\n/image description — create an image\\n/slides topic — create a presentation\\n/rules — usage rules\\n/support — support\\n\\nYou can also just send a question or text.",
-        "pl": "<b>Polecenia NEXORA AI</b>\\n/start — otwórz menu główne\\n/newchat — rozpocznij nową rozmowę\\n/language — zmień język\\n/image opis — utwórz obraz\\n/slides temat — utwórz prezentację\\n/rules — zasady\\n/support — pomoc\\n\\nMożesz też po prostu wysłać pytanie lub tekst.",
+        "ru": "<b>Команды NEXORA AI</b>\n/start — открыть главное меню\n/newchat — начать новый диалог\n/language — сменить язык\n/image описание — создать изображение\n/slides тема — создать презентацию\n/rules — правила использования\n/support — поддержка\n\nТакже можно просто отправить вопрос или текст.",
+        "be": "<b>Каманды NEXORA AI</b>\n/start — галоўнае меню\n/newchat — пачаць новы дыялог\n/language — змяніць мову\n/image апісанне — стварыць выяву\n/slides тэма — стварыць прэзентацыю\n/rules — правілы\n/support — падтрымка\n\nМожна проста даслаць пытанне або тэкст.",
+        "en": "<b>NEXORA AI commands</b>\n/start — open the main menu\n/newchat — start a new conversation\n/language — change language\n/image description — create an image\n/slides topic — create a presentation\n/rules — usage rules\n/support — support\n\nYou can also just send a question or text.",
+        "pl": "<b>Polecenia NEXORA AI</b>\n/start — otwórz menu główne\n/newchat — rozpocznij nową rozmowę\n/language — zmień język\n/image opis — utwórz obraz\n/slides temat — utwórz prezentację\n/rules — zasady\n/support — pomoc\n\nMożesz też po prostu wysłać pytanie lub tekst.",
     }
     await message.answer(help_texts.get(lang, help_texts["ru"]), parse_mode="HTML")
 
