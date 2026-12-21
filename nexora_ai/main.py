@@ -162,9 +162,8 @@ def main_keyboard(lang: str) -> ReplyKeyboardMarkup:
     t = TEXTS[lang]
     rows = [
         [KeyboardButton(text=t["chat"]), KeyboardButton(text=t["writer"])],
+        [KeyboardButton(text=t["tools"]), KeyboardButton(text=t["store"])],
         [KeyboardButton(text=t["calculator"]), KeyboardButton(text=t["translator"])],
-        [KeyboardButton(text=t["tools"])],
-        [KeyboardButton(text=t["store"])],
         [KeyboardButton(text=t["images"]), KeyboardButton(text=t["slides"])],
         [KeyboardButton(text=t["profile"]), KeyboardButton(text=t["premium"])],
         [KeyboardButton(text=t["language"]), KeyboardButton(text=t["settings"])],
@@ -1802,7 +1801,14 @@ async def chat_fallback(message: Message, bot: Bot):
 
     row = await get_user(message.from_user.id)
     mode = row["ai_mode"] if row else "chat"
-    waiting = await message.answer("⏳")
+    await bot.send_chat_action(message.chat.id, "typing")
+    waiting_text = {
+        "ru": "✦ <b>NEXORA AI</b>\n⏳ Готовлю ответ…",
+        "be": "✦ <b>NEXORA AI</b>\n⏳ Рыхтую адказ…",
+        "en": "✦ <b>NEXORA AI</b>\n⏳ Preparing your answer…",
+        "pl": "✦ <b>NEXORA AI</b>\n⏳ Przygotowuję odpowiedź…",
+    }
+    waiting = await message.answer(waiting_text.get(lang, waiting_text["ru"]), parse_mode="HTML")
     try:
         tool = PENDING_TOOLS.pop(message.from_user.id, None)
         prompt = TOOL_PROMPTS[tool] + message.text if tool else message.text
