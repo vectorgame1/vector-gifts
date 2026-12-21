@@ -6,7 +6,7 @@ LANGUAGES = {
 }
 
 TEXTS = {
-    "ru": {
+    "ru": {\n        "slides": "Презентации", "premium": "Тарифы", "settings": "Настройки",
         "welcome": "<b>NEXORA AI</b> · твой AI-помощник, {name}!\n\nОтвечай на вопросы, разбирай сложные темы, создавай тексты и работай с идеями.\n\nВыбери нужный раздел в меню ниже. Презентации PowerPoint доступны в PRO.",
         "chat": "AI Чат", "images": "AI Изображения",
         "writer": "AI Писатель", "profile": "Профиль",
@@ -20,7 +20,7 @@ TEXTS = {
         "admin_stats": "🛠 Панель администратора\nПользователей: {users}",
         "unknown": "Неизвестная команда.",
     },
-    "be": {
+    "be": {\n        "slides": "Прэзентацыі", "premium": "Тарыфы", "settings": "Налады",
         "welcome": "<b>NEXORA AI</b> · твой AI-памочнік, {name}!\n\nАтрымлівай адказы, разбірай складаныя тэмы, стварай тэксты і працуй з ідэямі.\n\nВыберы патрэбны раздзел у меню ніжэй. Прэзентацыі PowerPoint даступныя ў PRO.",
         "chat": "AI Чат", "images": "AI Выявы",
         "writer": "AI Аўтар", "profile": "Профіль",
@@ -34,7 +34,7 @@ TEXTS = {
         "admin_stats": "🛠 Панэль адміністратара\nКарыстальнікаў: {users}",
         "unknown": "Невядомая каманда.",
     },
-    "en": {
+    "en": {\n        "slides": "Presentations", "premium": "Plans", "settings": "Settings",
         "welcome": "<b>NEXORA AI</b> · your AI assistant, {name}!\n\nGet answers, explore difficult topics, write and improve text, and develop ideas.\n\nChoose a section from the menu below. PowerPoint presentations are available with PRO.",
         "chat": "AI Chat", "images": "AI Images",
         "writer": "AI Writer", "profile": "Profile",
@@ -48,7 +48,7 @@ TEXTS = {
         "admin_stats": "🛠 Admin panel\nUsers: {users}",
         "unknown": "Unknown command.",
     },
-    "pl": {
+    "pl": {\n        "slides": "Prezentacje", "premium": "Plany", "settings": "Ustawienia",
         "welcome": "<b>NEXORA AI</b> · Twój asystent AI, {name}!\n\nUzyskuj odpowiedzi, poznawaj trudne zagadnienia, twórz teksty i rozwijaj pomysły.\n\nWybierz sekcję z menu poniżej. Prezentacje PowerPoint są dostępne w PRO.",
         "chat": "Czat AI", "images": "Obrazy AI",
         "writer": "AI Writer", "profile": "Profil",

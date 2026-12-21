@@ -159,11 +159,11 @@ async def deliver_long_answer(message: Message, waiting: Message, text: str) -> 
 def main_keyboard(lang: str) -> ReplyKeyboardMarkup:
     t = TEXTS[lang]
     rows = [
-        [KeyboardButton(text=t["chat"]), KeyboardButton(text=t["images"])],
-        [KeyboardButton(text=t["writer"]), KeyboardButton(text="Slides")],
-        [KeyboardButton(text=t["profile"]), KeyboardButton(text="Premium")],
-        [KeyboardButton(text=t["language"]), KeyboardButton(text=t["rules"])],
-        [KeyboardButton(text=t["support"])],
+        [KeyboardButton(text=t["chat"]), KeyboardButton(text=t["writer"])],
+        [KeyboardButton(text=t["images"]), KeyboardButton(text=t["slides"])],
+        [KeyboardButton(text=t["profile"]), KeyboardButton(text=t["premium"])],
+        [KeyboardButton(text=t["language"]), KeyboardButton(text=t["settings"])],
+        [KeyboardButton(text=t["rules"]), KeyboardButton(text=t["support"])],
     ]
     return ReplyKeyboardMarkup(
         keyboard=rows,
@@ -1049,7 +1049,7 @@ async def menu_action(callback: CallbackQuery):
     await callback.answer()
 
 
-@dp.message(F.text.in_({label for values in TEXTS.values() for label in (values["chat"], values["images"], values["writer"], values["profile"], values["language"], values["rules"], values["support"])} | {"Slides", "Premium"}))
+@dp.message(F.text.in_({label for values in TEXTS.values() for label in (values["chat"], values["images"], values["writer"], values["profile"], values["language"], values["rules"], values["support"], values["slides"], values["premium"], values["settings"])}))
 async def reply_menu_action(message: Message):
     """Handle persistent Reply-keyboard buttons."""
     if not message.text:
@@ -1070,8 +1070,14 @@ async def reply_menu_action(message: Message):
         await message.answer(tr(lang, "writer_mode"), reply_markup=main_keyboard(lang))
     elif text == t["images"]:
         await message.answer("🖼 Чтобы создать изображение, отправь команду:\n/image описание картинки", reply_markup=main_keyboard(lang))
-    elif text == "Slides":
-        await message.answer("📊 Для презентации отправь: /slides тема презентации. Функция доступна PRO.", reply_markup=main_keyboard(lang))
+    elif text == t["slides"]:
+        slides_text = {
+            "ru": "📊 Для презентации отправь: /slides тема презентации. Функция доступна в PRO.",
+            "be": "📊 Каб стварыць прэзентацыю, адпраў: /slides тэма. Функцыя даступная ў PRO.",
+            "en": "📊 To create a presentation, send: /slides presentation topic. Available with PRO.",
+            "pl": "📊 Aby utworzyć prezentację, wyślij: /slides temat prezentacji. Dostępne w PRO.",
+        }
+        await message.answer(slides_text.get(lang, slides_text["ru"]), reply_markup=main_keyboard(lang))
     elif text == t["profile"]:
         row = await get_user(message.from_user.id)
         if row is None:
@@ -1082,8 +1088,24 @@ async def reply_menu_action(message: Message):
             reply_markup=main_keyboard(lang),
             parse_mode="HTML",
         )
-    elif text == "Premium":
+    elif text == t["premium"]:
         await message.answer(tr(lang, "plans"), reply_markup=plans_keyboard(lang), parse_mode="HTML")
+    elif text == t["settings"]:
+        row = await get_user(message.from_user.id)
+        mode = row["ai_mode"] if row and row["ai_mode"] in {"chat", "writer"} else "chat"
+        settings_titles = {
+            "ru": ("⚙️ <b>Настройки NEXORA</b>", "Текущий режим:"),
+            "be": ("⚙️ <b>Налады NEXORA</b>", "Бягучы рэжым:"),
+            "en": ("⚙️ <b>NEXORA settings</b>", "Current mode:"),
+            "pl": ("⚙️ <b>Ustawienia NEXORA</b>", "Aktualny tryb:"),
+        }
+        title, current = settings_titles.get(lang, settings_titles["ru"])
+        mode_label = "AI Writer" if mode == "writer" else "AI Chat"
+        await message.answer(
+            f"{title}\n{current} <b>{mode_label}</b>",
+            reply_markup=settings_keyboard(mode, lang),
+            parse_mode="HTML",
+        )
     elif text == t["language"]:
         await message.answer(t["choose_language"], reply_markup=language_keyboard())
     elif text == t["rules"]:

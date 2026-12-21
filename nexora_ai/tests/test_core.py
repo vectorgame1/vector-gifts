@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 import ai_client
-from main import calculate_expression, split_telegram_text, settings_keyboard, parse_plan_expiry, consume_request, PLAN_LIMITS
+from main import calculate_expression, split_telegram_text, settings_keyboard, main_keyboard, parse_plan_expiry, consume_request, PLAN_LIMITS
 
 
 class CoreHelpersTests(unittest.TestCase):
@@ -31,6 +31,16 @@ class CoreHelpersTests(unittest.TestCase):
 
     def test_split_empty_answer(self):
         self.assertEqual(split_telegram_text("   "), [])
+
+    def test_main_menu_uses_localized_labels_and_has_settings(self):
+        import i18n
+        for lang, labels in i18n.TEXTS.items():
+            keyboard = main_keyboard(lang)
+            buttons = [button.text for row in keyboard.keyboard for button in row]
+            self.assertIn(labels["settings"], buttons)
+            self.assertIn(labels["slides"], buttons)
+            self.assertIn(labels["premium"], buttons)
+            self.assertEqual(len(buttons), 10)
 
     def test_settings_keyboard_has_mode_language_and_clear_actions(self):
         keyboard = settings_keyboard("writer", "en")
