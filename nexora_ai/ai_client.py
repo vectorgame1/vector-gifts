@@ -7,6 +7,45 @@ import aiosqlite
 
 logger = logging.getLogger(__name__)
 
+
+_shared_http_session = None
+
+
+class _ReusableHTTPSession:
+    """Reuse TCP connections while preserving a timeout per AI request."""
+    def __init__(self, timeout):
+        self.timeout = timeout
+
+    async def __aenter__(self):
+        global _shared_http_session
+        if _shared_http_session is None or _shared_http_session.closed:
+            connector = aiohttp.TCPConnector(limit=40, limit_per_host=12, ttl_dns_cache=300, keepalive_timeout=30)
+            _shared_http_session = aiohttp.ClientSession(
+                connector=connector,
+                timeout=aiohttp.ClientTimeout(total=None),
+                raise_for_status=False,
+            )
+        return self
+
+    async def __aexit__(self, exc_type, exc, tb):
+        return False
+
+    def post(self, url, **kwargs):
+        kwargs.setdefault("timeout", self.timeout)
+        return _shared_http_session.post(url, **kwargs)
+
+
+def reusable_http_session(timeout):
+    return _ReusableHTTPSession(timeout)
+
+
+async def close_http_session():
+    """Close the shared connector during graceful application shutdown."""
+    global _shared_http_session
+    if _shared_http_session is not None and not _shared_http_session.closed:
+        await _shared_http_session.close()
+    _shared_http_session = None
+
 # Cloudflare Workers AI, using its OpenAI-compatible Chat Completions endpoint.
 CLOUDFLARE_ACCOUNT_ID = os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip()
 CLOUDFLARE_API_TOKEN = os.getenv("CLOUDFLARE_API_TOKEN", "").strip()
@@ -159,7 +198,7 @@ async def generate_reply(
         }
         try:
             timeout = aiohttp.ClientTimeout(total=45, connect=10, sock_read=38)
-            async with aiohttp.ClientSession(timeout=timeout) as session:
+            async with reusable_http_session(timeout) as session:
                 async with session.post(
                     tryflama_url,
                     headers=tryflama_headers,
@@ -246,7 +285,7 @@ async def generate_reply(
         data = None
         for attempt in range(2):
             try:
-                async with aiohttp.ClientSession(timeout=timeout) as session:
+                async with reusable_http_session(timeout) as session:
                     async with session.post(url, headers=headers, json=payload) as response:
                         if response.status == 429 or response.status >= 500:
                             body = (await response.text())[:500]
@@ -331,7 +370,7 @@ async def generate_reply(
                         "max_tokens": max(400, min(int(max_tokens), 1200)),
                     }
                     try:
-                        async with aiohttp.ClientSession(timeout=timeout) as session:
+                        async with reusable_http_session(timeout) as session:
                             async with session.post(
                                 url, headers=headers, json=fallback_payload
                             ) as response:
@@ -449,7 +488,7 @@ async def prepare_image_prompt(prompt: str, account: str = "primary") -> str:
     }
     timeout = aiohttp.ClientTimeout(total=25, connect=8, sock_read=20)
     try:
-        async with aiohttp.ClientSession(timeout=timeout) as session:
+        async with reusable_http_session(timeout) as session:
             async with session.post(url, headers=headers, json=payload) as response:
                 if response.status >= 400:
                     logger.warning("Image prompt translation unavailable: HTTP %s", response.status)
@@ -497,7 +536,7 @@ async def generate_image(prompt: str) -> bytes:
         "Content-Type": "application/json",
     }
     timeout = aiohttp.ClientTimeout(total=120, connect=10, sock_read=110)
-    async with aiohttp.ClientSession(timeout=timeout) as session:
+    async with reusable_http_session(timeout) as session:
         async with session.post(
             url, headers=headers, json={"prompt": clean_prompt, "steps": 4}
         ) as response:
@@ -566,7 +605,7 @@ async def analyze_image(image_bytes: bytes, mime_type: str, prompt: str) -> str:
     }
 
     timeout = aiohttp.ClientTimeout(total=75, connect=10, sock_read=65)
-    async with aiohttp.ClientSession(timeout=timeout) as session:
+    async with reusable_http_session(timeout) as session:
         async with session.post(url, headers=headers, json=payload) as response:
             if response.status >= 400:
                 body = (await response.text())[:500]
@@ -599,7 +638,7 @@ async def transcribe_audio(audio_bytes: bytes) -> str:
         "Content-Type": "application/octet-stream",
     }
     timeout = aiohttp.ClientTimeout(total=90, connect=10, sock_read=80)
-    async with aiohttp.ClientSession(timeout=timeout) as session:
+    async with reusable_http_session(timeout) as session:
         async with session.post(url, headers=headers, data=audio_bytes) as response:
             if response.status >= 400:
                 body = (await response.text())[:500]
