@@ -1407,10 +1407,10 @@ async def request_gift(callback: CallbackQuery):
     try:
         async with Session() as session:
             async with session.begin():
-                item = await session.get(GiftItem, gift_id)
+                item = await session.scalar(select(GiftItem).where(GiftItem.id == gift_id).with_for_update())
                 if not item or not item.active or item.stock <= 0:
                     raise HTTPException(status_code=409, detail=tr(user.language, "unavailable"))
-                profile = await session.get(CaseProfile, user.telegram_id)
+                profile = await session.scalar(select(CaseProfile).where(CaseProfile.telegram_id == user.telegram_id).with_for_update())
                 balance = profile.points if profile else 0
                 if balance < item.price_stars:
                     raise HTTPException(status_code=409, detail=f"Недостаточно Звёзд: нужно {item.price_stars}, доступно {balance}.")
@@ -2664,10 +2664,10 @@ async def miniapp_request(payload: MiniAppRequestPayload, tg_user: dict = Depend
     async with Session() as session:
         try:
             async with session.begin():
-                item = await session.get(GiftItem, payload.gift_id)
+                item = await session.scalar(select(GiftItem).where(GiftItem.id == payload.gift_id).with_for_update())
                 if not item or not item.active or item.stock <= 0:
                     raise HTTPException(status_code=409, detail="Подарок сейчас недоступен.")
-                profile = await session.get(CaseProfile, user_id)
+                profile = await session.scalar(select(CaseProfile).where(CaseProfile.telegram_id == user_id).with_for_update())
                 balance = profile.points if profile else 0
                 if balance < item.price_stars:
                     raise HTTPException(status_code=409, detail=f"Недостаточно звёзд. Нужно: {item.price_stars} ⭐, у тебя: {balance} ⭐.")
@@ -2842,11 +2842,11 @@ async def update_request(request_id: int, new_status: str):
     refunded = 0
     async with Session() as session:
         async with session.begin():
-            req = await session.get(GiftRequest, request_id)
+            req = await session.scalar(select(GiftRequest).where(GiftRequest.id == request_id).with_for_update())
             if not req:
                 raise HTTPException(status_code=404, detail="Заявка не найдена.")
             user_id = req.telegram_id
-            gift = await session.get(GiftItem, req.gift_id)
+            gift = await session.scalar(select(GiftItem).where(GiftItem.id == req.gift_id).with_for_update())
             gift_title = gift.title if gift else "Подарок"
             if new_status == "approved":
                 if req.status != "pending":
@@ -2860,7 +2860,7 @@ async def update_request(request_id: int, new_status: str):
             elif new_status == "rejected":
                 if req.status != "pending":
                     raise HTTPException(status_code=409, detail="Можно отклонить только ожидающую заявку.")
-                profile = await session.get(CaseProfile, req.telegram_id)
+                profile = await session.scalar(select(CaseProfile).where(CaseProfile.telegram_id == req.telegram_id).with_for_update())
                 if profile is None:
                     profile = CaseProfile(telegram_id=req.telegram_id, points=0)
                     session.add(profile)
