@@ -998,8 +998,8 @@ async def process_pre_checkout(query: PreCheckoutQuery):
         and order[2] == query.total_amount
         and order[3] == query.currency == CURRENCY
         and order[4] == "pending"
-        and order[1] in PLAN_PRICES
-        and PLAN_PRICES.get(order[1]) == query.total_amount
+        and (PLAN_PRICES.get(order[1]) == query.total_amount
+             or STAR_PACKS.get(order[1], {}).get("price") == query.total_amount)
     )
     if valid:
         await query.answer(ok=True)
@@ -1037,6 +1037,11 @@ async def successful_payment(message: Message):
                 and duplicate[2] == payment.currency == CURRENCY
                 and duplicate[3] == payload
             )
+            if same_payment and payload.startswith("credits:"):
+                await db.commit()
+                lang = await get_language(message.from_user.id)
+                await message.answer("⭐ Этот пакет уже был зачислен ранее." if lang == "ru" else "⭐ This pack was already credited.")
+                return
             if same_payment:
                 user_cursor = await db.execute(
                     "SELECT plan, plan_expires_at FROM users WHERE telegram_id=?",
@@ -1075,8 +1080,8 @@ async def successful_payment(message: Message):
                 or order[3] != payment.currency
                 or payment.currency != CURRENCY
                 or order[4] != "pending"
-                or order[1] not in PLAN_PRICES
-                or PLAN_PRICES.get(order[1]) != payment.total_amount):
+                or (PLAN_PRICES.get(order[1]) != payment.total_amount
+                    and STAR_PACKS.get(order[1], {}).get("price") != payment.total_amount)):
             await db.rollback()
             log.error("Unmatched successful payment from user %s", message.from_user.id)
             await message.answer("Оплата получена, но заказ требует проверки поддержки. Используй /paysupport.")
@@ -1090,6 +1095,25 @@ async def successful_payment(message: Message):
         current_plan = user_row[0] if user_row else "free"
         expiry_raw = user_row[1] if user_row else None
         purchased_plan = order[1]
+        if purchased_plan in STAR_PACKS:
+            credits = STAR_PACKS[purchased_plan]["credits"]
+            await db.execute(
+                "UPDATE users SET bonus_requests=bonus_requests+? WHERE telegram_id=?",
+                (credits, message.from_user.id),
+            )
+            await db.execute(
+                "INSERT INTO payments(telegram_charge_id, payload, telegram_id, amount, currency) VALUES (?, ?, ?, ?, ?)",
+                (charge_id, payload, message.from_user.id, payment.total_amount, payment.currency),
+            )
+            await db.execute("UPDATE payment_orders SET status='paid' WHERE payload=?", (payload,))
+            await db.commit()
+            lang = await get_language(message.from_user.id)
+            await message.answer(
+                f"⭐ Готово! Начислено {credits} дополнительных AI-запросов. Они появятся в профиле." if lang == "ru"
+                else f"⭐ Done! {credits} extra AI requests have been added to your balance.",
+                reply_markup=main_keyboard(lang),
+            )
+            return
         effective_plan = purchased_plan
         base = now
         current_expiry = parse_plan_expiry(expiry_raw)
@@ -1126,7 +1150,13 @@ async def menu_action(callback: CallbackQuery):
     t = TEXTS[lang]
     action = callback.data.split(":", 1)[1]
 
-    if action == "home":
+    if action == "store":
+        await callback.message.answer(
+            "⭐ <b>NEXORA STARS STORE</b>\n\nПакеты запросов — разовая покупка без подписки. Купленные запросы используются после дневного лимита." if lang == "ru"
+            else "⭐ <b>NEXORA STARS STORE</b>\n\nOne-time request packs, no subscription. Credits are used after your daily quota.",
+            reply_markup=store_keyboard(lang), parse_mode="HTML",
+        )
+    elif action == "home":
         await callback.message.answer(
             welcome_text(lang),
             reply_markup=main_keyboard(lang),
@@ -1168,6 +1198,20 @@ async def menu_action(callback: CallbackQuery):
 
 
 
+@dp.callback_query(F.data.startswith("credits:"))
+async def buy_credit_pack(callback: CallbackQuery, bot: Bot):
+    pack = callback.data.split(":", 1)[1]
+    if pack not in STAR_PACKS:
+        await callback.answer("Неизвестный пакет" if await get_language(callback.from_user.id) == "ru" else "Unknown pack", show_alert=True)
+        return
+    try:
+        await create_credit_invoice(bot, callback.from_user.id, pack)
+        await callback.answer()
+    except Exception:
+        log.exception("Could not create Stars credit invoice")
+        await callback.answer("Не удалось создать счёт. Попробуй ещё раз." if await get_language(callback.from_user.id) == "ru" else "Could not create invoice. Please try again.", show_alert=True)
+
+
 @dp.callback_query(F.data.startswith("tool:"))
 async def choose_ai_tool(callback: CallbackQuery):
     lang = await get_language(callback.from_user.id)
@@ -1177,14 +1221,14 @@ async def choose_ai_tool(callback: CallbackQuery):
         return
     PENDING_TOOLS[callback.from_user.id] = tool
     prompts = {
-        "ru": {"summary": "📝 Отправь текст для краткого содержания.", "explain": "🧠 Напиши тему, которую нужно объяснить.", "ideas": "💡 Напиши тему для генерации идей.", "improve": "✨ Отправь текст, который нужно улучшить."},
-        "en": {"summary": "📝 Send the text to summarize.", "explain": "🧠 Send the topic you want explained.", "ideas": "💡 Send a topic for idea generation.", "improve": "✨ Send the text you want improved."},
+        "ru": {"summary": "📝 Отправь текст для краткого содержания.", "explain": "🧠 Напиши тему, которую нужно объяснить.", "ideas": "💡 Напиши тему для генерации идей.", "improve": "✨ Отправь текст, который нужно улучшить.", "quiz": "🧪 Напиши тему для теста.", "flashcards": "🗂 Напиши тему для карточек.", "study_plan": "📅 Напиши предмет или цель обучения."},
+        "en": {"summary": "📝 Send the text to summarize.", "explain": "🧠 Send the topic you want explained.", "ideas": "💡 Send a topic for idea generation.", "improve": "✨ Send the text you want improved.", "quiz": "🧪 Send a topic for a quiz.", "flashcards": "🗂 Send a topic for flashcards.", "study_plan": "📅 Send a subject or learning goal."},
     }
     await callback.message.answer(prompts.get(lang, prompts["ru"])[tool])
     await callback.answer()
 
 
-@dp.message(F.text.in_({label for values in TEXTS.values() for label in (values["chat"], values["images"], values["writer"], values["profile"], values["language"], values["rules"], values["support"], values["slides"], values["premium"], values["settings"], values["calculator"], values["translator"], values["tools"])}))
+@dp.message(F.text.in_({label for values in TEXTS.values() for label in (values["chat"], values["images"], values["writer"], values["profile"], values["language"], values["rules"], values["support"], values["slides"], values["premium"], values["settings"], values["calculator"], values["translator"], values["tools"], values["store"])}))
 async def reply_menu_action(message: Message):
     """Handle persistent Reply-keyboard buttons."""
     if not message.text:
@@ -1206,7 +1250,13 @@ async def reply_menu_action(message: Message):
     elif text == t["images"]:
         await message.answer("🖼 " + t["images_info"], reply_markup=main_keyboard(lang))
     elif text == t["tools"]:
-        await message.answer("🧰 Выбери AI-инструмент, затем отправь текст или тему.", reply_markup=tools_keyboard(lang))
+        await message.answer("🧰 Выбери AI-инструмент, затем отправь текст или тему." if lang == "ru" else "🧰 Choose an AI tool, then send text or a topic.", reply_markup=tools_keyboard(lang))
+    elif text == t["store"]:
+        await message.answer(
+            "⭐ <b>NEXORA STARS STORE</b>\n\nПакеты запросов — разовая покупка без подписки. Купленные запросы используются после дневного лимита." if lang == "ru"
+            else "⭐ <b>NEXORA STARS STORE</b>\n\nOne-time request packs, no subscription. Credits are used after your daily quota.",
+            reply_markup=store_keyboard(lang), parse_mode="HTML",
+        )
     elif text == t["calculator"]:
         await message.answer({"ru": "🧮 Калькулятор NEXORA\nОтправь /calc выражение. Примеры:\n/calc 125 * 1.2\n/calc (500 - 80) / 4\n\nМожно также просто отправить арифметическое выражение.", "en": "🧮 NEXORA Calculator\nSend /calc followed by an expression. Examples:\n/calc 125 * 1.2\n/calc (500 - 80) / 4\n\nYou can also send a plain arithmetic expression."}.get(lang, "🧮 Use /calc 2 + 2"), reply_markup=main_keyboard(lang))
     elif text == t["translator"]:
