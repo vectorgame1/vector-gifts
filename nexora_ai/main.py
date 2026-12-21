@@ -207,20 +207,22 @@ def tools_keyboard(lang="ru"):
     return builder.as_markup()
 
 
-def settings_keyboard(mode: str, lang: str = "ru") -> InlineKeyboardMarkup:
+def settings_keyboard(mode: str, lang: str = "ru", style: str = "balanced") -> InlineKeyboardMarkup:
     labels = {
-        "ru": ("💬 AI Chat", "✍️ AI Writer", "🌐 Язык", "🧹 Очистить историю"),
-        "be": ("💬 AI Chat", "✍️ AI Writer", "🌐 Мова", "🧹 Ачысціць гісторыю"),
-        "en": ("💬 AI Chat", "✍️ AI Writer", "🌐 Language", "🧹 Clear history"),
-        "pl": ("💬 AI Chat", "✍️ AI Writer", "🌐 Język", "🧹 Wyczyść historię"),
+        "ru": {"chat": "💬 AI Чат", "writer": "✍️ AI Писатель", "language": "🌐 Язык", "clear": "🧹 Очистить историю", "profile": "👤 Мой профиль", "home": "⌂ Главное меню", "style": {"concise": "Кратко", "balanced": "Сбалансированно", "detailed": "Подробно"}},
+        "en": {"chat": "💬 AI Chat", "writer": "✍️ AI Writer", "language": "🌐 Language", "clear": "🧹 Clear history", "profile": "👤 My profile", "home": "⌂ Main menu", "style": {"concise": "Concise", "balanced": "Balanced", "detailed": "Detailed"}},
     }
-    chat, writer, language, clear = labels.get(lang, labels["ru"])
+    t = labels.get(lang, labels["ru"])
     kb = InlineKeyboardBuilder()
-    kb.button(text=("✅ " if mode == "chat" else "") + chat, callback_data="settings:mode:chat")
-    kb.button(text=("✅ " if mode == "writer" else "") + writer, callback_data="settings:mode:writer")
-    kb.button(text=language, callback_data="menu:language")
-    kb.button(text=clear, callback_data="settings:clear")
-    kb.adjust(2, 1, 1)
+    kb.button(text=("✅ " if mode == "chat" else "") + t["chat"], callback_data="settings:mode:chat")
+    kb.button(text=("✅ " if mode == "writer" else "") + t["writer"], callback_data="settings:mode:writer")
+    for key in ("concise", "balanced", "detailed"):
+        kb.button(text=("🔹 " if style == key else "") + t["style"][key], callback_data=f"settings:style:{key}")
+    kb.button(text=t["language"], callback_data="menu:language")
+    kb.button(text=t["clear"], callback_data="settings:clear")
+    kb.button(text=t["profile"], callback_data="settings:profile")
+    kb.button(text=t["home"], callback_data="settings:home")
+    kb.adjust(2, 3, 2, 2)
     return kb.as_markup()
 
 
@@ -273,6 +275,7 @@ async def init_db() -> None:
             "verified": "ALTER TABLE users ADD COLUMN verified INTEGER NOT NULL DEFAULT 0",
             "bonus_requests": "ALTER TABLE users ADD COLUMN bonus_requests INTEGER NOT NULL DEFAULT 0",
             "bonus_requests_used_today": "ALTER TABLE users ADD COLUMN bonus_requests_used_today INTEGER NOT NULL DEFAULT 0",
+            "response_style": "ALTER TABLE users ADD COLUMN response_style TEXT NOT NULL DEFAULT 'balanced'",
         }
         for column, sql in migrations.items():
             if column not in columns:
@@ -754,6 +757,7 @@ async def settings_command(message: Message):
     lang = await save_user(message.from_user)
     row = await get_user(message.from_user.id)
     mode = row["ai_mode"] if row and row["ai_mode"] in {"chat", "writer"} else "chat"
+    style = row["response_style"] if row and row["response_style"] in {"concise", "balanced", "detailed"} else "balanced"
     labels = {
         "ru": ("⚙️ <b>Настройки NEXORA</b>", "Текущий режим:"),
                 "en": ("⚙️ <b>NEXORA settings</b>", "Current mode:"),
@@ -762,7 +766,7 @@ async def settings_command(message: Message):
     mode_label = "AI Writer" if mode == "writer" else "AI Chat"
     await message.answer(
         f"{title}\n{current} <b>{mode_label}</b>",
-        reply_markup=settings_keyboard(mode, lang),
+        reply_markup=settings_keyboard(mode, lang, style),
         parse_mode="HTML",
     )
 
@@ -773,6 +777,28 @@ async def settings_action(callback: CallbackQuery):
     action = parts[1] if len(parts) > 1 else ""
     lang = await get_language(callback.from_user.id)
 
+    if action == "style" and len(parts) == 3 and parts[2] in {"concise", "balanced", "detailed"}:
+        style = parts[2]
+        async with aiosqlite.connect(DB_PATH, timeout=15) as db:
+            await db.execute("UPDATE users SET response_style=? WHERE telegram_id=?", (style, callback.from_user.id))
+            await db.commit()
+        row = await get_user(callback.from_user.id)
+        mode = row["ai_mode"] if row and row["ai_mode"] in {"chat", "writer"} else "chat"
+        await callback.message.edit_reply_markup(reply_markup=settings_keyboard(mode, lang, style))
+        style_names = {"ru": {"concise": "Кратко", "balanced": "Сбалансированно", "detailed": "Подробно"}, "en": {"concise": "Concise", "balanced": "Balanced", "detailed": "Detailed"}}
+        await callback.answer(style_names.get(lang, style_names["ru"])[style])
+        return
+
+    if action == "profile":
+        await callback.message.answer(await build_profile_text(callback.from_user.id, lang), parse_mode="HTML")
+        await callback.answer()
+        return
+
+    if action == "home":
+        await callback.message.answer(welcome_text(lang), reply_markup=main_keyboard(lang), parse_mode="HTML")
+        await callback.answer()
+        return
+
     if action == "mode" and len(parts) == 3 and parts[2] in {"chat", "writer"}:
         mode = parts[2]
         async with aiosqlite.connect(DB_PATH, timeout=15) as db:
@@ -782,8 +808,9 @@ async def settings_action(callback: CallbackQuery):
             )
             await db.commit()
         row = await get_user(callback.from_user.id)
+        style = row["response_style"] if row and row["response_style"] in {"concise", "balanced", "detailed"} else "balanced"
         await callback.message.edit_reply_markup(
-            reply_markup=settings_keyboard(row["ai_mode"] if row else mode, lang)
+            reply_markup=settings_keyboard(row["ai_mode"] if row else mode, lang, style)
         )
         updated_labels = {"ru": "Режим изменён", "en": "Mode updated"}
         await callback.answer(updated_labels.get(lang, updated_labels["ru"]))
@@ -1735,6 +1762,13 @@ async def chat_fallback(message: Message, bot: Bot):
     try:
         tool = PENDING_TOOLS.pop(message.from_user.id, None)
         prompt = TOOL_PROMPTS[tool] + message.text if tool else message.text
+        style = row["response_style"] if row and row["response_style"] in {"concise", "balanced", "detailed"} else "balanced"
+        style_instructions = {
+            "concise": "Answer concisely. Prioritize essential information and avoid unnecessary detail.\n\n",
+            "balanced": "Give a clear, balanced answer with enough explanation to be useful.\n\n",
+            "detailed": "Give a thorough, well-structured answer. Explain steps and include examples when useful.\n\n",
+        }
+        prompt = style_instructions[style] + prompt
         answer = await generate_reply(message.from_user.id, prompt, mode=mode)
         await deliver_long_answer(message, waiting, answer)
     except AIConfigurationError:
