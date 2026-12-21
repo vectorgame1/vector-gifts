@@ -1141,6 +1141,8 @@ async def reply_menu_action(message: Message):
         await message.answer(tr(lang, "writer_mode"), reply_markup=main_keyboard(lang))
     elif text == t["images"]:
         await message.answer("🖼 " + t["images_info"], reply_markup=main_keyboard(lang))
+    elif text == t["tools"]:
+        await message.answer("🧰 Выбери AI-инструмент, затем отправь текст или тему.", reply_markup=tools_keyboard(lang))
     elif text == t["calculator"]:
         await message.answer({"ru": "🧮 Калькулятор NEXORA\nОтправь /calc выражение. Примеры:\n/calc 125 * 1.2\n/calc (500 - 80) / 4\n\nМожно также просто отправить арифметическое выражение.", "en": "🧮 NEXORA Calculator\nSend /calc followed by an expression. Examples:\n/calc 125 * 1.2\n/calc (500 - 80) / 4\n\nYou can also send a plain arithmetic expression."}.get(lang, "🧮 Use /calc 2 + 2"), reply_markup=main_keyboard(lang))
     elif text == t["translator"]:
