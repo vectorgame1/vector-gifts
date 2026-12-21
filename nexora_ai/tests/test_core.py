@@ -41,6 +41,9 @@ class CoreHelpersTests(unittest.TestCase):
             self.assertIn(labels["slides"], buttons)
             self.assertIn(labels["premium"], buttons)
             self.assertEqual(len(buttons), 10)
+            plans = __import__("main").plans_keyboard(lang)
+            back_button = plans.inline_keyboard[-1][0]
+            self.assertIn(back_button.text, {"ru": "⬅️ Меню", "be": "⬅️ Меню", "en": "⬅️ Menu", "pl": "⬅️ Menu"}.values())
 
     def test_settings_keyboard_has_mode_language_and_clear_actions(self):
         keyboard = settings_keyboard("writer", "en")

@@ -207,7 +207,8 @@ def plans_keyboard(lang: str) -> InlineKeyboardMarkup:
             kb.button(text=tr(lang, "buy", plan=label, price=price), callback_data=f"buy:{plan}")
         else:
             kb.button(text=f"{label} · скоро", callback_data=f"buy:{plan}")
-    kb.button(text="⬅️ Menu", callback_data="menu:home")
+    back_labels = {"ru": "⬅️ Меню", "be": "⬅️ Меню", "en": "⬅️ Menu", "pl": "⬅️ Menu"}
+    kb.button(text=back_labels.get(lang, back_labels["ru"]), callback_data="menu:home")
     kb.adjust(1)
     return kb.as_markup()
 
@@ -672,7 +673,8 @@ async def settings_action(callback: CallbackQuery):
         await callback.message.edit_reply_markup(
             reply_markup=settings_keyboard(row["ai_mode"] if row else mode, lang)
         )
-        await callback.answer("Режим изменён" if lang == "ru" else "Mode updated")
+        updated_labels = {"ru": "Режим изменён", "be": "Рэжым зменены", "en": "Mode updated", "pl": "Zmieniono tryb"}
+        await callback.answer(updated_labels.get(lang, updated_labels["ru"]))
         await callback.message.answer(tr(lang, "chat_mode" if mode == "chat" else "writer_mode"))
         return
 
@@ -1069,7 +1071,7 @@ async def reply_menu_action(message: Message):
             await db.commit()
         await message.answer(tr(lang, "writer_mode"), reply_markup=main_keyboard(lang))
     elif text == t["images"]:
-        await message.answer("🖼 Чтобы создать изображение, отправь команду:\n/image описание картинки", reply_markup=main_keyboard(lang))
+        await message.answer("🖼 " + t["images_info"], reply_markup=main_keyboard(lang))
     elif text == t["slides"]:
         slides_text = {
             "ru": "📊 Для презентации отправь: /slides тема презентации. Функция доступна в PRO.",
