@@ -70,7 +70,7 @@ BILLING_TEXT = {
         "terms": "NEXORA AI предоставляет цифровые AI-функции. PLUS и PRO оплачиваются внутри Telegram в Stars (XTR), действуют 30 дней и не продлеваются автоматически. Для вопросов по оплате используй /paysupport. Запросы к AI могут обрабатываться сторонним AI-провайдером.",
         "chat_mode": "💬 Режим AI Chat включён. Напиши сообщение.",
         "writer_mode": "✍️ Режим AI Writer включён. Напиши, какой текст нужно создать или отредактировать.",
-        "images_unavailable": "🖼 🖼 Бесплатно доступно 2 изображения в день! Отправь: /image описание картинки.",
+        "images_unavailable": "🖼 Бесплатно доступно 2 изображения в день! Отправь: /image описание картинки.",
         "new_chat": "Контекст текущего диалога очищен.",
         "ai_off": "AI-провайдер не настроен. Администратору нужно добавить TRYFLAMA_API_KEY или резервные учётные данные Cloudflare.",
         "checkout_error": "Не удалось подтвердить заказ. Попробуй создать новый счёт.",
@@ -573,56 +573,40 @@ async def create_invoice(bot: Bot, user_id: int, plan: str, lang: str):
 
 START_TEXT = {
     "ru": (
-        "✦ <b>N E X O R A   A I</b>\n"
-        "<i>Твой интеллектуальный центр</i>\n"
-        "━━━━━━━━━━━━━━━━━━━━\n\n"
-        "Привет! Я помогу разобраться в вопросах, придумать идеи и создавать новое.\n\n"
-        "💬 <b>AI Chat</b>  · ответы и объяснения\n"
-        "✍️ <b>AI Writer</b>  · тексты и переводы\n"
-        "🎨 <b>AI Images</b>  · генерация изображений\n"
-        "📊 <b>Presentations</b>  · PowerPoint в PRO\n"
-        "🧠 <b>Контекст</b>  · помню ход диалога\n\n"
-        "━━━━━━━━━━━━━━━━━━━━\n"
-        "<i>Выбери инструмент ниже или просто напиши мне.</i>"
+        "✦ <b>NEXORA AI</b>\n"
+        "<i>Умный помощник для идей, учёбы и творчества</i>\n\n"
+        "💬 <b>Чат</b> — вопросы и понятные объяснения\n"
+        "✍️ <b>Тексты</b> — написать, улучшить, перевести\n"
+        "🎨 <b>Изображения</b> — создание по описанию\n"
+        "📊 <b>Презентации</b> — PowerPoint в PRO\n\n"
+        "<i>Выбери инструмент в меню или просто напиши, что нужно.</i>"
     ),
     "be": (
-        "✦ <b>N E X O R A   A I</b>\n"
-        "<i>Твой інтэлектуальны цэнтр</i>\n"
-        "━━━━━━━━━━━━━━━━━━━━\n\n"
-        "Прывітанне! Дапамагу з пытаннямі, ідэямі і стварэннем новага.\n\n"
-        "💬 <b>AI Chat</b>  · адказы і тлумачэнні\n"
-        "✍️ <b>AI Writer</b>  · тэксты і пераклады\n"
-        "🎨 <b>AI Images</b>  · стварэнне выяў\n"
-        "📊 <b>Presentations</b>  · PowerPoint у PRO\n"
-        "🧠 <b>Кантэкст</b>  · памятаю ход дыялогу\n\n"
-        "━━━━━━━━━━━━━━━━━━━━\n"
-        "<i>Абяры інструмент ніжэй або проста напішы мне.</i>"
+        "✦ <b>NEXORA AI</b>\n"
+        "<i>Разумны памочнік для ідэй, вучобы і творчасці</i>\n\n"
+        "💬 <b>Чат</b> — пытанні і зразумелыя тлумачэнні\n"
+        "✍️ <b>Тэксты</b> — напісаць, палепшыць, перакласці\n"
+        "🎨 <b>Выявы</b> — стварэнне паводле апісання\n"
+        "📊 <b>Прэзентацыі</b> — PowerPoint у PRO\n\n"
+        "<i>Абяры інструмент у меню або проста напішы, што трэба.</i>"
     ),
     "en": (
-        "✦ <b>N E X O R A   A I</b>\n"
-        "<i>Your intelligent workspace</i>\n"
-        "━━━━━━━━━━━━━━━━━━━━\n\n"
-        "Hello! I can help answer questions, explore ideas and create something new.\n\n"
-        "💬 <b>AI Chat</b>  · answers and explanations\n"
-        "✍️ <b>AI Writer</b>  · writing and translation\n"
-        "🎨 <b>AI Images</b>  · image generation\n"
-        "📊 <b>Presentations</b>  · PowerPoint with PRO\n"
-        "🧠 <b>Context</b>  · remembers the conversation\n\n"
-        "━━━━━━━━━━━━━━━━━━━━\n"
-        "<i>Choose a tool below or simply send me a message.</i>"
+        "✦ <b>NEXORA AI</b>\n"
+        "<i>Your assistant for ideas, learning and creativity</i>\n\n"
+        "💬 <b>Chat</b> — questions and clear explanations\n"
+        "✍️ <b>Writing</b> — create, improve and translate text\n"
+        "🎨 <b>Images</b> — generate from a description\n"
+        "📊 <b>Presentations</b> — PowerPoint with PRO\n\n"
+        "<i>Choose a tool below or simply tell me what you need.</i>"
     ),
     "pl": (
-        "✦ <b>N E X O R A   A I</b>\n"
-        "<i>Twoje inteligentne centrum</i>\n"
-        "━━━━━━━━━━━━━━━━━━━━\n\n"
-        "Cześć! Pomogę znaleźć odpowiedzi, rozwijać pomysły i tworzyć nowe rzeczy.\n\n"
-        "💬 <b>AI Chat</b>  · odpowiedzi i wyjaśnienia\n"
-        "✍️ <b>AI Writer</b>  · teksty i tłumaczenia\n"
-        "🎨 <b>AI Images</b>  · generowanie obrazów\n"
-        "📊 <b>Presentations</b>  · PowerPoint w PRO\n"
-        "🧠 <b>Kontekst</b>  · pamiętam przebieg rozmowy\n\n"
-        "━━━━━━━━━━━━━━━━━━━━\n"
-        "<i>Wybierz narzędzie poniżej lub po prostu napisz.</i>"
+        "✦ <b>NEXORA AI</b>\n"
+        "<i>Asystent do pomysłów, nauki i kreatywności</i>\n\n"
+        "💬 <b>Czat</b> — pytania i jasne wyjaśnienia\n"
+        "✍️ <b>Teksty</b> — pisanie, poprawianie i tłumaczenie\n"
+        "🎨 <b>Obrazy</b> — tworzenie na podstawie opisu\n"
+        "📊 <b>Prezentacje</b> — PowerPoint w PRO\n\n"
+        "<i>Wybierz narzędzie poniżej lub po prostu napisz, czego potrzebujesz.</i>"
     ),
 }
 
