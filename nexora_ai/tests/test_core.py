@@ -23,6 +23,16 @@ class CoreHelpersTests(unittest.TestCase):
         self.assertEqual(detect_language("pl-PL"), "ru")
         self.assertEqual(detect_language(None), "ru")
 
+    async def test_ai_http_session_is_reused_and_can_be_closed(self):
+        timeout = ai_client.aiohttp.ClientTimeout(total=3)
+        async with ai_client.reusable_http_session(timeout):
+            first = ai_client._shared_http_session
+        async with ai_client.reusable_http_session(timeout):
+            second = ai_client._shared_http_session
+        self.assertIs(first, second)
+        await ai_client.close_http_session()
+        self.assertIsNone(ai_client._shared_http_session)
+
     def test_chat_provider_accepts_tryflama_without_cloudflare(self):
         with patch.dict("os.environ", {"TRYFLAMA_API_KEY": "test-key", "CF_ACCOUNT_ID_2": "", "CF_API_TOKEN_2": ""}, clear=False):
             self.assertTrue(ai_client.is_chat_configured())
