@@ -185,6 +185,13 @@ def main_keyboard(lang: str) -> ReplyKeyboardMarkup:
 
 
 PENDING_TOOLS = {}
+
+
+def clear_pending_tool(user_id: int) -> None:
+    """Discard a queued one-shot tool when the user changes context."""
+    PENDING_TOOLS.pop(user_id, None)
+
+
 TOOL_PROMPTS = {
     "summary": "Summarize this text. Extract the key points and conclusions.\n\n",
     "explain": "Explain this topic in simple language, step by step, with an example.\n\n",
@@ -735,6 +742,7 @@ def welcome_text(lang: str) -> str:
 
 @dp.message(CommandStart())
 async def start(message: Message):
+    clear_pending_tool(message.from_user.id)
     lang = await save_user(message.from_user)
     if verification_enabled() and not await is_user_verified(message.from_user.id):
         await message.answer(
@@ -816,6 +824,7 @@ async def settings_action(callback: CallbackQuery):
         return
 
     if action == "home":
+        clear_pending_tool(callback.from_user.id)
         await callback.message.answer(welcome_text(lang), reply_markup=main_keyboard(lang), parse_mode="HTML")
         await callback.answer()
         return
@@ -878,6 +887,7 @@ async def language_command(message: Message):
 
 @dp.message(Command("newchat"))
 async def new_chat_command(message: Message):
+    clear_pending_tool(message.from_user.id)
     await clear_history(message.from_user.id)
     lang = await get_language(message.from_user.id)
     await message.answer(tr(lang, "new_chat"))
@@ -1236,11 +1246,13 @@ async def menu_action(callback: CallbackQuery):
             parse_mode="HTML",
         )
     elif action == "chat":
+        clear_pending_tool(callback.from_user.id)
         async with aiosqlite.connect(DB_PATH, timeout=15) as db:
             await db.execute("UPDATE users SET ai_mode='chat' WHERE telegram_id=?", (callback.from_user.id,))
             await db.commit()
         await callback.message.answer(tr(lang, "chat_mode"))
     elif action == "writer":
+        clear_pending_tool(callback.from_user.id)
         async with aiosqlite.connect(DB_PATH, timeout=15) as db:
             await db.execute("UPDATE users SET ai_mode='writer' WHERE telegram_id=?", (callback.from_user.id,))
             await db.commit()
@@ -1314,11 +1326,13 @@ async def reply_menu_action(message: Message):
     text = message.text.strip()
 
     if text == t["chat"]:
+        clear_pending_tool(message.from_user.id)
         async with aiosqlite.connect(DB_PATH, timeout=15) as db:
             await db.execute("UPDATE users SET ai_mode='chat' WHERE telegram_id=?", (message.from_user.id,))
             await db.commit()
         await message.answer(tr(lang, "chat_mode"), reply_markup=main_keyboard(lang))
     elif text == t["writer"]:
+        clear_pending_tool(message.from_user.id)
         async with aiosqlite.connect(DB_PATH, timeout=15) as db:
             await db.execute("UPDATE users SET ai_mode='writer' WHERE telegram_id=?", (message.from_user.id,))
             await db.commit()
