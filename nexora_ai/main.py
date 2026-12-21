@@ -673,9 +673,10 @@ START_TEXT = {
         "<i>Умный помощник для идей, учёбы и творчества</i>\n\n"
         "💬 <b>Чат</b> — вопросы и понятные объяснения\n"
         "✍️ <b>Тексты</b> — написать, улучшить, перевести\n"
+        "🧪 <b>Учёба</b> — тесты, карточки и планы подготовки\n"
         "🎨 <b>Изображения</b> — создание по описанию\n"
         "📊 <b>Презентации</b> — PowerPoint в PRO\n\n"
-        "<i>Выбери инструмент в меню или просто напиши, что нужно.</i>"
+        "<i>Выбери инструмент в меню или просто напиши, что нужно. Дополнительные запросы доступны за ⭐.</i>"
     ),
     "be": (
         "✦ <b>NEXORA AI</b>\n"
@@ -691,9 +692,10 @@ START_TEXT = {
         "<i>Your assistant for ideas, learning and creativity</i>\n\n"
         "💬 <b>Chat</b> — questions and clear explanations\n"
         "✍️ <b>Writing</b> — create, improve and translate text\n"
+        "🧪 <b>Learning</b> — quizzes, flashcards and study plans\n"
         "🎨 <b>Images</b> — generate from a description\n"
         "📊 <b>Presentations</b> — PowerPoint with PRO\n\n"
-        "<i>Choose a tool below or simply tell me what you need.</i>"
+        "<i>Choose a tool below or simply tell me what you need. Extra requests are available with ⭐.</i>"
     ),
     "pl": (
         "✦ <b>NEXORA AI</b>\n"
