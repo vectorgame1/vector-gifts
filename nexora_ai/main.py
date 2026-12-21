@@ -777,6 +777,21 @@ async def help_command(message: Message):
     await message.answer(help_texts.get(lang, help_texts["ru"]), parse_mode="HTML")
 
 
+@dp.message(Command("chat", "writer"))
+async def mode_shortcut_command(message: Message):
+    lang = await save_user(message.from_user)
+    mode = (message.text or "").split(maxsplit=1)[0].split("@", 1)[0].lstrip("/").lower()
+    selected = "writer" if mode == "writer" else "chat"
+    clear_pending_tool(message.from_user.id)
+    async with aiosqlite.connect(DB_PATH, timeout=15) as db:
+        await db.execute(
+            "UPDATE users SET ai_mode=? WHERE telegram_id=?",
+            (selected, message.from_user.id),
+        )
+        await db.commit()
+    await message.answer(tr(lang, "writer_mode" if selected == "writer" else "chat_mode"))
+
+
 @dp.message(Command("quiz", "flashcards", "studyplan", "summarize", "explain", "ideas", "improve"))
 async def super_tool_command(message: Message):
     lang = await get_language(message.from_user.id)
