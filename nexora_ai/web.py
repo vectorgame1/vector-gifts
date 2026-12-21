@@ -4,6 +4,7 @@ from urllib.parse import urlsplit
 
 from aiohttp import web
 from aiogram import Bot
+from aiogram.types import BotCommand
 from aiogram.webhook.aiohttp_server import SimpleRequestHandler, setup_application
 
 from main import dp, init_db
@@ -31,10 +32,45 @@ async def on_startup(bot: Bot) -> None:
     log.info("Telegram token belongs to bot username=@%s id=%s", me.username, me.id)
 
     target_url = f"{PUBLIC_URL}{WEBHOOK_PATH}"
+    # Explicitly subscribe to every update type handled by this dispatcher.
+    # Preserve queued Telegram updates across deploys instead of silently dropping them.
     await bot.set_webhook(
         target_url,
         secret_token=WEBHOOK_SECRET or None,
-        drop_pending_updates=True,
+        allowed_updates=dp.resolve_used_update_types(),
+        drop_pending_updates=False,
+    )
+
+    # Publish useful commands in Telegram's native command menu.
+    await bot.set_my_commands(
+        [
+            BotCommand(command="start", description="Открыть главное меню"),
+            BotCommand(command="help", description="Все команды NEXORA"),
+            BotCommand(command="chat", description="Режим AI Chat"),
+            BotCommand(command="writer", description="Режим AI Writer"),
+            BotCommand(command="quiz", description="Создать тест"),
+            BotCommand(command="flashcards", description="Учебные карточки"),
+            BotCommand(command="studyplan", description="План обучения"),
+            BotCommand(command="summarize", description="Краткое содержание текста"),
+            BotCommand(command="explain", description="Объяснить тему"),
+            BotCommand(command="ideas", description="Генератор идей"),
+        ],
+        language_code="ru",
+    )
+    await bot.set_my_commands(
+        [
+            BotCommand(command="start", description="Open main menu"),
+            BotCommand(command="help", description="All NEXORA commands"),
+            BotCommand(command="chat", description="AI Chat mode"),
+            BotCommand(command="writer", description="AI Writer mode"),
+            BotCommand(command="quiz", description="Create a quiz"),
+            BotCommand(command="flashcards", description="Study flashcards"),
+            BotCommand(command="studyplan", description="Build a study plan"),
+            BotCommand(command="summarize", description="Summarize text"),
+            BotCommand(command="explain", description="Explain a topic"),
+            BotCommand(command="ideas", description="Generate ideas"),
+        ],
+        language_code="en",
     )
 
     # Verify Telegram's stored webhook configuration; never print credentials.
