@@ -170,14 +170,21 @@ def main_keyboard(lang: str) -> ReplyKeyboardMarkup:
         keyboard=rows,
         resize_keyboard=True,
         is_persistent=True,
-        input_field_placeholder=("Выбери раздел NEXORA AI…" if lang == "ru" else "Choose a NEXORA AI section…"),
+        input_field_placeholder={
+            "ru": "✦ Выбери инструмент NEXORA…",
+            "be": "✦ Абяры інструмент NEXORA…",
+            "en": "✦ Choose a NEXORA tool…",
+            "pl": "✦ Wybierz narzędzie NEXORA…",
+        }.get(lang, "✦ Choose a NEXORA tool…"),
     )
 
 
 def settings_keyboard(mode: str, lang: str = "ru") -> InlineKeyboardMarkup:
     labels = {
         "ru": ("💬 AI Chat", "✍️ AI Writer", "🌐 Язык", "🧹 Очистить историю"),
+        "be": ("💬 AI Chat", "✍️ AI Writer", "🌐 Мова", "🧹 Ачысціць гісторыю"),
         "en": ("💬 AI Chat", "✍️ AI Writer", "🌐 Language", "🧹 Clear history"),
+        "pl": ("💬 AI Chat", "✍️ AI Writer", "🌐 Język", "🧹 Wyczyść historię"),
     }
     chat, writer, language, clear = labels.get(lang, labels["ru"])
     kb = InlineKeyboardBuilder()
@@ -206,7 +213,7 @@ def plans_keyboard(lang: str) -> InlineKeyboardMarkup:
             kb.button(text=tr(lang, "buy", plan=label, price=price), callback_data=f"buy:{plan}")
         else:
             kb.button(text=f"{label} · скоро", callback_data=f"buy:{plan}")
-    back_labels = {"ru": "⬅️ Меню", "en": "⬅️ Menu"}
+    back_labels = {"ru": "⬅️ Главное меню", "be": "⬅️ Галоўнае меню", "en": "⬅️ Main menu", "pl": "⬅️ Menu główne"}
     kb.button(text=back_labels.get(lang, back_labels["ru"]), callback_data="menu:home")
     kb.adjust(1)
     return kb.as_markup()
@@ -383,6 +390,18 @@ async def build_profile_text(user_id: int, lang: str) -> str:
     expiry_label = "No expiry" if plan == "free" else expires
     mode_label = "AI Writer" if mode == "writer" else "AI Chat"
     slides_quota = str(slides_limit) if slides_limit else "not available"
+    if lang == "pl":
+        plan_display = "Dostęp bez limitu" if unlimited else PLAN_LABELS[plan]
+        note = "Brak limitu zapytań" if unlimited else f"Wykorzystano {int(ratio * 100)}% dziennego limitu"
+        expiry_label = "Bez terminu" if plan == "free" else expires
+        slides_quota = str(slides_limit) if slides_limit else "niedostępne"
+        return (
+            f"✦ <b>N E X O R A   A I</b>\n<b>TWÓJ PROFIL</b>\n<i>{display_name}</i>\n\n"
+            f"┌ <b>PLAN</b>  <b>{plan_display}</b>\n├ <b>TRYB</b>  {mode_label}\n└ <b>STATUS</b>  Konto aktywne\n\n"
+            f"📊 <b>ZAPYTANIA AI DZISIAJ</b>\n<code>{bar}</code>\n<b>{quota}</b>\n<i>{note}</i>\n\n"
+            f"🖼 <b>OBRAZY</b>  {images_used}/{image_limit}\n📑 <b>SLAJDY</b>  {slides_used}/{slides_quota}\n"
+            f"◷ <b>PLAN DO</b>\n<code>{expiry_label}</code>"
+        )
     return (
         f"✦ <b>N E X O R A   A I</b>\n<b>YOUR PROFILE</b>\n<i>{display_name}</i>\n\n"
         f"┌ <b>PLAN</b>  <b>{plan_display}</b>\n├ <b>MODE</b>  {mode_label}\n└ <b>STATUS</b>  Account active\n\n"
