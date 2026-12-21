@@ -102,7 +102,7 @@ BILLING_TEXT = {
         "terms": "NEXORA AI provides digital AI features. PLUS and PRO are paid inside Telegram in Stars (XTR), last 30 days, and do not auto-renew. For payment issues use /paysupport. AI requests may be processed by a third-party AI provider.",
         "chat_mode": "💬 AI Chat mode is on. Send a message.",
         "writer_mode": "✍️ AI Writer mode is on. Tell me what to write or edit.",
-        "images_unavailable": "🖼 🖼 2 free images per day! Send: /image describe your image.",
+        "images_unavailable": "🖼 2 free images per day! Send: /image describe your image.",
         "new_chat": "The current conversation context has been cleared.",
         "ai_off": "The AI provider is not configured. The operator must add TRYFLAMA_API_KEY or Cloudflare fallback credentials.",
         "checkout_error": "The order could not be verified. Please create a new invoice.",
