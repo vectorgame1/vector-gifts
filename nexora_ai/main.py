@@ -881,7 +881,7 @@ async def admin_stats_command(message: Message):
 
 @dp.message(Command("store"))
 async def store_command(message: Message):
-    lang = await get_language(message.from_user.id)
+    lang = await save_user(message.from_user)
     text = (
         "⭐ <b>NEXORA STARS STORE</b>\n\nПакеты запросов — разовая покупка без подписки. Купленные запросы используются после дневного лимита."
         if lang == "ru" else
@@ -1220,6 +1220,7 @@ async def menu_action(callback: CallbackQuery):
 
 @dp.callback_query(F.data.startswith("credits:"))
 async def buy_credit_pack(callback: CallbackQuery, bot: Bot):
+    await save_user(callback.from_user)
     pack = callback.data.split(":", 1)[1]
     if pack not in STAR_PACKS:
         await callback.answer("Неизвестный пакет" if await get_language(callback.from_user.id) == "ru" else "Unknown pack", show_alert=True)
