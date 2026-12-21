@@ -227,6 +227,21 @@ def settings_keyboard(mode: str, lang: str = "ru", style: str = "balanced") -> I
     return kb.as_markup()
 
 
+def settings_summary(mode: str, lang: str, style: str) -> str:
+    titles = {
+        "ru": ("⚙️ <b>Настройки NEXORA</b>", "Текущий режим:", "Стиль ответов:"),
+        "en": ("⚙️ <b>NEXORA settings</b>", "Current mode:", "Response style:"),
+    }
+    style_names = {
+        "ru": {"concise": "Кратко", "balanced": "Сбалансированно", "detailed": "Подробно"},
+        "en": {"concise": "Concise", "balanced": "Balanced", "detailed": "Detailed"},
+    }
+    title, mode_title, style_title = titles.get(lang, titles["ru"])
+    mode_label = "AI Writer" if mode == "writer" else "AI Chat"
+    style_label = style_names.get(lang, style_names["ru"]).get(style, "Сбалансированно")
+    return f"{title}\n{mode_title} <b>{mode_label}</b>\n{style_title} <b>{style_label}</b>"
+
+
 def language_keyboard(lang: str = "ru") -> InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
     for code, label in LANGUAGES.items():
@@ -790,7 +805,7 @@ async def settings_action(callback: CallbackQuery):
             await db.commit()
         row = await get_user(callback.from_user.id)
         mode = row["ai_mode"] if row and row["ai_mode"] in {"chat", "writer"} else "chat"
-        await callback.message.edit_reply_markup(reply_markup=settings_keyboard(mode, lang, style))
+        await callback.message.edit_text(settings_summary(mode, lang, style), reply_markup=settings_keyboard(mode, lang, style), parse_mode="HTML")
         style_names = {"ru": {"concise": "Кратко", "balanced": "Сбалансированно", "detailed": "Подробно"}, "en": {"concise": "Concise", "balanced": "Balanced", "detailed": "Detailed"}}
         await callback.answer(style_names.get(lang, style_names["ru"])[style])
         return
@@ -815,8 +830,11 @@ async def settings_action(callback: CallbackQuery):
             await db.commit()
         row = await get_user(callback.from_user.id)
         style = row["response_style"] if row and row["response_style"] in {"concise", "balanced", "detailed"} else "balanced"
-        await callback.message.edit_reply_markup(
-            reply_markup=settings_keyboard(row["ai_mode"] if row else mode, lang, style)
+        current_mode = row["ai_mode"] if row else mode
+        await callback.message.edit_text(
+            settings_summary(current_mode, lang, style),
+            reply_markup=settings_keyboard(current_mode, lang, style),
+            parse_mode="HTML",
         )
         updated_labels = {"ru": "Режим изменён", "en": "Mode updated"}
         await callback.answer(updated_labels.get(lang, updated_labels["ru"]))
