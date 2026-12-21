@@ -161,6 +161,7 @@ def main_keyboard(lang: str) -> ReplyKeyboardMarkup:
     t = TEXTS[lang]
     rows = [
         [KeyboardButton(text=t["chat"]), KeyboardButton(text=t["writer"])],
+        [KeyboardButton(text=t["calculator"]), KeyboardButton(text=t["translator"])],
         [KeyboardButton(text=t["images"]), KeyboardButton(text=t["slides"])],
         [KeyboardButton(text=t["profile"]), KeyboardButton(text=t["premium"])],
         [KeyboardButton(text=t["language"]), KeyboardButton(text=t["settings"])],
@@ -1057,6 +1058,13 @@ async def menu_action(callback: CallbackQuery):
         await callback.message.answer(tr(lang, "writer_mode"))
     elif action == "images":
         await callback.message.answer(tr(lang, "images_unavailable"))
+    elif action == "calculator":
+        await callback.message.answer({"ru": "🧮 Отправь /calc выражение, например: /calc (125 + 75) * 1.2", "en": "🧮 Send /calc followed by an expression, e.g. /calc (125 + 75) * 1.2"}.get(lang, "🧮 /calc 2 + 2"))
+    elif action == "translator":
+        async with aiosqlite.connect(DB_PATH, timeout=15) as db:
+            await db.execute("UPDATE users SET ai_mode='writer' WHERE telegram_id=?", (callback.from_user.id,))
+            await db.commit()
+        await callback.message.answer({"ru": "🌍 Режим переводчика готов. Отправь текст и укажи язык перевода, например: «Переведи на английский: ...»", "en": "🌍 Translator mode is ready. Send text and name the target language, e.g. “Translate into Spanish: ...”"}.get(lang, "🌍 Send text and the target language."))
     elif action == "slides":
         await callback.message.answer("📊 Для создания презентации отправь: /slides тема презентации. Функция доступна PRO.")
     elif action == "profile":
@@ -1071,7 +1079,7 @@ async def menu_action(callback: CallbackQuery):
     await callback.answer()
 
 
-@dp.message(F.text.in_({label for values in TEXTS.values() for label in (values["chat"], values["images"], values["writer"], values["profile"], values["language"], values["rules"], values["support"], values["slides"], values["premium"], values["settings"])}))
+@dp.message(F.text.in_({label for values in TEXTS.values() for label in (values["chat"], values["images"], values["writer"], values["profile"], values["language"], values["rules"], values["support"], values["slides"], values["premium"], values["settings"], values["calculator"], values["translator"])}))
 async def reply_menu_action(message: Message):
     """Handle persistent Reply-keyboard buttons."""
     if not message.text:
@@ -1092,6 +1100,13 @@ async def reply_menu_action(message: Message):
         await message.answer(tr(lang, "writer_mode"), reply_markup=main_keyboard(lang))
     elif text == t["images"]:
         await message.answer("🖼 " + t["images_info"], reply_markup=main_keyboard(lang))
+    elif text == t["calculator"]:
+        await message.answer({"ru": "🧮 Калькулятор NEXORA\nОтправь /calc выражение. Примеры:\n/calc 125 * 1.2\n/calc (500 - 80) / 4\n\nМожно также просто отправить арифметическое выражение.", "en": "🧮 NEXORA Calculator\nSend /calc followed by an expression. Examples:\n/calc 125 * 1.2\n/calc (500 - 80) / 4\n\nYou can also send a plain arithmetic expression."}.get(lang, "🧮 Use /calc 2 + 2"), reply_markup=main_keyboard(lang))
+    elif text == t["translator"]:
+        async with aiosqlite.connect(DB_PATH, timeout=15) as db:
+            await db.execute("UPDATE users SET ai_mode='writer' WHERE telegram_id=?", (message.from_user.id,))
+            await db.commit()
+        await message.answer({"ru": "🌍 Переводчик включён. Отправь текст и укажи язык, на который перевести.", "en": "🌍 Translator is ready. Send the text and specify the target language."}.get(lang, "🌍 Translator is ready."), reply_markup=main_keyboard(lang))
     elif text == t["slides"]:
         slides_text = {
             "ru": "📊 Для презентации отправь: /slides тема презентации. Функция доступна в PRO.",
@@ -1316,6 +1331,23 @@ def extract_json_object(text: str) -> dict:
     if not isinstance(data, dict):
         raise ValueError("Presentation data must be an object")
     return data
+
+
+@dp.message(Command("calc"))
+async def calculator_command(message: Message):
+    """Evaluate a safe arithmetic expression without sending it to an AI provider."""
+    expression = (message.text or "").partition(" ")[2].strip()
+    lang = await get_language(message.from_user.id)
+    if not expression:
+        hint = "Пример: /calc (125 + 75) * 1.2" if lang == "ru" else "Example: /calc (125 + 75) * 1.2"
+        await message.answer("🧮 " + hint)
+        return
+    result = calculate_expression(expression)
+    if result is None:
+        error = "Не получилось вычислить. Используй обычные числа и знаки + − * / ( )." if lang == "ru" else "Could not calculate that. Use numbers and basic operators + - * / ( )."
+        await message.answer("⚠️ " + error)
+        return
+    await message.answer(f"🧮 {expression} = {result}")
 
 
 @dp.message(Command("image"))
