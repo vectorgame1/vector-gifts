@@ -10,7 +10,8 @@ Python 3.11+ · aiogram 3 · SQLite · Cloudflare Workers AI · optional TryFlam
 - Image generation, photo analysis, audio transcription, and PowerPoint presentations (plan limits apply).
 - Telegram Stars checkout (`XTR`) for PLUS (75 Stars) and PRO (150 Stars), each valid for 30 days without automatic renewal.
 - Server-side payment validation, duplicate-charge protection, and payment history.
-- `/admin` aggregate dashboard restricted to IDs in `ADMIN_IDS`.\n- `/settings` for AI mode, language, and conversation-history controls.
+- `/admin` aggregate dashboard restricted to IDs in `ADMIN_IDS`.
+- `/settings` for AI mode, language, and conversation-history controls.
 - `/privacy`, `/terms`, `/paysupport`, and `/support` help users understand data handling and get assistance.
 
 ## AI provider configuration

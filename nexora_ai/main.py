@@ -36,7 +36,7 @@ from i18n import LANGUAGES, TEXTS, detect_language
 from verification import VerificationMiddleware, verification_enabled, is_user_verified, verification_keyboard, verification_prompt
 from ai_client import (
     AIConfigurationError, generate_reply, is_ai_configured, clear_history,
-    analyze_image, transcribe_audio, generate_image,
+    analyze_image, transcribe_audio, generate_image, is_chat_configured,
 )
 
 logging.basicConfig(level=logging.INFO)
@@ -71,7 +71,7 @@ BILLING_TEXT = {
         "writer_mode": "✍️ Режим AI Writer включён. Напиши, какой текст нужно создать или отредактировать.",
         "images_unavailable": "🖼 🖼 Бесплатно доступно 2 изображения в день! Отправь: /image описание картинки.",
         "new_chat": "Контекст текущего диалога очищен.",
-        "ai_off": "Cloudflare Workers AI пока не настроен. Проверь CLOUDFLARE_ACCOUNT_ID и CLOUDFLARE_API_TOKEN в Render.",
+        "ai_off": "AI-провайдер не настроен. Администратору нужно добавить TRYFLAMA_API_KEY или резервные учётные данные Cloudflare.",
         "checkout_error": "Не удалось подтвердить заказ. Попробуй создать новый счёт.",
     },
     "be": {
@@ -103,7 +103,7 @@ BILLING_TEXT = {
         "writer_mode": "✍️ AI Writer mode is on. Tell me what to write or edit.",
         "images_unavailable": "🖼 🖼 2 free images per day! Send: /image describe your image.",
         "new_chat": "The current conversation context has been cleared.",
-        "ai_off": "The AI provider is not configured. The operator must add AI_API_KEY to environment variables.",
+        "ai_off": "The AI provider is not configured. The operator must add TRYFLAMA_API_KEY or Cloudflare fallback credentials.",
         "checkout_error": "The order could not be verified. Please create a new invoice.",
     },
     "pl": {
@@ -1425,7 +1425,7 @@ async def chat_fallback(message: Message, bot: Bot):
     if calculation is not None:
         await message.answer(f"= {calculation}")
         return
-    if not is_ai_configured("secondary"):
+    if not is_chat_configured():
         await message.answer(tr(lang, "ai_off"))
         return
 

@@ -92,6 +92,11 @@ class AIConfigurationError(RuntimeError):
     pass
 
 
+def is_chat_configured() -> bool:
+    """Chat can use TryFlama directly or the secondary Cloudflare fallback."""
+    return bool(os.getenv("TRYFLAMA_API_KEY", "").strip()) or is_ai_configured("secondary")
+
+
 def is_ai_configured(account: str | None = None) -> bool:
     if account:
         account_id, api_token, model = get_cloudflare_credentials(account)

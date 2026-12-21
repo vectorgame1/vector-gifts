@@ -2,6 +2,7 @@ import asyncio
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 import aiosqlite
@@ -14,6 +15,15 @@ from main import calculate_expression, split_telegram_text, settings_keyboard
 
 
 class CoreHelpersTests(unittest.TestCase):
+    def test_chat_provider_accepts_tryflama_without_cloudflare(self):
+        with patch.dict("os.environ", {"TRYFLAMA_API_KEY": "test-key", "CF_ACCOUNT_ID_2": "", "CF_API_TOKEN_2": ""}, clear=False):
+            self.assertTrue(ai_client.is_chat_configured())
+            self.assertFalse(ai_client.is_ai_configured("secondary"))
+
+    def test_chat_provider_requires_a_configured_provider(self):
+        with patch.dict("os.environ", {"TRYFLAMA_API_KEY": "", "CF_ACCOUNT_ID_2": "", "CF_API_TOKEN_2": ""}, clear=False):
+            self.assertFalse(ai_client.is_chat_configured())
+
     def test_split_respects_message_limit(self):
         chunks = split_telegram_text(("word " * 80).strip(), limit=32)
         self.assertGreater(len(chunks), 1)
