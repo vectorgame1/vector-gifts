@@ -227,11 +227,11 @@ def settings_keyboard(mode: str, lang: str = "ru", style: str = "balanced") -> I
     return kb.as_markup()
 
 
-def language_keyboard() -> InlineKeyboardMarkup:
+def language_keyboard(lang: str = "ru") -> InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
     for code, label in LANGUAGES.items():
         kb.button(text=label, callback_data=f"lang:{code}")
-    kb.button(text=("⬅️ Главное меню" if next(iter(LANGUAGES)) == "ru" else "⬅️ Main menu"), callback_data="menu:home")
+    kb.button(text=("⬅️ Главное меню" if lang == "ru" else "⬅️ Main menu"), callback_data="menu:home")
     kb.adjust(2, 2, 1)
     return kb.as_markup()
 
@@ -855,7 +855,7 @@ async def settings_action(callback: CallbackQuery):
 @dp.message(Command("language"))
 async def language_command(message: Message):
     lang = await save_user(message.from_user)
-    await message.answer(TEXTS[lang]["choose_language"], reply_markup=language_keyboard())
+    await message.answer(TEXTS[lang]["choose_language"], reply_markup=language_keyboard(lang))
 
 
 @dp.message(Command("newchat"))
