@@ -7,6 +7,7 @@ from aiogram import Bot
 from aiogram.webhook.aiohttp_server import SimpleRequestHandler, setup_application
 
 from main import dp, init_db
+from ai_client import close_http_session
 from config import BOT_TOKEN
 from miniapp import setup_miniapp_routes
 
@@ -52,6 +53,7 @@ async def on_startup(bot: Bot) -> None:
 async def on_shutdown(bot: Bot) -> None:
     # Do not delete the webhook during a rolling deploy: an old instance
     # shutting down could erase the webhook registered by the new instance.
+    await close_http_session()
     await bot.session.close()
 
 
