@@ -49,7 +49,7 @@ DB_PATH = os.getenv("DB_PATH", "nexora.sqlite3").strip() or "nexora.sqlite3"
 
 
 async def _load_history(user_id: int, mode: str) -> list[dict[str, str]]:
-    """Load a bounded, newest-first context window for the selected user and mode."""
+    """Load a bounded context window in chronological order for the selected user and mode."""
     async with aiosqlite.connect(DB_PATH, timeout=15) as db:
         cursor = await db.execute(
             "SELECT role, content FROM chat_history "
