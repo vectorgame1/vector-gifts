@@ -12,7 +12,7 @@ sys.path.insert(0, str(ROOT))
 
 import ai_client
 from i18n import detect_language, LANGUAGES
-from main import calculate_expression, split_telegram_text, settings_keyboard, main_keyboard, parse_plan_expiry, consume_request, PLAN_LIMITS
+from main import calculate_expression, split_telegram_text, settings_keyboard, main_keyboard, tools_keyboard, parse_plan_expiry, consume_request, refund_request, PLAN_LIMITS, STAR_PACKS
 
 
 class CoreHelpersTests(unittest.TestCase):
@@ -48,12 +48,18 @@ class CoreHelpersTests(unittest.TestCase):
             self.assertIn(labels["settings"], buttons)
             self.assertIn(labels["slides"], buttons)
             self.assertIn(labels["premium"], buttons)
-            self.assertEqual(len(buttons), 12)
+            self.assertEqual(len(buttons), 13)
+            self.assertIn(labels["store"], buttons)
             self.assertIn(labels["calculator"], buttons)
             self.assertIn(labels["translator"], buttons)
             plans = __import__("main").plans_keyboard(lang)
             back_button = plans.inline_keyboard[-1][0]
             self.assertIn(back_button.text, {"ru": "⬅️ Меню", "be": "⬅️ Меню", "en": "⬅️ Menu", "pl": "⬅️ Menu"}.values())
+
+    def test_stars_store_and_study_tools_are_available(self):
+        self.assertEqual(STAR_PACKS["credits_10"], {"credits": 10, "price": 10})
+        self.assertEqual(STAR_PACKS["credits_150"], {"credits": 150, "price": 90})
+        self.assertEqual(sum(len(row) for row in tools_keyboard("ru").inline_keyboard), 7)
 
     def test_settings_keyboard_has_mode_language_and_clear_actions(self):
         keyboard = settings_keyboard("writer", "en")
@@ -106,7 +112,9 @@ class UsageConcurrencyTests(unittest.IsolatedAsyncioTestCase):
                     plan TEXT NOT NULL DEFAULT 'free',
                     plan_expires_at TEXT,
                     daily_requests INTEGER NOT NULL DEFAULT 0,
-                    usage_date TEXT
+                    usage_date TEXT,
+                    bonus_requests INTEGER NOT NULL DEFAULT 0,
+                    bonus_requests_used_today INTEGER NOT NULL DEFAULT 0
                 )
             """)
             from datetime import datetime, timezone
@@ -121,6 +129,25 @@ class UsageConcurrencyTests(unittest.IsolatedAsyncioTestCase):
         self.main.DB_PATH = self.original_db_path
         self.main.ADMIN_IDS = self.original_admin_ids
         self.temp_dir.cleanup()
+
+    async def test_bonus_requests_are_used_after_daily_limit_and_refunded(self):
+        from datetime import datetime, timezone
+        today = datetime.now(timezone.utc).date().isoformat()
+        async with aiosqlite.connect(self.db_path) as db:
+            await db.execute(
+                "UPDATE users SET daily_requests=?, usage_date=?, bonus_requests=2 WHERE telegram_id=303",
+                (PLAN_LIMITS["free"], today),
+            )
+            await db.commit()
+        allowed, _, _, _ = await consume_request(303)
+        self.assertTrue(allowed)
+        async with aiosqlite.connect(self.db_path) as db:
+            cursor = await db.execute("SELECT bonus_requests, bonus_requests_used_today FROM users WHERE telegram_id=303")
+            self.assertEqual(await cursor.fetchone(), (1, 1))
+        await refund_request(303)
+        async with aiosqlite.connect(self.db_path) as db:
+            cursor = await db.execute("SELECT bonus_requests, bonus_requests_used_today, daily_requests FROM users WHERE telegram_id=303")
+            self.assertEqual(await cursor.fetchone(), (2, 0, PLAN_LIMITS["free"]))
 
     async def test_parallel_requests_cannot_exceed_daily_limit(self):
         results = await asyncio.gather(*(consume_request(303) for _ in range(12)))
