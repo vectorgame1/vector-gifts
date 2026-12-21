@@ -1,4 +1,5 @@
 import ast
+import html
 import asyncio
 import logging
 import io
@@ -169,7 +170,7 @@ def main_keyboard(lang: str) -> ReplyKeyboardMarkup:
         keyboard=rows,
         resize_keyboard=True,
         is_persistent=True,
-        input_field_placeholder="Выбери раздел NEXORA AI…",
+        input_field_placeholder=("Выбери раздел NEXORA AI…" if lang == "ru" else "Choose a NEXORA AI section…"),
     )
 
 
@@ -207,7 +208,7 @@ def plans_keyboard(lang: str) -> InlineKeyboardMarkup:
             kb.button(text=tr(lang, "buy", plan=label, price=price), callback_data=f"buy:{plan}")
         else:
             kb.button(text=f"{label} · скоро", callback_data=f"buy:{plan}")
-    back_labels = {"ru": "⬅️ Меню", "be": "⬅️ Меню", "en": "⬅️ Menu", "pl": "⬅️ Menu"}
+    back_labels = {"ru": "⬅️ Меню", "en": "⬅️ Menu"}
     kb.button(text=back_labels.get(lang, back_labels["ru"]), callback_data="menu:home")
     kb.adjust(1)
     return kb.as_markup()
@@ -290,7 +291,7 @@ async def save_user(user, language: str | None = None) -> str:
             "SELECT language FROM users WHERE telegram_id = ?", (user.id,)
         )
         row = await cursor.fetchone()
-        selected = language or (row[0] if row else detect_language(user.language_code))
+        selected = language if language in LANGUAGES else (row[0] if row and row[0] in LANGUAGES else detect_language(user.language_code))
         await db.execute(
             """INSERT INTO users (telegram_id, username, first_name, language)
                VALUES (?, ?, ?, ?)
@@ -313,7 +314,7 @@ async def get_user(user_id: int):
 
 async def get_language(user_id: int) -> str:
     row = await get_user(user_id)
-    return row["language"] if row else "ru"
+    return row["language"] if row and row["language"] in LANGUAGES else "ru"
 
 
 def parse_plan_expiry(value: str | None) -> datetime | None:
@@ -349,38 +350,47 @@ async def get_active_plan(row) -> tuple[str, str]:
 async def build_profile_text(user_id: int, lang: str) -> str:
     row = await get_user(user_id)
     if row is None:
-        return "Профиль пока не найден. Отправь /start."
+        return "Профиль пока не найден. Отправь /start." if lang == "ru" else "Profile not found yet. Send /start."
+    lang = lang if lang in LANGUAGES else "ru"
     plan, expires = await get_active_plan(row)
     today = datetime.now(timezone.utc).date().isoformat()
     used = row["daily_requests"] if row["usage_date"] == today else 0
+    images_used = row["daily_images"] if row["usage_date"] == today else 0
+    slides_used = row["daily_slides"] if row["usage_date"] == today else 0
     unlimited = user_id in ADMIN_IDS
     cap = PLAN_LIMITS[plan]
     ratio = min(1.0, used / cap) if cap else 0
     filled = 10 if unlimited else min(10, int(ratio * 10))
     bar = "█" * filled + "░" * (10 - filled)
     quota = f"{used} / ∞" if unlimited else f"{used} / {cap}"
-    note = "Лимит запросов не ограничен" if unlimited else f"Использовано {int(ratio * 100)}% дневного лимита"
-    plan_display = "Безлимит" if unlimited else PLAN_LABELS[plan]
-    labels = {
-        "ru": ("ТВОЙ ПРОФИЛЬ", "Пользователь NEXORA AI", "ТАРИФ", "AI-ЗАПРОСЫ СЕГОДНЯ", "ПОДПИСКА ДО", "Аккаунт активен"),
-        "be": ("ТВОЙ ПРОФІЛЬ", "Карыстальнік NEXORA AI", "ТАРЫФ", "AI-ЗАПЫТЫ СЁННЯ", "ПАДПІСКА ДА", "Уліковы запіс актыўны"),
-        "en": ("YOUR PROFILE", "NEXORA AI user", "PLAN", "AI REQUESTS TODAY", "PLAN EXPIRES", "Account active"),
-        "pl": ("TWÓJ PROFIL", "Użytkownik NEXORA AI", "PLAN", "ZAPYTANIA AI DZISIAJ", "PLAN DO", "Konto aktywne"),
-    }
-    title, subtitle, plan_label, usage_label, expiry_label, status = labels.get(lang, labels["ru"])
+    display_name = html.escape((row["first_name"] or row["username"] or "NEXORA user")[:64])
+    mode = row["ai_mode"] if row["ai_mode"] in {"chat", "writer"} else "chat"
+    image_limit = PRO_DAILY_IMAGES if plan == "pro" else PLUS_DAILY_IMAGES if plan == "plus" else FREE_DAILY_IMAGES
+    slides_limit = PRO_DAILY_SLIDES if plan == "pro" else 0
+    if lang == "ru":
+        plan_display = "Безлимитный доступ" if unlimited else PLAN_LABELS[plan]
+        note = "Лимит запросов не ограничен" if unlimited else f"Использовано {int(ratio * 100)}% дневного лимита"
+        expiry_label = "Без срока" if plan == "free" else expires
+        mode_label = "AI Writer" if mode == "writer" else "AI Chat"
+        slides_quota = str(slides_limit) if slides_limit else "недоступно"
+        return (
+            f"✦ <b>N E X O R A   A I</b>\n<b>ТВОЙ ПРОФИЛЬ</b>\n<i>{display_name}</i>\n\n"
+            f"┌ <b>ТАРИФ</b>  <b>{plan_display}</b>\n├ <b>РЕЖИМ</b>  {mode_label}\n└ <b>СТАТУС</b>  Аккаунт активен\n\n"
+            f"📊 <b>AI-ЗАПРОСЫ СЕГОДНЯ</b>\n<code>{bar}</code>\n<b>{quota}</b>\n<i>{note}</i>\n\n"
+            f"🖼 <b>ИЗОБРАЖЕНИЯ</b>  {images_used}/{image_limit}\n📑 <b>СЛАЙДЫ</b>  {slides_used}/{slides_quota}\n"
+            f"◷ <b>ПОДПИСКА ДО</b>\n<code>{expiry_label}</code>"
+        )
+    plan_display = "Unlimited access" if unlimited else PLAN_LABELS[plan]
+    note = "No request limit" if unlimited else f"{int(ratio * 100)}% of daily quota used"
+    expiry_label = "No expiry" if plan == "free" else expires
+    mode_label = "AI Writer" if mode == "writer" else "AI Chat"
+    slides_quota = str(slides_limit) if slides_limit else "not available"
     return (
-        f"✦ <b>N E X O R A   A I</b>\n"
-        f"<b>{title}</b>\n"
-        f"<i>{subtitle}</i>\n\n"
-        f"┌ <b>ID</b>  <code>{user_id}</code>\n"
-        f"├ <b>{plan_label}</b>  <b>{plan_display}</b>\n"
-        f"└ <b>СТАТУС</b>  {status}\n\n"
-        f"📊 <b>{usage_label}</b>\n"
-        f"<code>{bar}</code>\n"
-        f"<b>{quota}</b>\n"
-        f"<i>{note}</i>\n\n"
-        f"◷ <b>{expiry_label}</b>\n"
-        f"<code>{expires}</code>"
+        f"✦ <b>N E X O R A   A I</b>\n<b>YOUR PROFILE</b>\n<i>{display_name}</i>\n\n"
+        f"┌ <b>PLAN</b>  <b>{plan_display}</b>\n├ <b>MODE</b>  {mode_label}\n└ <b>STATUS</b>  Account active\n\n"
+        f"📊 <b>AI REQUESTS TODAY</b>\n<code>{bar}</code>\n<b>{quota}</b>\n<i>{note}</i>\n\n"
+        f"🖼 <b>IMAGES</b>  {images_used}/{image_limit}\n📑 <b>SLIDES</b>  {slides_used}/{slides_quota}\n"
+        f"◷ <b>PLAN EXPIRES</b>\n<code>{expiry_label}</code>"
     )
 
 
@@ -847,7 +857,7 @@ async def paysupport_command(message: Message):
 @dp.callback_query(F.data.startswith("lang:"))
 async def change_language(callback: CallbackQuery):
     lang = callback.data.split(":", 1)[1]
-    if lang not in TEXTS:
+    if lang not in LANGUAGES:
         await callback.answer("Unknown language", show_alert=True)
         return
     await save_user(callback.from_user, lang)
