@@ -767,14 +767,54 @@ async def miniapp_verification_complete(message: Message):
     )
 
 
-@dp.message(Command("help"))
+@dp.message(Command("help", "commands"))
 async def help_command(message: Message):
     lang = await get_language(message.from_user.id)
     help_texts = {
-        "ru": "<b>Команды NEXORA AI</b>\n/start — главное меню\n/help — список команд\n/newchat — новый диалог\n/language — сменить язык\n/image описание — создать изображение\n/slides тема — создать презентацию\n/rules — правила\n/support — поддержка\n/privacy — конфиденциальность\n/settings — настройки\n/store — магазин Stars\n/terms — условия\n\nТакже можно просто отправить вопрос или текст.",
-        "en": "<b>NEXORA AI commands</b>\n/start — main menu\n/help — list commands\n/newchat — start a new conversation\n/language — change language\n/image description — generate an image\n/slides topic — create a presentation\n/rules — usage rules\n/support — support\n/privacy — privacy information\n/settings — settings\n/store — Stars store\n/terms — terms\n\nYou can also simply send a question or text.",
+        "ru": "<b>✦ NEXORA SUPER-КОМАНДЫ</b>\\n/start — главное меню\\n/help или /commands — список команд\\n/newchat — новый диалог\\n/chat — режим AI Chat\\n/writer — режим AI Writer\\n/calc выражение — калькулятор\\n/quiz — создать тест\\n/flashcards — учебные карточки\\n/studyplan — план обучения\\n/summarize — краткое содержание\\n/explain — объяснить тему\\n/ideas — генератор идей\\n/improve — улучшить текст\\n/image описание — создать изображение\\n/slides тема — презентация PowerPoint\\n/settings — настройки\\n/store — магазин Stars\\n/language — сменить язык\\n/rules — правила\\n/support — поддержка\\n\\nЗапусти учебную команду и отправь тему или текст следующим сообщением.",
+        "en": "<b>✦ NEXORA SUPER COMMANDS</b>\\n/start — main menu\\n/help or /commands — command list\\n/newchat — new conversation\\n/chat — AI Chat mode\\n/writer — AI Writer mode\\n/calc expression — calculator\\n/quiz — create a quiz\\n/flashcards — study flashcards\\n/studyplan — study plan\\n/summarize — summarize text\\n/explain — explain a topic\\n/ideas — idea generator\\n/improve — improve text\\n/image description — generate an image\\n/slides topic — PowerPoint presentation\\n/settings — settings\\n/store — Stars store\\n/language — change language\\n/rules — usage rules\\n/support — support\\n\\nStart a study command, then send the topic or text in your next message.",
     }
     await message.answer(help_texts.get(lang, help_texts["ru"]), parse_mode="HTML")
+
+
+@dp.message(Command("quiz", "flashcards", "studyplan", "summarize", "explain", "ideas", "improve"))
+async def super_tool_command(message: Message):
+    lang = await get_language(message.from_user.id)
+    command = (message.text or "").split(maxsplit=1)[0].split("@", 1)[0].lstrip("/").lower()
+    command_to_tool = {
+        "quiz": "quiz",
+        "flashcards": "flashcards",
+        "studyplan": "study_plan",
+        "summarize": "summary",
+        "explain": "explain",
+        "ideas": "ideas",
+        "improve": "improve",
+    }
+    tool = command_to_tool.get(command)
+    if not tool:
+        return
+    PENDING_TOOLS[message.from_user.id] = tool
+    prompts = {
+        "ru": {
+            "quiz": "🧪 Напиши тему следующим сообщением — подготовлю тест с ответами.",
+            "flashcards": "🗂 Напиши тему — создам учебные карточки.",
+            "study_plan": "📅 Напиши предмет или учебную цель — составлю реалистичный план.",
+            "summary": "📝 Отправь текст следующим сообщением — выделю главное.",
+            "explain": "🧠 Напиши тему — объясню её простыми словами и на примере.",
+            "ideas": "💡 Напиши тему — предложу 10 практичных идей.",
+            "improve": "✨ Отправь текст — улучшу ясность и грамотность, сохранив смысл.",
+        },
+        "en": {
+            "quiz": "🧪 Send a topic next — I'll create a quiz with answers.",
+            "flashcards": "🗂 Send a topic — I'll create study flashcards.",
+            "study_plan": "📅 Send a subject or goal — I'll make a realistic study plan.",
+            "summary": "📝 Send the text next — I'll extract the key points.",
+            "explain": "🧠 Send a topic — I'll explain it simply with an example.",
+            "ideas": "💡 Send a topic — I'll suggest 10 practical ideas.",
+            "improve": "✨ Send text — I'll improve clarity and grammar while preserving meaning.",
+        },
+    }
+    await message.answer(prompts.get(lang, prompts["ru"])[tool])
 
 
 @dp.message(Command("settings"))
