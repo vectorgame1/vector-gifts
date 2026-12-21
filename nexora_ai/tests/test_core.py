@@ -12,7 +12,7 @@ sys.path.insert(0, str(ROOT))
 
 import ai_client
 from i18n import detect_language, LANGUAGES
-from main import calculate_expression, split_telegram_text, settings_keyboard, main_keyboard, tools_keyboard, language_keyboard, store_keyboard, parse_plan_expiry, consume_request, refund_request, PLAN_LIMITS, STAR_PACKS
+from main import calculate_expression, split_telegram_text, settings_keyboard, main_keyboard, tools_keyboard, language_keyboard, store_keyboard, parse_plan_expiry, consume_request, refund_request, PLAN_LIMITS, STAR_PACKS, PENDING_TOOLS, clear_pending_tool
 
 
 class CoreHelpersTests(unittest.TestCase):
@@ -80,6 +80,11 @@ class CoreHelpersTests(unittest.TestCase):
         writer_button = next(button for button in buttons if button.callback_data == "settings:mode:writer")
         self.assertTrue(writer_button.text.startswith("✅"))
 
+
+    def test_pending_tool_is_cleared_when_context_changes(self):
+        PENDING_TOOLS[909] = "quiz"
+        clear_pending_tool(909)
+        self.assertNotIn(909, PENDING_TOOLS)
 
     def test_calculator_handles_arithmetic(self):
         self.assertEqual(calculate_expression("2 * (3 + 4)"), "14")
