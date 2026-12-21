@@ -444,9 +444,28 @@ async def prepare_image_prompt(prompt: str, account: str = "primary") -> str:
                     logger.warning("Image prompt translation unavailable: HTTP %s", response.status)
                     return source[:2048]
                 data = await response.json(content_type=None)
-        result = data["choices"][0]["message"]["content"].strip()
-        return result[:2048] if result else source[:2048]
-    except (asyncio.TimeoutError, aiohttp.ClientError, KeyError, IndexError, TypeError):
+        # Providers may return a successful HTTP response with an empty or
+        # structurally incomplete completion (for example message.content=null).
+        # Treat that as a failed enhancement and keep the user's original prompt.
+        choices = data.get("choices") if isinstance(data, dict) else None
+        first_choice = choices[0] if isinstance(choices, list) and choices else None
+        message = first_choice.get("message") if isinstance(first_choice, dict) else None
+        result = message.get("content") if isinstance(message, dict) else None
+        if not isinstance(result, str) or not result.strip():
+            logger.warning(
+                "Image prompt translation returned no usable text; using original prompt"
+            )
+            return source[:2048]
+        return result.strip()[:2048]
+    except (
+        asyncio.TimeoutError,
+        aiohttp.ClientError,
+        KeyError,
+        IndexError,
+        TypeError,
+        AttributeError,
+        ValueError,
+    ):
         logger.warning("Image prompt translation failed; using original prompt")
         return source[:2048]
 
