@@ -177,9 +177,7 @@ def main_keyboard(lang: str) -> ReplyKeyboardMarkup:
 def settings_keyboard(mode: str, lang: str = "ru") -> InlineKeyboardMarkup:
     labels = {
         "ru": ("💬 AI Chat", "✍️ AI Writer", "🌐 Язык", "🧹 Очистить историю"),
-        "be": ("💬 AI Chat", "✍️ AI Writer", "🌐 Мова", "🧹 Ачысціць гісторыю"),
         "en": ("💬 AI Chat", "✍️ AI Writer", "🌐 Language", "🧹 Clear history"),
-        "pl": ("💬 AI Chat", "✍️ AI Writer", "🌐 Język", "🧹 Wyczyść historię"),
     }
     chat, writer, language, clear = labels.get(lang, labels["ru"])
     kb = InlineKeyboardBuilder()
@@ -622,7 +620,7 @@ async def start(message: Message):
 @dp.message(F.web_app_data)
 async def miniapp_verification_complete(message: Message):
     if not verification_enabled() or not await is_user_verified(message.from_user.id):
-        await message.answer("Проверка не подтверждена. Используй /start и повтори попытку.")
+        await message.answer("Проверка не подтверждена. Используй /start и повтори попытку." if await get_language(message.from_user.id) == "ru" else "Verification was not confirmed. Use /start and try again.")
         return
     lang = await get_language(message.from_user.id)
     welcome = welcome_text(lang)
@@ -637,10 +635,8 @@ async def miniapp_verification_complete(message: Message):
 async def help_command(message: Message):
     lang = await get_language(message.from_user.id)
     help_texts = {
-        "ru": "<b>Команды NEXORA AI</b>\n/start — открыть главное меню\n/help — список команд\n/newchat — начать новый диалог\n/language — сменить язык\n/image описание — создать изображение\n/slides тема — создать презентацию\n/rules — правила использования\n/support — поддержка\n/privacy — данные и конфиденциальность\n/settings — настройки\n\nТакже можно просто отправить вопрос или текст.",
-        "be": "<b>Каманды NEXORA AI</b>\n/start — галоўнае меню\n/help — спіс каманд\n/newchat — пачаць новы дыялог\n/language — змяніць мову\n/image апісанне — стварыць выяву\n/slides тэма — стварыць прэзентацыю\n/rules — правілы\n/support — падтрымка\n/privacy — даныя і прыватнасць\n/settings — налады\n\nМожна проста даслаць пытанне або тэкст.",
-        "en": "<b>NEXORA AI commands</b>\n/start — open the main menu\n/help — show commands\n/newchat — start a new conversation\n/language — change language\n/image description — create an image\n/slides topic — create a presentation\n/rules — usage rules\n/support — support\n/privacy — data and privacy\n/settings — preferences\n\nYou can also just send a question or text.",
-        "pl": "<b>Polecenia NEXORA AI</b>\n/start — otwórz menu główne\n/help — lista poleceń\n/newchat — rozpocznij nową rozmowę\n/language — zmień język\n/image opis — utwórz obraz\n/slides temat — utwórz prezentację\n/rules — zasady\n/support — pomoc\n/privacy — dane i prywatność\n/settings — ustawienia\n\nMożesz też po prostu wysłać pytanie lub tekst.",
+        "ru": "<b>Команды NEXORA AI</b>\n/start — главное меню\n/help — список команд\n/newchat — новый диалог\n/language — сменить язык\n/image описание — создать изображение\n/slides тема — создать презентацию\n/rules — правила\n/support — поддержка\n/privacy — конфиденциальность\n/settings — настройки\n/terms — условия\n\nТакже можно просто отправить вопрос или текст.",
+        "en": "<b>NEXORA AI commands</b>\n/start — main menu\n/help — list commands\n/newchat — start a new conversation\n/language — change language\n/image description — generate an image\n/slides topic — create a presentation\n/rules — usage rules\n/support — support\n/privacy — privacy information\n/settings — settings\n/terms — terms\n\nYou can also simply send a question or text.",
     }
     await message.answer(help_texts.get(lang, help_texts["ru"]), parse_mode="HTML")
 
@@ -683,7 +679,7 @@ async def settings_action(callback: CallbackQuery):
         await callback.message.edit_reply_markup(
             reply_markup=settings_keyboard(row["ai_mode"] if row else mode, lang)
         )
-        updated_labels = {"ru": "Режим изменён", "be": "Рэжым зменены", "en": "Mode updated", "pl": "Zmieniono tryb"}
+        updated_labels = {"ru": "Режим изменён", "en": "Mode updated"}
         await callback.answer(updated_labels.get(lang, updated_labels["ru"]))
         await callback.message.answer(tr(lang, "chat_mode" if mode == "chat" else "writer_mode"))
         return
@@ -716,7 +712,7 @@ async def settings_action(callback: CallbackQuery):
         await callback.answer()
         return
 
-    await callback.answer("Неизвестное действие", show_alert=True)
+    await callback.answer("Неизвестное действие" if lang == "ru" else "Unknown action", show_alert=True)
 
 
 @dp.message(Command("language"))
@@ -759,7 +755,7 @@ async def admin_stats_command(message: Message):
 
     await message.answer(
         "📊 <b>NEXORA · ADMIN STATS</b>\n\n"
-        f"Пользователей: <b>{users_total or 0}</b>\n"
+        f("Пользователей: <b>{users_total or 0}</b>" if await get_language(user_id) == "ru" else "Users: <b>{users_total or 0}</b>")\n"
         f"Активны сегодня: <b>{active_today or 0}</b>\n"
         f"PLUS сейчас: <b>{plus_active or 0}</b>\n"
         f"PRO сейчас: <b>{pro_active or 0}</b>\n\n"
@@ -858,7 +854,7 @@ async def paysupport_command(message: Message):
 async def change_language(callback: CallbackQuery):
     lang = callback.data.split(":", 1)[1]
     if lang not in LANGUAGES:
-        await callback.answer("Unknown language", show_alert=True)
+        await callback.answer("Неизвестный язык" if await get_language(callback.from_user.id) == "ru" else "Unknown language", show_alert=True)
         return
     await save_user(callback.from_user, lang)
     t = TEXTS[lang]
@@ -870,7 +866,7 @@ async def change_language(callback: CallbackQuery):
 async def buy_plan(callback: CallbackQuery, bot: Bot):
     plan = callback.data.split(":", 1)[1]
     if plan not in PLAN_PRICES:
-        await callback.answer("Unknown plan", show_alert=True)
+        await callback.answer("Неизвестный тариф" if await get_language(callback.from_user.id) == "ru" else "Unknown plan", show_alert=True)
         return
     lang = await get_language(callback.from_user.id)
     price = PLAN_PRICES[plan]
@@ -1313,7 +1309,7 @@ async def image_generation_command(message: Message):
     lang = await get_language(message.from_user.id)
     prompt = (message.text or "").partition(" ")[2].strip()
     if not prompt:
-        await message.answer("Напиши описание после команды, например: /image уютная библиотека в стиле акварели")
+        await message.answer("Напиши описание после команды, например: /image уютная библиотека в стиле акварели" if lang == "ru" else "Add a prompt after the command, e.g. /image a cozy watercolor library")
         return
     if not is_ai_configured("primary"):
         await message.answer(tr(lang, "ai_off"))
@@ -1344,7 +1340,7 @@ async def slides_generation_command(message: Message):
     lang = await get_language(message.from_user.id)
     topic = (message.text or "").partition(" ")[2].strip()
     if not topic:
-        await message.answer("Напиши тему после команды, например: /slides Солнечная система")
+        await message.answer("Напиши тему после команды, например: /slides Солнечная система" if lang == "ru" else "Add a topic after the command, e.g. /slides Solar System")
         return
     if not is_ai_configured("primary"):
         await message.answer(tr(lang, "ai_off"))
@@ -1361,7 +1357,7 @@ async def slides_generation_command(message: Message):
             )
         return
 
-    waiting = await message.answer("Готовлю презентацию PowerPoint…")
+    waiting = await message.answer("Готовлю презентацию PowerPoint…" if lang == "ru" else "Preparing your PowerPoint presentation…")
     try:
         instruction = (
             "Create a polished, accurate, school-friendly PowerPoint outline in the same language as the topic. "
@@ -1398,7 +1394,7 @@ async def slides_generation_command(message: Message):
         filename = (safe_name or "nexora_presentation") + ".pptx"
         await message.answer_document(
             BufferedInputFile(file_bytes, filename=filename),
-            caption="Презентация готова.",
+            caption="Презентация готова." if lang == "ru" else "Your presentation is ready.",
         )
         await waiting.delete()
     except Exception:
@@ -1419,7 +1415,7 @@ async def photo_handler(message: Message, bot: Bot):
 
     photo = message.photo[-1]
     if photo.file_size and photo.file_size > 8 * 1024 * 1024:
-        await message.answer("Фото слишком большое. Отправь изображение размером до 8 МБ.")
+        await message.answer("Фото слишком большое. Отправь изображение размером до 8 МБ." if lang == "ru" else "The image is too large. Please send an image under 8 MB.")
         return
 
     allowed, plan, used, limit = await consume_request(message.from_user.id)
@@ -1427,7 +1423,7 @@ async def photo_handler(message: Message, bot: Bot):
         await message.answer(tr(lang, "limit"), reply_markup=plans_keyboard(lang))
         return
 
-    waiting = await message.answer("🖼 Изучаю фотографию...")
+    waiting = await message.answer("🖼 Изучаю фотографию..." if lang == "ru" else "🖼 Analyzing your image...")
     try:
         telegram_file = await bot.get_file(photo.file_id)
         buffer = await bot.download_file(telegram_file.file_path)
@@ -1442,7 +1438,7 @@ async def photo_handler(message: Message, bot: Bot):
     except Exception:
         log.exception("Image analysis failed")
         await refund_request(message.from_user.id)
-        await waiting.edit_text("Не получилось разобрать фото. Лимит восстановлен. Попробуй отправить более чёткое изображение.")
+        await waiting.edit_text("Не получилось разобрать фото. Лимит восстановлен. Попробуй отправить более чёткое изображение." if lang == "ru" else "Could not analyze the image. Your request limit has been restored. Please try a clearer image.")
 
 
 @dp.message(F.voice | F.audio)
@@ -1454,7 +1450,7 @@ async def audio_handler(message: Message, bot: Bot):
 
     audio = message.voice or message.audio
     if audio.file_size and audio.file_size > 18 * 1024 * 1024:
-        await message.answer("Аудиофайл слишком большой. Отправь запись до 18 МБ.")
+        await message.answer("Аудиофайл слишком большой. Отправь запись до 18 МБ." if lang == "ru" else "The audio file is too large. Please send a recording under 18 MB.")
         return
 
     allowed, plan, used, limit = await consume_request(message.from_user.id)
@@ -1462,7 +1458,7 @@ async def audio_handler(message: Message, bot: Bot):
         await message.answer(tr(lang, "limit"), reply_markup=plans_keyboard(lang))
         return
 
-    waiting = await message.answer("🎧 Расшифровываю аудио...")
+    waiting = await message.answer("🎧 Расшифровываю аудио..." if lang == "ru" else "🎧 Transcribing your audio...")
     try:
         telegram_file = await bot.get_file(audio.file_id)
         buffer = await bot.download_file(telegram_file.file_path)
@@ -1486,7 +1482,7 @@ async def audio_handler(message: Message, bot: Bot):
     except Exception:
         log.exception("Audio transcription failed")
         await refund_request(message.from_user.id)
-        await waiting.edit_text("Не получилось распознать аудио. Лимит восстановлен. Попробуй отправить запись ещё раз.")
+        await waiting.edit_text("Не получилось распознать аудио. Лимит восстановлен. Попробуй отправить запись ещё раз." if lang == "ru" else "Could not transcribe the audio. Your request limit has been restored. Please try again.")
 
 
 @dp.message()
