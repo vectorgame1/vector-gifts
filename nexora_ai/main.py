@@ -203,7 +203,8 @@ def tools_keyboard(lang="ru"):
     builder = InlineKeyboardBuilder()
     for label, key in labels.get(lang, labels["ru"]):
         builder.button(text=label, callback_data=f"tool:{key}")
-    builder.adjust(2)
+    builder.button(text=("⬅️ Главное меню" if lang == "ru" else "⬅️ Main menu"), callback_data="menu:home")
+    builder.adjust(2, 2, 2, 1)
     return builder.as_markup()
 
 
@@ -230,7 +231,8 @@ def language_keyboard() -> InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
     for code, label in LANGUAGES.items():
         kb.button(text=label, callback_data=f"lang:{code}")
-    kb.adjust(2, 2)
+    kb.button(text="⬅️ Main menu", callback_data="menu:home")
+    kb.adjust(2, 2, 1)
     return kb.as_markup()
 
 
@@ -635,6 +637,7 @@ def store_keyboard(lang: str) -> InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
     for label, pack in labels.get(lang, labels["ru"]):
         kb.button(text=label, callback_data=f"credits:{pack}")
+    kb.button(text=("⬅️ Главное меню" if lang == "ru" else "⬅️ Main menu"), callback_data="menu:home")
     kb.adjust(1)
     return kb.as_markup()
 
@@ -764,8 +767,11 @@ async def settings_command(message: Message):
             }
     title, current = labels.get(lang, labels["ru"])
     mode_label = "AI Writer" if mode == "writer" else "AI Chat"
+    style_names = {"ru": {"concise": "Кратко", "balanced": "Сбалансированно", "detailed": "Подробно"}, "en": {"concise": "Concise", "balanced": "Balanced", "detailed": "Detailed"}}
+    style_label = style_names.get(lang, style_names["ru"])[style]
+    style_line = "Стиль ответов:" if lang == "ru" else "Response style:"
     await message.answer(
-        f"{title}\n{current} <b>{mode_label}</b>",
+        f"{title}\n{current} <b>{mode_label}</b>\n{style_line} <b>{style_label}</b>",
         reply_markup=settings_keyboard(mode, lang, style),
         parse_mode="HTML",
     )
@@ -1224,7 +1230,7 @@ async def menu_action(callback: CallbackQuery):
     elif action == "images":
         await callback.message.answer(tr(lang, "images_unavailable"))
     elif action == "tools":
-        await callback.message.answer("🧰 Выбери AI-инструмент, затем отправь текст или тему.", reply_markup=tools_keyboard(lang))
+        await callback.message.answer("🧰 Выбери AI-инструмент, затем отправь текст или тему." if lang == "ru" else "🧰 Choose an AI tool, then send text or a topic.", reply_markup=tools_keyboard(lang))
     elif action == "calculator":
         await callback.message.answer({"ru": "🧮 Отправь /calc выражение, например: /calc (125 + 75) * 1.2", "en": "🧮 Send /calc followed by an expression, e.g. /calc (125 + 75) * 1.2"}.get(lang, "🧮 /calc 2 + 2"))
     elif action == "translator":
