@@ -402,6 +402,7 @@ async def build_profile_text(user_id: int, lang: str) -> str:
     mode = row["ai_mode"] if row["ai_mode"] in {"chat", "writer"} else "chat"
     image_limit = PRO_DAILY_IMAGES if plan == "pro" else PLUS_DAILY_IMAGES if plan == "plus" else FREE_DAILY_IMAGES
     slides_limit = PRO_DAILY_SLIDES if plan == "pro" else 0
+    bonus_requests = row["bonus_requests"] if "bonus_requests" in row.keys() else 0
     if lang == "ru":
         plan_display = "Безлимитный доступ" if unlimited else PLAN_LABELS[plan]
         note = "Лимит запросов не ограничен" if unlimited else f"Использовано {int(ratio * 100)}% дневного лимита"
@@ -412,6 +413,7 @@ async def build_profile_text(user_id: int, lang: str) -> str:
             f"✦ <b>N E X O R A   A I</b>\n<b>ТВОЙ ПРОФИЛЬ</b>\n<i>{display_name}</i>\n\n"
             f"┌ <b>ТАРИФ</b>  <b>{plan_display}</b>\n├ <b>РЕЖИМ</b>  {mode_label}\n└ <b>СТАТУС</b>  Аккаунт активен\n\n"
             f"📊 <b>AI-ЗАПРОСЫ СЕГОДНЯ</b>\n<code>{bar}</code>\n<b>{quota}</b>\n<i>{note}</i>\n\n"
+            f"⭐ <b>ДОПОЛНИТЕЛЬНЫЕ ЗАПРОСЫ</b>  {bonus_requests}\n"
             f"🖼 <b>ИЗОБРАЖЕНИЯ</b>  {images_used}/{image_limit}\n📑 <b>СЛАЙДЫ</b>  {slides_used}/{slides_quota}\n"
             f"◷ <b>ПОДПИСКА ДО</b>\n<code>{expiry_label}</code>"
         )
@@ -429,6 +431,7 @@ async def build_profile_text(user_id: int, lang: str) -> str:
             f"✦ <b>N E X O R A   A I</b>\n<b>TWÓJ PROFIL</b>\n<i>{display_name}</i>\n\n"
             f"┌ <b>PLAN</b>  <b>{plan_display}</b>\n├ <b>TRYB</b>  {mode_label}\n└ <b>STATUS</b>  Konto aktywne\n\n"
             f"📊 <b>ZAPYTANIA AI DZISIAJ</b>\n<code>{bar}</code>\n<b>{quota}</b>\n<i>{note}</i>\n\n"
+            f"⭐ <b>DODATKOWE ZAPYTANIA</b>  {bonus_requests}\n"
             f"🖼 <b>OBRAZY</b>  {images_used}/{image_limit}\n📑 <b>SLAJDY</b>  {slides_used}/{slides_quota}\n"
             f"◷ <b>PLAN DO</b>\n<code>{expiry_label}</code>"
         )
@@ -436,6 +439,7 @@ async def build_profile_text(user_id: int, lang: str) -> str:
         f"✦ <b>N E X O R A   A I</b>\n<b>YOUR PROFILE</b>\n<i>{display_name}</i>\n\n"
         f"┌ <b>PLAN</b>  <b>{plan_display}</b>\n├ <b>MODE</b>  {mode_label}\n└ <b>STATUS</b>  Account active\n\n"
         f"📊 <b>AI REQUESTS TODAY</b>\n<code>{bar}</code>\n<b>{quota}</b>\n<i>{note}</i>\n\n"
+        f"⭐ <b>BONUS REQUESTS</b>  {bonus_requests}\n"
         f"🖼 <b>IMAGES</b>  {images_used}/{image_limit}\n📑 <b>SLIDES</b>  {slides_used}/{slides_quota}\n"
         f"◷ <b>PLAN EXPIRES</b>\n<code>{expiry_label}</code>"
     )
@@ -447,18 +451,23 @@ async def refund_request(user_id: int) -> None:
         return
     today = datetime.now(timezone.utc).date().isoformat()
     async with aiosqlite.connect(DB_PATH, timeout=15) as db:
-        await db.execute(
-            "UPDATE users SET bonus_requests=bonus_requests+1, "
-            "bonus_requests_used_today=MAX(0, bonus_requests_used_today-1) "
-            "WHERE telegram_id=? AND usage_date=? AND bonus_requests_used_today>0",
+        cursor = await db.execute(
+            "SELECT bonus_requests_used_today FROM users WHERE telegram_id=? AND usage_date=?",
             (user_id, today),
         )
-        await db.execute(
-            "UPDATE users SET daily_requests=MAX(0, daily_requests-1) "
-            "WHERE telegram_id=? AND usage_date=? AND daily_requests>0 "
-            "AND bonus_requests_used_today=0",
-            (user_id, today),
-        )
+        row = await cursor.fetchone()
+        if row and row[0] > 0:
+            await db.execute(
+                "UPDATE users SET bonus_requests=bonus_requests+1, "
+                "bonus_requests_used_today=bonus_requests_used_today-1 WHERE telegram_id=?",
+                (user_id,),
+            )
+        else:
+            await db.execute(
+                "UPDATE users SET daily_requests=MAX(0, daily_requests-1) "
+                "WHERE telegram_id=? AND usage_date=?",
+                (user_id, today),
+            )
         await db.commit()
 
 
