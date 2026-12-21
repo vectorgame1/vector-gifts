@@ -448,8 +448,15 @@ async def refund_request(user_id: int) -> None:
     today = datetime.now(timezone.utc).date().isoformat()
     async with aiosqlite.connect(DB_PATH, timeout=15) as db:
         await db.execute(
+            "UPDATE users SET bonus_requests=bonus_requests+1, "
+            "bonus_requests_used_today=MAX(0, bonus_requests_used_today-1) "
+            "WHERE telegram_id=? AND usage_date=? AND bonus_requests_used_today>0",
+            (user_id, today),
+        )
+        await db.execute(
             "UPDATE users SET daily_requests=MAX(0, daily_requests-1) "
-            "WHERE telegram_id=? AND usage_date=?",
+            "WHERE telegram_id=? AND usage_date=? AND daily_requests>0 "
+            "AND bonus_requests_used_today=0",
             (user_id, today),
         )
         await db.commit()
@@ -460,7 +467,7 @@ async def consume_request(user_id: int):
     async with aiosqlite.connect(DB_PATH, timeout=15) as db:
         await db.execute("BEGIN IMMEDIATE")
         cursor = await db.execute(
-            "SELECT plan, plan_expires_at, daily_requests, usage_date FROM users WHERE telegram_id=?",
+            "SELECT plan, plan_expires_at, daily_requests, usage_date, bonus_requests, bonus_requests_used_today FROM users WHERE telegram_id=?",
             (user_id,),
         )
         row = await cursor.fetchone()
@@ -470,7 +477,7 @@ async def consume_request(user_id: int):
         if not row:
             await db.rollback()
             return False, "free", 0, PLAN_LIMITS["free"]
-        plan, expiry_raw, used, usage_date = row
+        plan, expiry_raw, used, usage_date, bonus_requests, bonus_used = row
         if plan != "free":
             expiry = parse_plan_expiry(expiry_raw)
             if expiry is None or expiry <= datetime.now(timezone.utc):
@@ -481,14 +488,22 @@ async def consume_request(user_id: int):
                 )
         if usage_date != today:
             used = 0
+            bonus_used = 0
         limit = PLAN_LIMITS.get(plan, PLAN_LIMITS["free"])
         if used >= limit:
+            if bonus_requests <= 0:
+                await db.commit()
+                return False, plan, used, limit
+            await db.execute(
+                "UPDATE users SET bonus_requests=bonus_requests-1, bonus_requests_used_today=?, usage_date=? WHERE telegram_id=?",
+                (bonus_used + 1, today, user_id),
+            )
             await db.commit()
-            return False, plan, used, limit
+            return True, plan, used, limit
         used += 1
         await db.execute(
-            "UPDATE users SET daily_requests=?, usage_date=? WHERE telegram_id=?",
-            (used, today, user_id),
+            "UPDATE users SET daily_requests=?, bonus_requests_used_today=?, usage_date=? WHERE telegram_id=?",
+            (used, bonus_used, today, user_id),
         )
         await db.commit()
         return True, plan, used, limit
@@ -568,6 +583,48 @@ async def refund_pro_feature(user_id: int, feature: str) -> None:
             (user_id, today),
         )
         await db.commit()
+
+
+async def create_credit_invoice(bot: Bot, user_id: int, pack: str):
+    if pack not in STAR_PACKS:
+        return False
+    details = STAR_PACKS[pack]
+    price = details["price"]
+    payload = f"credits:{pack}:{user_id}:{secrets.token_hex(8)}"
+    async with aiosqlite.connect(DB_PATH, timeout=15) as db:
+        await db.execute(
+            "INSERT INTO payment_orders(payload, telegram_id, plan, amount, currency) VALUES (?, ?, ?, ?, ?)",
+            (payload, user_id, pack, price, CURRENCY),
+        )
+        await db.commit()
+    try:
+        await bot.send_invoice(
+            chat_id=user_id,
+            title=f"NEXORA AI · {details['credits']} AI requests",
+            description=f"One-time pack of {details['credits']} additional AI requests. No subscription.",
+            payload=payload,
+            provider_token="",
+            currency=CURRENCY,
+            prices=[LabeledPrice(label=f"{details['credits']} AI requests", amount=price)],
+        )
+        return True
+    except Exception:
+        async with aiosqlite.connect(DB_PATH, timeout=15) as db:
+            await db.execute("DELETE FROM payment_orders WHERE payload=? AND status='pending'", (payload,))
+            await db.commit()
+        raise
+
+
+def store_keyboard(lang: str) -> InlineKeyboardMarkup:
+    labels = {
+        "ru": [("10 запросов · 10 ⭐", "credits_10"), ("30 запросов · 25 ⭐", "credits_30"), ("70 запросов · 50 ⭐", "credits_70"), ("150 запросов · 90 ⭐", "credits_150")],
+        "en": [("10 requests · 10 ⭐", "credits_10"), ("30 requests · 25 ⭐", "credits_30"), ("70 requests · 50 ⭐", "credits_70"), ("150 requests · 90 ⭐", "credits_150")],
+    }
+    kb = InlineKeyboardBuilder()
+    for label, pack in labels.get(lang, labels["ru"]):
+        kb.button(text=label, callback_data=f"credits:{pack}")
+    kb.adjust(1)
+    return kb.as_markup()
 
 
 async def create_invoice(bot: Bot, user_id: int, plan: str, lang: str):
