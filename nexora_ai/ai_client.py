@@ -308,7 +308,7 @@ async def generate_reply(
                 for fallback_model in fallback_models:
                     logger.warning(
                         "Cloudflare model %s returned empty content on part %s; trying fallback %s",
-                        AI_MODEL, part_number + 1, fallback_model,
+                        selected_model, part_number + 1, fallback_model,
                     )
                     fallback_payload = {
                         "model": fallback_model,
@@ -316,7 +316,7 @@ async def generate_reply(
                             {
                                 "role": "system",
                                 "content": (
-                                    BASE_PROMPT + "\\n" + MODE_PROMPTS[selected_mode]
+                                    BASE_PROMPT + "\n" + MODE_PROMPTS[selected_mode]
                                     + "\nGive a complete, concise, useful answer. Finish every sentence."
                                 ),
                             },
