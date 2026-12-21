@@ -741,8 +741,8 @@ async def miniapp_verification_complete(message: Message):
 async def help_command(message: Message):
     lang = await get_language(message.from_user.id)
     help_texts = {
-        "ru": "<b>Команды NEXORA AI</b>\n/start — главное меню\n/help — список команд\n/newchat — новый диалог\n/language — сменить язык\n/image описание — создать изображение\n/slides тема — создать презентацию\n/rules — правила\n/support — поддержка\n/privacy — конфиденциальность\n/settings — настройки\n/terms — условия\n\nТакже можно просто отправить вопрос или текст.",
-        "en": "<b>NEXORA AI commands</b>\n/start — main menu\n/help — list commands\n/newchat — start a new conversation\n/language — change language\n/image description — generate an image\n/slides topic — create a presentation\n/rules — usage rules\n/support — support\n/privacy — privacy information\n/settings — settings\n/terms — terms\n\nYou can also simply send a question or text.",
+        "ru": "<b>Команды NEXORA AI</b>\n/start — главное меню\n/help — список команд\n/newchat — новый диалог\n/language — сменить язык\n/image описание — создать изображение\n/slides тема — создать презентацию\n/rules — правила\n/support — поддержка\n/privacy — конфиденциальность\n/settings — настройки\n/store — магазин Stars\n/terms — условия\n\nТакже можно просто отправить вопрос или текст.",
+        "en": "<b>NEXORA AI commands</b>\n/start — main menu\n/help — list commands\n/newchat — start a new conversation\n/language — change language\n/image description — generate an image\n/slides topic — create a presentation\n/rules — usage rules\n/support — support\n/privacy — privacy information\n/settings — settings\n/store — Stars store\n/terms — terms\n\nYou can also simply send a question or text.",
     }
     await message.answer(help_texts.get(lang, help_texts["ru"]), parse_mode="HTML")
 
@@ -877,6 +877,17 @@ async def admin_stats_command(message: Message):
             "<i>No individual user data is shown.</i>"
         )
     await message.answer(report, parse_mode="HTML")
+
+
+@dp.message(Command("store"))
+async def store_command(message: Message):
+    lang = await get_language(message.from_user.id)
+    text = (
+        "⭐ <b>NEXORA STARS STORE</b>\n\nПакеты запросов — разовая покупка без подписки. Купленные запросы используются после дневного лимита."
+        if lang == "ru" else
+        "⭐ <b>NEXORA STARS STORE</b>\n\nOne-time request packs, no subscription. Credits are used after your daily quota."
+    )
+    await message.answer(text, reply_markup=store_keyboard(lang), parse_mode="HTML")
 
 
 @dp.message(Command("terms"))
