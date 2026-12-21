@@ -161,6 +161,24 @@ class HistoryTests(unittest.IsolatedAsyncioTestCase):
         ai_client.DB_PATH = self.original_db_path
         self.temp_dir.cleanup()
 
+    async def test_save_turn_keeps_only_four_recent_turns(self):
+        for index in range(6):
+            await ai_client._save_turn(101, "chat", f"user-{index}", f"assistant-{index}")
+        history = await ai_client._load_history(101, "chat")
+        self.assertEqual(len(history), 8)
+        self.assertEqual(history[0]["content"], "user-2")
+        self.assertEqual(history[-1]["content"], "assistant-5")
+
+    async def test_clear_history_removes_all_modes_for_one_user_only(self):
+        await ai_client._save_turn(101, "writer", "draft", "revision")
+        await ai_client.clear_history(101)
+        self.assertEqual(await ai_client._load_history(101, "chat"), [])
+        self.assertEqual(await ai_client._load_history(101, "writer"), [])
+        self.assertEqual(
+            await ai_client._load_history(202, "chat"),
+            [{"role": "user", "content": "other-user-secret"}],
+        )
+
     async def test_history_is_limited_and_isolated_by_user_and_mode(self):
         history = await ai_client._load_history(101, "chat")
         self.assertEqual(len(history), 8)
