@@ -755,7 +755,7 @@ async def admin_stats_command(message: Message):
 
     await message.answer(
         "📊 <b>NEXORA · ADMIN STATS</b>\n\n"
-        f("Пользователей: <b>{users_total or 0}</b>" if await get_language(user_id) == "ru" else "Users: <b>{users_total or 0}</b>")\n"
+        (f"Пользователей: <b>{users_total or 0}</b>\\n" if await get_language(user_id) == "ru" else f"Users: <b>{users_total or 0}</b>\\n")\n
         f"Активны сегодня: <b>{active_today or 0}</b>\n"
         f"PLUS сейчас: <b>{plus_active or 0}</b>\n"
         f"PRO сейчас: <b>{pro_active or 0}</b>\n\n"
