@@ -11,10 +11,18 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 import ai_client
+from i18n import detect_language, LANGUAGES
 from main import calculate_expression, split_telegram_text, settings_keyboard, main_keyboard, parse_plan_expiry, consume_request, PLAN_LIMITS
 
 
 class CoreHelpersTests(unittest.TestCase):
+    def test_only_russian_and_english_are_supported(self):
+        self.assertEqual(set(LANGUAGES), {"ru", "en"})
+        self.assertEqual(detect_language("en-US"), "en")
+        self.assertEqual(detect_language("ru-RU"), "ru")
+        self.assertEqual(detect_language("pl-PL"), "ru")
+        self.assertEqual(detect_language(None), "ru")
+
     def test_chat_provider_accepts_tryflama_without_cloudflare(self):
         with patch.dict("os.environ", {"TRYFLAMA_API_KEY": "test-key", "CF_ACCOUNT_ID_2": "", "CF_API_TOKEN_2": ""}, clear=False):
             self.assertTrue(ai_client.is_chat_configured())
@@ -41,7 +49,6 @@ class CoreHelpersTests(unittest.TestCase):
             self.assertIn(labels["slides"], buttons)
             self.assertIn(labels["premium"], buttons)
             self.assertEqual(len(buttons), 10)
-            self.assertEqual(set(i18n.LANGUAGES), {"ru", "en"})
             plans = __import__("main").plans_keyboard(lang)
             back_button = plans.inline_keyboard[-1][0]
             self.assertIn(back_button.text, {"ru": "⬅️ Меню", "be": "⬅️ Меню", "en": "⬅️ Menu", "pl": "⬅️ Menu"}.values())

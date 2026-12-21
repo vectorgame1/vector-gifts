@@ -4,7 +4,7 @@ Python 3.11+ · aiogram 3 · SQLite · Cloudflare Workers AI · optional TryFlam
 
 ## Features
 
-- Multilingual interface: Russian, Belarusian, English, and Polish.
+- Localized interface: Russian and English. Unsupported Telegram locales default to Russian.
 - AI Chat and AI Writer with per-user conversation context; `/newchat` clears saved context.
 - Daily AI request limits: FREE 20, PLUS 100, PRO 300.
 - Image generation, photo analysis, audio transcription, and PowerPoint presentations (plan limits apply).
