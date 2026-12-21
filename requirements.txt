@@ -5,3 +5,4 @@ sqlalchemy[asyncio]>=2.0,<3
 asyncpg>=0.29,<1
 aiosqlite>=0.20,<1
 python-multipart>=0.0.9,<1
+pydantic-settings>=2.6,<3

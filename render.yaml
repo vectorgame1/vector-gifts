@@ -20,3 +20,5 @@ services:
         value: production
       - key: DATABASE_URL
         sync: false
+      - key: ALLOW_EPHEMERAL_DB
+        value: "false"

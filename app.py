@@ -71,7 +71,7 @@ def em(name: str) -> str:
 PIARFLOW_PENDING: dict[int, list[str]] = {}
 SUPPORT_PENDING: set[int] = set()
 # Temporary no-cost bootstrap mode: SQLite is ephemeral on Render and must not be used for important live data.
-ALLOW_EPHEMERAL_DB = os.getenv("ALLOW_EPHEMERAL_DB", "true").lower() == "true"
+ALLOW_EPHEMERAL_DB = os.getenv("ALLOW_EPHEMERAL_DB", "false").lower() == "true"
 DATA_READY = bool(os.getenv("DATABASE_URL")) or APP_ENV != "production" or ALLOW_EPHEMERAL_DB
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite+aiosqlite:///./vector_gifts.db")
 if DATABASE_URL.startswith("postgres://"):
@@ -922,7 +922,6 @@ async def admin_panel_sections(callback: CallbackQuery):
 @router.callback_query(F.data == "admin_home")
 async def admin_panel_home(callback: CallbackQuery):
     if not OWNER_ID or callback.from_user.id != OWNER_ID:
-    await callback.message.answer_animation(START_ANIMATION_FILE_ID, caption="🛠 <b>АДМИН-ЦЕНТР VECTOR DROP</b>\n🐻 Управление проектом.")
         await callback.answer("Нет доступа.", show_alert=True)
         return
     keyboard = InlineKeyboardMarkup(inline_keyboard=[
@@ -2419,22 +2418,25 @@ async def sync_telegram_gifts_to_catalog():
 async def lifespan(app: FastAPI):
     global bot, WEBHOOK_ACTIVE
     WEBHOOK_ACTIVE = False
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
-        columns = await conn.run_sync(lambda sync_conn: [c["name"] for c in inspect(sync_conn).get_columns("gift_items")])
-        if "price_stars" not in columns:
-            await conn.execute(text("ALTER TABLE gift_items ADD COLUMN price_stars INTEGER NOT NULL DEFAULT 13"))
-        if "image_url" not in columns:
-            await conn.execute(text("ALTER TABLE gift_items ADD COLUMN image_url VARCHAR(1000) NOT NULL DEFAULT ''"))
-        if "telegram_gift_id" not in columns:
-            await conn.execute(text("ALTER TABLE gift_items ADD COLUMN telegram_gift_id VARCHAR(128)"))
-        if "telegram_sticker_file_id" not in columns:
-            await conn.execute(text("ALTER TABLE gift_items ADD COLUMN telegram_sticker_file_id VARCHAR(512) NOT NULL DEFAULT ''"))
-        if "telegram_sticker_format" not in columns:
-            await conn.execute(text("ALTER TABLE gift_items ADD COLUMN telegram_sticker_format VARCHAR(16) NOT NULL DEFAULT 'static'"))
-        request_columns = await conn.run_sync(lambda sync_conn: [c["name"] for c in inspect(sync_conn).get_columns("gift_requests")])
-        if "charged_stars" not in request_columns:
-            await conn.execute(text("ALTER TABLE gift_requests ADD COLUMN charged_stars INTEGER NOT NULL DEFAULT 0"))
+    if DATA_READY:
+        async with engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+            columns = await conn.run_sync(lambda sync_conn: [c["name"] for c in inspect(sync_conn).get_columns("gift_items")])
+            if "price_stars" not in columns:
+                await conn.execute(text("ALTER TABLE gift_items ADD COLUMN price_stars INTEGER NOT NULL DEFAULT 13"))
+            if "image_url" not in columns:
+                await conn.execute(text("ALTER TABLE gift_items ADD COLUMN image_url VARCHAR(1000) NOT NULL DEFAULT ''"))
+            if "telegram_gift_id" not in columns:
+                await conn.execute(text("ALTER TABLE gift_items ADD COLUMN telegram_gift_id VARCHAR(128)"))
+            if "telegram_sticker_file_id" not in columns:
+                await conn.execute(text("ALTER TABLE gift_items ADD COLUMN telegram_sticker_file_id VARCHAR(512) NOT NULL DEFAULT ''"))
+            if "telegram_sticker_format" not in columns:
+                await conn.execute(text("ALTER TABLE gift_items ADD COLUMN telegram_sticker_format VARCHAR(16) NOT NULL DEFAULT 'static'"))
+            request_columns = await conn.run_sync(lambda sync_conn: [c["name"] for c in inspect(sync_conn).get_columns("gift_requests")])
+            if "charged_stars" not in request_columns:
+                await conn.execute(text("ALTER TABLE gift_requests ADD COLUMN charged_stars INTEGER NOT NULL DEFAULT 0"))
+    else:
+        log.error("Production database is not configured; database initialization and bot startup are disabled")
     if ALLOW_EPHEMERAL_DB and not os.getenv("DATABASE_URL"):
         log.warning("TEMPORARY MODE: using ephemeral SQLite storage; data may be lost on redeploy or restart")
     if BOT_TOKEN and DATA_READY:
