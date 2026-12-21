@@ -2,7 +2,7 @@ LANGUAGES = {"ru": "🇷🇺 Русский", "en": "🇬🇧 English"}
 
 TEXTS = {
  "ru": {
-  "slides":"📊 Презентации","premium":"💎 Тарифы","settings":"⚙️ Настройки",
+  "calculator":"🧮 Калькулятор","translator":"🌍 Переводчик","slides":"📊 Презентации","premium":"💎 Тарифы","settings":"⚙️ Настройки",
   "welcome":"<b>NEXORA AI</b> · твой AI-помощник, {name}!\n\nОтвечай на вопросы, разбирай сложные темы, создавай тексты и работай с идеями.\n\nВыбери нужный раздел в меню ниже. Презентации PowerPoint доступны в PRO.",
   "chat":"💬 AI Чат","images":"🎨 AI Изображения","writer":"✍️ AI Писатель","profile":"👤 Профиль","language":"🌐 Язык","rules":"📜 Правила","support":"🛟 Поддержка",
   "choose_language":"Выбери язык:","language_saved":"✅ Язык сохранён. Добро пожаловать в NEXORA AI!",
@@ -12,7 +12,7 @@ TEXTS = {
   "admin_stats":"🛠 Панель администратора\nПользователей: {users}","unknown":"Неизвестная команда."
  },
  "en": {
-  "slides":"📊 Presentations","premium":"💎 Plans","settings":"⚙️ Settings",
+  "calculator":"🧮 Calculator","translator":"🌍 Translator","slides":"📊 Presentations","premium":"💎 Plans","settings":"⚙️ Settings",
   "welcome":"<b>NEXORA AI</b> · your AI assistant, {name}!\n\nGet answers, explore difficult topics, write and improve text, and develop ideas.\n\nChoose a section from the menu below. PowerPoint presentations are available with PRO.",
   "chat":"💬 AI Chat","images":"🎨 AI Images","writer":"✍️ AI Writer","profile":"👤 Profile","language":"🌐 Language","rules":"📜 Rules","support":"🛟 Support",
   "choose_language":"Choose your language:","language_saved":"✅ Language saved. Welcome to NEXORA AI!",
