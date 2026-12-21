@@ -231,7 +231,7 @@ def language_keyboard() -> InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
     for code, label in LANGUAGES.items():
         kb.button(text=label, callback_data=f"lang:{code}")
-    kb.button(text="⬅️ Main menu", callback_data="menu:home")
+    kb.button(text=("⬅️ Главное меню" if next(iter(LANGUAGES)) == "ru" else "⬅️ Main menu"), callback_data="menu:home")
     kb.adjust(2, 2, 1)
     return kb.as_markup()
 
@@ -1343,17 +1343,20 @@ async def reply_menu_action(message: Message):
     elif text == t["settings"]:
         row = await get_user(message.from_user.id)
         mode = row["ai_mode"] if row and row["ai_mode"] in {"chat", "writer"} else "chat"
+        style = row["response_style"] if row and row["response_style"] in {"concise", "balanced", "detailed"} else "balanced"
         settings_titles = {
-            "ru": ("⚙️ <b>Настройки NEXORA</b>", "Текущий режим:"),
-            "be": ("⚙️ <b>Налады NEXORA</b>", "Бягучы рэжым:"),
-            "en": ("⚙️ <b>NEXORA settings</b>", "Current mode:"),
-            "pl": ("⚙️ <b>Ustawienia NEXORA</b>", "Aktualny tryb:"),
+            "ru": ("⚙️ <b>Настройки NEXORA</b>", "Текущий режим:", "Стиль ответов:"),
+            "be": ("⚙️ <b>Налады NEXORA</b>", "Бягучы рэжым:", "Стыль адказаў:"),
+            "en": ("⚙️ <b>NEXORA settings</b>", "Current mode:", "Response style:"),
+            "pl": ("⚙️ <b>Ustawienia NEXORA</b>", "Aktualny tryb:", "Styl odpowiedzi:"),
         }
-        title, current = settings_titles.get(lang, settings_titles["ru"])
+        title, current, style_title = settings_titles.get(lang, settings_titles["ru"])
         mode_label = "AI Writer" if mode == "writer" else "AI Chat"
+        style_names = {"ru": {"concise": "Кратко", "balanced": "Сбалансированно", "detailed": "Подробно"}, "en": {"concise": "Concise", "balanced": "Balanced", "detailed": "Detailed"}}
+        style_label = style_names.get(lang, style_names["ru"])[style]
         await message.answer(
-            f"{title}\n{current} <b>{mode_label}</b>",
-            reply_markup=settings_keyboard(mode, lang),
+            f"{title}\n{current} <b>{mode_label}</b>\n{style_title} <b>{style_label}</b>",
+            reply_markup=settings_keyboard(mode, lang, style),
             parse_mode="HTML",
         )
     elif text == t["language"]:
