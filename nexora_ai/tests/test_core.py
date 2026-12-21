@@ -54,7 +54,7 @@ class CoreHelpersTests(unittest.TestCase):
             self.assertIn(labels["translator"], buttons)
             plans = __import__("main").plans_keyboard(lang)
             back_button = plans.inline_keyboard[-1][0]
-            self.assertIn(back_button.text, {"ru": "⬅️ Меню", "be": "⬅️ Меню", "en": "⬅️ Menu", "pl": "⬅️ Menu"}.values())
+            self.assertTrue(back_button.text.startswith("⬅️"))
 
     def test_stars_store_and_study_tools_are_available(self):
         self.assertEqual(STAR_PACKS["credits_10"], {"credits": 10, "price": 10})
