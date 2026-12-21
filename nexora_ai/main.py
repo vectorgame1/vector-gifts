@@ -1324,11 +1324,11 @@ async def image_generation_command(message: Message):
         active_plan, _ = await get_active_plan(user_row) if user_row else ("free", "—")
         daily_limit = {"free": FREE_DAILY_IMAGES, "plus": PLUS_DAILY_IMAGES, "pro": PRO_DAILY_IMAGES}[active_plan]
         await message.answer(
-            f"На сегодня лимит изображений исчерпан ({daily_limit} в день). "
-            "Лимит обновится завтра."
+            (f"На сегодня лимит изображений исчерпан ({daily_limit} в день). Лимит обновится завтра."
+             if lang == "ru" else f"Your daily image limit ({daily_limit}) has been reached. The limit resets tomorrow.")
         )
         return
-    waiting = await message.answer("✨ <b>NEXORA AI</b>\n🎨 Создаю изображение по твоему описанию…", parse_mode="HTML")
+    waiting = await message.answer("✨ <b>NEXORA AI</b>\n🎨 Создаю изображение по твоему описанию…" if lang == "ru" else "✨ <b>NEXORA AI</b>\n🎨 Generating your image…" , parse_mode="HTML")
     try:
         image_bytes = await generate_image(prompt)
         await message.answer_photo(BufferedInputFile(image_bytes, filename="nexora-image.jpg"))
@@ -1336,7 +1336,7 @@ async def image_generation_command(message: Message):
     except Exception:
         log.exception("PRO image generation failed")
         await refund_pro_feature(message.from_user.id, "images")
-        await waiting.edit_text("Не получилось создать изображение. Дневной лимит восстановлен. Попробуй изменить описание или повторить позже.")
+        await waiting.edit_text("Не получилось создать изображение. Дневной лимит восстановлен. Попробуй изменить описание или повторить позже." if lang == "ru" else "Could not generate the image. Your daily allowance has been restored. Please revise the prompt or try again later.")
 
 
 @dp.message(Command("slides"))
@@ -1353,10 +1353,10 @@ async def slides_generation_command(message: Message):
     allowed, reason = await consume_pro_feature(message.from_user.id, "slides")
     if not allowed:
         if reason == "limit":
-            await message.answer(f"Лимит PRO: {PRO_DAILY_SLIDES} презентации в день.")
+            await message.answer(f"Лимит PRO: {PRO_DAILY_SLIDES} презентации в день." if lang == "ru" else f"PRO limit: {PRO_DAILY_SLIDES} presentations per day.")
         else:
             await message.answer(
-                "Создание презентаций доступно только с активной подпиской PRO.",
+                ("Создание презентаций доступно только с активной подпиской PRO." if lang == "ru" else "Presentations require an active PRO subscription."),
                 reply_markup=plans_keyboard(lang),
             )
         return
@@ -1405,8 +1405,8 @@ async def slides_generation_command(message: Message):
         log.exception("PRO presentation generation failed")
         await refund_pro_feature(message.from_user.id, "slides")
         await waiting.edit_text(
-            "Не получилось собрать презентацию. Дневной лимит восстановлен. "
-            "Попробуй уточнить тему и повторить запрос."
+            "Не получилось собрать презентацию. Дневной лимит восстановлен. Попробуй уточнить тему и повторить запрос."
+            if lang == "ru" else "Could not build the presentation. Your daily allowance has been restored. Please refine the topic and try again."
         )
 
 
