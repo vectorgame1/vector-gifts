@@ -162,6 +162,7 @@ def main_keyboard(lang: str) -> ReplyKeyboardMarkup:
     rows = [
         [KeyboardButton(text=t["chat"]), KeyboardButton(text=t["writer"])],
         [KeyboardButton(text=t["calculator"]), KeyboardButton(text=t["translator"])],
+        [KeyboardButton(text=t["tools"])],
         [KeyboardButton(text=t["images"]), KeyboardButton(text=t["slides"])],
         [KeyboardButton(text=t["profile"]), KeyboardButton(text=t["premium"])],
         [KeyboardButton(text=t["language"]), KeyboardButton(text=t["settings"])],
@@ -178,6 +179,27 @@ def main_keyboard(lang: str) -> ReplyKeyboardMarkup:
             "pl": "✦ Wybierz narzędzie NEXORA…",
         }.get(lang, "✦ Choose a NEXORA tool…"),
     )
+
+
+
+PENDING_TOOLS = {}
+TOOL_PROMPTS = {
+    "summary": "Summarize this text. Extract the key points and conclusions.\n\n",
+    "explain": "Explain this topic in simple language, step by step, with an example.\n\n",
+    "ideas": "Generate 10 original, practical ideas about this topic with short explanations.\n\n",
+    "improve": "Improve this text for clarity and correctness while preserving its meaning. Return the revised version and briefly list key changes.\n\n",
+}
+
+def tools_keyboard(lang="ru"):
+    labels = {
+        "ru": [("📝 Краткое содержание", "summary"), ("🧠 Объяснить тему", "explain"), ("💡 Генератор идей", "ideas"), ("✨ Улучшить текст", "improve")],
+        "en": [("📝 Summarize", "summary"), ("🧠 Explain a topic", "explain"), ("💡 Idea generator", "ideas"), ("✨ Improve text", "improve")],
+    }
+    builder = InlineKeyboardBuilder()
+    for label, key in labels.get(lang, labels["ru"]):
+        builder.button(text=label, callback_data=f"tool:{key}")
+    builder.adjust(2)
+    return builder.as_markup()
 
 
 def settings_keyboard(mode: str, lang: str = "ru") -> InlineKeyboardMarkup:
@@ -1058,6 +1080,8 @@ async def menu_action(callback: CallbackQuery):
         await callback.message.answer(tr(lang, "writer_mode"))
     elif action == "images":
         await callback.message.answer(tr(lang, "images_unavailable"))
+    elif action == "tools":
+        await callback.message.answer("🧰 Выбери AI-инструмент, затем отправь текст или тему.", reply_markup=tools_keyboard(lang))
     elif action == "calculator":
         await callback.message.answer({"ru": "🧮 Отправь /calc выражение, например: /calc (125 + 75) * 1.2", "en": "🧮 Send /calc followed by an expression, e.g. /calc (125 + 75) * 1.2"}.get(lang, "🧮 /calc 2 + 2"))
     elif action == "translator":
@@ -1079,7 +1103,24 @@ async def menu_action(callback: CallbackQuery):
     await callback.answer()
 
 
-@dp.message(F.text.in_({label for values in TEXTS.values() for label in (values["chat"], values["images"], values["writer"], values["profile"], values["language"], values["rules"], values["support"], values["slides"], values["premium"], values["settings"], values["calculator"], values["translator"])}))
+
+@dp.callback_query(F.data.startswith("tool:"))
+async def choose_ai_tool(callback: CallbackQuery):
+    lang = await get_language(callback.from_user.id)
+    tool = callback.data.split(":", 1)[1]
+    if tool not in TOOL_PROMPTS:
+        await callback.answer("Unknown tool", show_alert=True)
+        return
+    PENDING_TOOLS[callback.from_user.id] = tool
+    prompts = {
+        "ru": {"summary": "📝 Отправь текст для краткого содержания.", "explain": "🧠 Напиши тему, которую нужно объяснить.", "ideas": "💡 Напиши тему для генерации идей.", "improve": "✨ Отправь текст, который нужно улучшить."},
+        "en": {"summary": "📝 Send the text to summarize.", "explain": "🧠 Send the topic you want explained.", "ideas": "💡 Send a topic for idea generation.", "improve": "✨ Send the text you want improved."},
+    }
+    await callback.message.answer(prompts.get(lang, prompts["ru"])[tool])
+    await callback.answer()
+
+
+@dp.message(F.text.in_({label for values in TEXTS.values() for label in (values["chat"], values["images"], values["writer"], values["profile"], values["language"], values["rules"], values["support"], values["slides"], values["premium"], values["settings"], values["calculator"], values["translator"], values["tools"])}))
 async def reply_menu_action(message: Message):
     """Handle persistent Reply-keyboard buttons."""
     if not message.text:
@@ -1553,7 +1594,9 @@ async def chat_fallback(message: Message, bot: Bot):
     mode = row["ai_mode"] if row else "chat"
     waiting = await message.answer("⏳")
     try:
-        answer = await generate_reply(message.from_user.id, message.text, mode=mode)
+        tool = PENDING_TOOLS.pop(message.from_user.id, None)
+        prompt = TOOL_PROMPTS[tool] + message.text if tool else message.text
+        answer = await generate_reply(message.from_user.id, prompt, mode=mode)
         await deliver_long_answer(message, waiting, answer)
     except AIConfigurationError:
         await refund_request(message.from_user.id)
