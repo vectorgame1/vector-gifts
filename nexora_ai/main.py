@@ -315,14 +315,24 @@ async def get_language(user_id: int) -> str:
     return row["language"] if row else "ru"
 
 
+def parse_plan_expiry(value: str | None) -> datetime | None:
+    """Parse stored subscription expiry timestamps as timezone-aware UTC."""
+    if not value:
+        return None
+    try:
+        expiry = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+    if expiry.tzinfo is None:
+        expiry = expiry.replace(tzinfo=timezone.utc)
+    return expiry.astimezone(timezone.utc)
+
+
 async def get_active_plan(row) -> tuple[str, str]:
     plan = row["plan"] or "free"
     expires = row["plan_expires_at"]
     if plan != "free":
-        try:
-            expiry = datetime.fromisoformat(expires) if expires else None
-        except ValueError:
-            expiry = None
+        expiry = parse_plan_expiry(expires)
         if expiry is None or expiry <= datetime.now(timezone.utc):
             async with aiosqlite.connect(DB_PATH, timeout=15) as db:
                 await db.execute(
@@ -404,10 +414,7 @@ async def consume_request(user_id: int):
             return False, "free", 0, PLAN_LIMITS["free"]
         plan, expiry_raw, used, usage_date = row
         if plan != "free":
-            try:
-                expiry = datetime.fromisoformat(expiry_raw) if expiry_raw else None
-            except ValueError:
-                expiry = None
+            expiry = parse_plan_expiry(expiry_raw)
             if expiry is None or expiry <= datetime.now(timezone.utc):
                 plan = "free"
                 await db.execute(
@@ -450,11 +457,8 @@ async def consume_pro_feature(user_id: int, feature: str):
         plan, expiry_raw, usage_date, images_used, slides_used = row
         active_pro = False
         if plan == "pro":
-            try:
-                expiry = datetime.fromisoformat(expiry_raw) if expiry_raw else None
-                active_pro = bool(expiry and expiry > datetime.now(timezone.utc))
-            except ValueError:
-                active_pro = False
+            expiry = parse_plan_expiry(expiry_raw)
+            active_pro = bool(expiry and expiry > datetime.now(timezone.utc))
         if plan == "pro" and not active_pro:
             plan = "free"
             await db.execute(
@@ -465,11 +469,9 @@ async def consume_pro_feature(user_id: int, feature: str):
             await db.commit()
             return False, "free"
         active_plus = False
-        if plan == "plus" and expiry_raw:
-            try:
-                active_plus = datetime.fromisoformat(expiry_raw) > datetime.now(timezone.utc)
-            except ValueError:
-                active_plus = False
+        if plan == "plus":
+            expiry = parse_plan_expiry(expiry_raw)
+            active_plus = bool(expiry and expiry > datetime.now(timezone.utc))
         limit = (
             (PRO_DAILY_IMAGES if active_pro else PLUS_DAILY_IMAGES if active_plus else FREE_DAILY_IMAGES)
             if feature == "images" else PRO_DAILY_SLIDES
@@ -940,15 +942,11 @@ async def successful_payment(message: Message):
         purchased_plan = order[1]
         effective_plan = purchased_plan
         base = now
-        if expiry_raw:
-            try:
-                current_expiry = datetime.fromisoformat(expiry_raw)
-                if current_expiry > now:
-                    base = current_expiry
-                    if PLAN_RANK.get(current_plan, 0) > PLAN_RANK[purchased_plan]:
-                        effective_plan = current_plan
-            except ValueError:
-                pass
+        current_expiry = parse_plan_expiry(expiry_raw)
+        if current_expiry and current_expiry > now:
+            base = current_expiry
+            if PLAN_RANK.get(current_plan, 0) > PLAN_RANK[purchased_plan]:
+                effective_plan = current_plan
         expires = base + timedelta(days=PLAN_DAYS)
         expires_iso = expires.isoformat()
         await db.execute(

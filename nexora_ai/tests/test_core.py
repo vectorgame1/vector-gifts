@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 import ai_client
-from main import calculate_expression, split_telegram_text, settings_keyboard
+from main import calculate_expression, split_telegram_text, settings_keyboard, parse_plan_expiry, consume_request, PLAN_LIMITS
 
 
 class CoreHelpersTests(unittest.TestCase):
@@ -50,6 +50,61 @@ class CoreHelpersTests(unittest.TestCase):
     def test_calculator_rejects_code_and_invalid_math(self):
         self.assertIsNone(calculate_expression("__import__('os').system('echo nope')"))
         self.assertIsNone(calculate_expression("1 / 0"))
+
+
+class SubscriptionTimeTests(unittest.TestCase):
+    def test_naive_expiry_is_treated_as_utc(self):
+        expiry = parse_plan_expiry("2030-01-02T03:04:05")
+        self.assertIsNotNone(expiry)
+        from datetime import timezone
+        self.assertEqual(expiry.tzinfo, timezone.utc)
+
+    def test_z_suffix_and_invalid_expiry(self):
+        expiry = parse_plan_expiry("2030-01-02T03:04:05Z")
+        self.assertEqual(expiry.utcoffset().total_seconds(), 0)
+        self.assertIsNone(parse_plan_expiry("not-a-date"))
+        self.assertIsNone(parse_plan_expiry(None))
+
+
+class UsageConcurrencyTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.db_path = str(Path(self.temp_dir.name) / "usage.sqlite3")
+        import main
+        self.main = main
+        self.original_db_path = main.DB_PATH
+        self.original_admin_ids = main.ADMIN_IDS
+        main.DB_PATH = self.db_path
+        main.ADMIN_IDS = set()
+        async with aiosqlite.connect(self.db_path) as db:
+            await db.execute("""
+                CREATE TABLE users (
+                    telegram_id INTEGER PRIMARY KEY,
+                    plan TEXT NOT NULL DEFAULT 'free',
+                    plan_expires_at TEXT,
+                    daily_requests INTEGER NOT NULL DEFAULT 0,
+                    usage_date TEXT
+                )
+            """)
+            from datetime import datetime, timezone
+            today = datetime.now(timezone.utc).date().isoformat()
+            await db.execute(
+                "INSERT INTO users (telegram_id, plan, daily_requests, usage_date) VALUES (?, 'free', ?, ?)",
+                (303, PLAN_LIMITS["free"] - 1, today),
+            )
+            await db.commit()
+
+    async def asyncTearDown(self):
+        self.main.DB_PATH = self.original_db_path
+        self.main.ADMIN_IDS = self.original_admin_ids
+        self.temp_dir.cleanup()
+
+    async def test_parallel_requests_cannot_exceed_daily_limit(self):
+        results = await asyncio.gather(*(consume_request(303) for _ in range(12)))
+        self.assertEqual(sum(1 for result in results if result[0]), 1)
+        async with aiosqlite.connect(self.db_path) as db:
+            cursor = await db.execute("SELECT daily_requests FROM users WHERE telegram_id=303")
+            self.assertEqual((await cursor.fetchone())[0], PLAN_LIMITS["free"])
 
 
 class HistoryTests(unittest.IsolatedAsyncioTestCase):
