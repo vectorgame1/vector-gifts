@@ -648,10 +648,8 @@ async def settings_command(message: Message):
     mode = row["ai_mode"] if row and row["ai_mode"] in {"chat", "writer"} else "chat"
     labels = {
         "ru": ("⚙️ <b>Настройки NEXORA</b>", "Текущий режим:"),
-        "be": ("⚙️ <b>Налады NEXORA</b>", "Бягучы рэжым:"),
-        "en": ("⚙️ <b>NEXORA settings</b>", "Current mode:"),
-        "pl": ("⚙️ <b>Ustawienia NEXORA</b>", "Aktualny tryb:"),
-    }
+                "en": ("⚙️ <b>NEXORA settings</b>", "Current mode:"),
+            }
     title, current = labels.get(lang, labels["ru"])
     mode_label = "AI Writer" if mode == "writer" else "AI Chat"
     await message.answer(
@@ -686,10 +684,8 @@ async def settings_action(callback: CallbackQuery):
 
     clear_text = {
         "ru": ("🧹 История диалогов очищена.", "Очистка отменена.", "Да, очистить", "Отмена", "Очистить сохранённую историю диалогов? Это действие нельзя отменить."),
-        "be": ("🧹 Гісторыя дыялогаў ачышчана.", "Ачыстка скасавана.", "Так, ачысціць", "Адмена", "Ачысціць захаваную гісторыю дыялогаў? Гэта нельга адмяніць."),
-        "en": ("🧹 Conversation history cleared.", "Clearing cancelled.", "Yes, clear", "Cancel", "Clear saved conversation history? This cannot be undone."),
-        "pl": ("🧹 Historia rozmów została wyczyszczona.", "Anulowano czyszczenie.", "Tak, wyczyść", "Anuluj", "Wyczyścić zapisaną historię rozmów? Tego nie można cofnąć."),
-    }
+                "en": ("🧹 Conversation history cleared.", "Clearing cancelled.", "Yes, clear", "Cancel", "Clear saved conversation history? This cannot be undone."),
+            }
     cleared, cancelled, yes_label, no_label, confirm_text = clear_text.get(lang, clear_text["ru"])
 
     if action == "clear" and len(parts) == 3 and parts[2] == "confirm":
@@ -731,8 +727,9 @@ async def new_chat_command(message: Message):
 @dp.message(Command("admin"))
 async def admin_stats_command(message: Message):
     user_id = message.from_user.id
+    lang = await get_language(user_id)
     if user_id not in ADMIN_IDS:
-        await message.answer("Команда доступна только администраторам.")
+        await message.answer("Команда доступна только администраторам." if lang == "ru" else "This command is for administrators only.")
         return
 
     today = datetime.now(timezone.utc).date().isoformat()
@@ -744,27 +741,36 @@ async def admin_stats_command(message: Message):
             (today, datetime.now(timezone.utc).isoformat(), datetime.now(timezone.utc).isoformat()),
         )
         users_total, active_today, plus_active, pro_active = await cursor.fetchone()
-        cursor = await db.execute(
-            "SELECT COALESCE(SUM(amount), 0), COUNT(*) FROM payments"
-        )
+        cursor = await db.execute("SELECT COALESCE(SUM(amount), 0), COUNT(*) FROM payments")
         stars_total, payments_total = await cursor.fetchone()
-        cursor = await db.execute(
-            "SELECT COUNT(*) FROM payment_orders WHERE status='pending'"
-        )
+        cursor = await db.execute("SELECT COUNT(*) FROM payment_orders WHERE status='pending'")
         pending_orders = (await cursor.fetchone())[0]
 
-    await message.answer(
-        "📊 <b>NEXORA · ADMIN STATS</b>\n\n"
-        (f"Пользователей: <b>{users_total or 0}</b>\\n" if await get_language(user_id) == "ru" else f"Users: <b>{users_total or 0}</b>\\n")\n
-        f"Активны сегодня: <b>{active_today or 0}</b>\n"
-        f"PLUS сейчас: <b>{plus_active or 0}</b>\n"
-        f"PRO сейчас: <b>{pro_active or 0}</b>\n\n"
-        f"Успешных платежей: <b>{payments_total or 0}</b>\n"
-        f"Получено Stars: <b>{stars_total or 0} ⭐</b>\n"
-        f"Ожидают оплаты: <b>{pending_orders}</b>\n"
-        "<i>Статистика без раскрытия данных отдельных пользователей.</i>",
-        parse_mode="HTML",
-    )
+    if lang == "ru":
+        report = (
+            "📊 <b>NEXORA · СТАТИСТИКА</b>\n\n"
+            f"Пользователей: <b>{users_total or 0}</b>\n"
+            f"Активны сегодня: <b>{active_today or 0}</b>\n"
+            f"PLUS сейчас: <b>{plus_active or 0}</b>\n"
+            f"PRO сейчас: <b>{pro_active or 0}</b>\n\n"
+            f"Успешных платежей: <b>{payments_total or 0}</b>\n"
+            f"Получено Stars: <b>{stars_total or 0} ⭐</b>\n"
+            f"Ожидают оплаты: <b>{pending_orders}</b>\n"
+            "<i>Статистика не раскрывает данные отдельных пользователей.</i>"
+        )
+    else:
+        report = (
+            "📊 <b>NEXORA · ADMIN STATS</b>\n\n"
+            f"Users: <b>{users_total or 0}</b>\n"
+            f"Active today: <b>{active_today or 0}</b>\n"
+            f"PLUS subscriptions: <b>{plus_active or 0}</b>\n"
+            f"PRO subscriptions: <b>{pro_active or 0}</b>\n\n"
+            f"Successful payments: <b>{payments_total or 0}</b>\n"
+            f"Stars received: <b>{stars_total or 0} ⭐</b>\n"
+            f"Pending orders: <b>{pending_orders}</b>\n"
+            "<i>No individual user data is shown.</i>"
+        )
+    await message.answer(report, parse_mode="HTML")
 
 
 @dp.message(Command("terms"))
@@ -775,9 +781,7 @@ async def terms_command(message: Message):
 
 RULES_TEXT = {
     "ru": "<b>Правила NEXORA AI</b>\n\n1. Используй бота законно и уважительно.\n2. Не отправляй пароли, коды подтверждения, платёжные данные и другую личную информацию.\n3. Не используй сервис для травли, обмана, угроз или создания опасного контента.\n4. Проверяй ответы ИИ: он может ошибаться.\n5. Не загружай материалы, на использование которых у тебя нет прав.\n6. Не пытайся перегружать сервис или обходить ограничения.\n7. Доступность функций и лимиты могут меняться.",
-    "be": "<b>Правілы NEXORA AI</b>\n\n1. Карыстайся ботам законна і паважліва.\n2. Не дасылай паролі, коды пацвярджэння і асабістыя даныя.\n3. Не выкарыстоўвай сэрвіс для здзекаў, падману, пагроз або небяспечнага кантэнту.\n4. Правярай адказы ІІ — ён можа памыляцца.\n5. Не загружай матэрыялы, на выкарыстанне якіх не маеш правоў.\n6. Не перагружай сэрвіс і не абыходзь абмежаванні.\n7. Функцыі і ліміты могуць змяняцца.",
     "en": "<b>NEXORA AI Rules</b>\n\n1. Use the bot lawfully and respectfully.\n2. Do not send passwords, verification codes, payment details, or other sensitive personal data.\n3. Do not use the service for harassment, deception, threats, or dangerous content.\n4. Check AI responses; they may be wrong.\n5. Do not upload material you do not have rights to use.\n6. Do not overload the service or bypass limits.\n7. Features and limits may change.",
-    "pl": "<b>Zasady NEXORA AI</b>\n\n1. Korzystaj z bota zgodnie z prawem i z szacunkiem.\n2. Nie wysyłaj haseł, kodów weryfikacyjnych, danych płatniczych ani innych danych osobowych.\n3. Nie używaj usługi do nękania, oszustw, gróźb ani niebezpiecznych treści.\n4. Weryfikuj odpowiedzi AI — mogą zawierać błędy.\n5. Nie przesyłaj materiałów, do których nie masz praw.\n6. Nie przeciążaj usługi i nie omijaj limitów.\n7. Funkcje i limity mogą się zmieniać."
 }
 
 
