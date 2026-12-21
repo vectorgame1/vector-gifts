@@ -118,7 +118,7 @@ BILLING_TEXT = {
         "terms": "NEXORA AI udostępnia cyfrowe funkcje AI. PLUS i PRO są opłacane w Telegram Stars (XTR), działają przez 30 dni i nie odnawiają się automatycznie. Pomoc: /paysupport.",
         "chat_mode": "💬 Włączono tryb AI Chat. Napisz wiadomość.",
         "writer_mode": "✍️ Włączono AI Writer. Napisz, jaki tekst utworzyć lub poprawić.",
-        "images_unavailable": "🖼 🖼 2 darmowe obrazy dziennie! Wyślij: /image opisz obraz.",
+        "images_unavailable": "🖼 2 darmowe obrazy dziennie! Wyślij: /image opisz obraz.",
         "new_chat": "Kontekst rozmowy został wyczyszczony.",
         "ai_off": "Cloudflare Workers AI nie jest skonfigurowany. Sprawdź CLOUDFLARE_ACCOUNT_ID i CLOUDFLARE_API_TOKEN w Render.",
         "checkout_error": "Nie udało się zweryfikować zamówienia. Utwórz nową fakturę.",
