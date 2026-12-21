@@ -48,7 +48,7 @@ class CoreHelpersTests(unittest.TestCase):
             self.assertIn(labels["settings"], buttons)
             self.assertIn(labels["slides"], buttons)
             self.assertIn(labels["premium"], buttons)
-            self.assertEqual(len(buttons), 13)
+            self.assertEqual(len(buttons), 14)
             self.assertIn(labels["store"], buttons)
             self.assertIn(labels["calculator"], buttons)
             self.assertIn(labels["translator"], buttons)
