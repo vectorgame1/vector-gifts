@@ -12,7 +12,7 @@ sys.path.insert(0, str(ROOT))
 
 import ai_client
 from i18n import detect_language, LANGUAGES
-from main import calculate_expression, split_telegram_text, settings_keyboard, main_keyboard, tools_keyboard, parse_plan_expiry, consume_request, refund_request, PLAN_LIMITS, STAR_PACKS
+from main import calculate_expression, split_telegram_text, settings_keyboard, main_keyboard, tools_keyboard, language_keyboard, store_keyboard, parse_plan_expiry, consume_request, refund_request, PLAN_LIMITS, STAR_PACKS
 
 
 class CoreHelpersTests(unittest.TestCase):
@@ -59,7 +59,9 @@ class CoreHelpersTests(unittest.TestCase):
     def test_stars_store_and_study_tools_are_available(self):
         self.assertEqual(STAR_PACKS["credits_10"], {"credits": 10, "price": 10})
         self.assertEqual(STAR_PACKS["credits_150"], {"credits": 150, "price": 90})
-        self.assertEqual(sum(len(row) for row in tools_keyboard("ru").inline_keyboard), 7)
+        self.assertEqual(sum(len(row) for row in tools_keyboard("ru").inline_keyboard), 8)
+        self.assertEqual(sum(len(row) for row in store_keyboard("en").inline_keyboard), 5)
+        self.assertEqual(language_keyboard("ru").inline_keyboard[-1][0].text, "⬅️ Главное меню")
 
     def test_settings_keyboard_has_mode_language_and_clear_actions(self):
         keyboard = settings_keyboard("writer", "en")
@@ -69,6 +71,12 @@ class CoreHelpersTests(unittest.TestCase):
         self.assertIn("settings:mode:writer", callbacks)
         self.assertIn("menu:language", callbacks)
         self.assertIn("settings:clear", callbacks)
+        self.assertIn("settings:style:concise", callbacks)
+        self.assertIn("settings:style:balanced", callbacks)
+        self.assertIn("settings:style:detailed", callbacks)
+        self.assertIn("settings:profile", callbacks)
+        self.assertIn("settings:home", callbacks)
+        self.assertEqual(len(buttons), 9)
         writer_button = next(button for button in buttons if button.callback_data == "settings:mode:writer")
         self.assertTrue(writer_button.text.startswith("✅"))
 
