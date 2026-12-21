@@ -48,7 +48,9 @@ class CoreHelpersTests(unittest.TestCase):
             self.assertIn(labels["settings"], buttons)
             self.assertIn(labels["slides"], buttons)
             self.assertIn(labels["premium"], buttons)
-            self.assertEqual(len(buttons), 10)
+            self.assertEqual(len(buttons), 12)
+            self.assertIn(labels["calculator"], buttons)
+            self.assertIn(labels["translator"], buttons)
             plans = __import__("main").plans_keyboard(lang)
             back_button = plans.inline_keyboard[-1][0]
             self.assertIn(back_button.text, {"ru": "⬅️ Меню", "be": "⬅️ Меню", "en": "⬅️ Menu", "pl": "⬅️ Menu"}.values())
