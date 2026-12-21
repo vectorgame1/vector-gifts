@@ -989,7 +989,7 @@ async def privacy_command(message: Message):
 @dp.message(Command("support"))
 async def support_command(message: Message):
     lang = await get_language(message.from_user.id)
-    contact = f"@{SUPPORT_USERNAME}" if SUPPORT_USERNAME else "контакт поддержки пока не настроен. Для вопросов по оплате используй /paysupport."
+    contact = f"@{SUPPORT_USERNAME}" if SUPPORT_USERNAME else ("Контакт поддержки пока не настроен. По оплате используй /paysupport." if lang == "ru" else "Support contact is not configured yet. For payment issues, use /paysupport.")
     labels = {
         "ru": f"<b>Поддержка NEXORA AI</b>\n\nОпиши, что пытался сделать, что произошло и какой текст ошибки появился. Не присылай пароли, коды подтверждения или платёжные данные.\n\n{contact}",
         "be": f"<b>Падтрымка NEXORA AI</b>\n\nАпішы, што ты рабіў і якая памылка з'явілася. Не дасылай паролі і асабістыя даныя.\n\n{contact}",
@@ -1002,7 +1002,7 @@ async def support_command(message: Message):
 @dp.message(Command("paysupport"))
 async def paysupport_command(message: Message):
     lang = await get_language(message.from_user.id)
-    support = f"@{SUPPORT_USERNAME}" if SUPPORT_USERNAME else "ответьте на это сообщение с описанием проблемы"
+    support = f"@{SUPPORT_USERNAME}" if SUPPORT_USERNAME else ("ответьте на это сообщение с описанием проблемы" if lang == "ru" else "reply to this message and describe the issue")
     await message.answer(tr(lang, "support", support=support))
 
 
@@ -1240,7 +1240,8 @@ async def menu_action(callback: CallbackQuery):
             await db.commit()
         await callback.message.answer({"ru": "🌍 Режим переводчика готов. Отправь текст и укажи язык перевода, например: «Переведи на английский: ...»", "en": "🌍 Translator mode is ready. Send text and name the target language, e.g. “Translate into Spanish: ...”"}.get(lang, "🌍 Send text and the target language."))
     elif action == "slides":
-        await callback.message.answer("📊 Для создания презентации отправь: /slides тема презентации. Функция доступна PRO.")
+        slides_hint = "📊 Для презентации отправь: /slides тема презентации. Функция доступна в PRO." if lang == "ru" else "📊 To create a presentation, send: /slides presentation topic. Available with PRO."
+        await callback.message.answer(slides_hint)
     elif action == "profile":
         await callback.message.answer(
             await build_profile_text(callback.from_user.id, lang),
