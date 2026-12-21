@@ -1228,7 +1228,8 @@ async def menu_action(callback: CallbackQuery):
             await db.commit()
         await callback.message.answer(tr(lang, "writer_mode"))
     elif action == "images":
-        await callback.message.answer(tr(lang, "images_unavailable"))
+        image_hint = "🎨 Чтобы создать картинку, отправь команду /image и описание, например: /image город будущего в стиле акварели. Дневной лимит зависит от тарифа." if lang == "ru" else "🎨 To create an image, send /image followed by a description, e.g. /image a watercolor city of the future. Daily limits depend on your plan."
+        await callback.message.answer(image_hint)
     elif action == "tools":
         await callback.message.answer("🧰 Выбери AI-инструмент, затем отправь текст или тему." if lang == "ru" else "🧰 Choose an AI tool, then send text or a topic.", reply_markup=tools_keyboard(lang))
     elif action == "calculator":
@@ -1248,7 +1249,7 @@ async def menu_action(callback: CallbackQuery):
     elif action == "plans":
         await callback.message.answer(tr(lang, "plans"), reply_markup=plans_keyboard(lang), parse_mode="HTML")
     elif action == "language":
-        await callback.message.answer(t["choose_language"], reply_markup=language_keyboard())
+        await callback.message.answer(t["choose_language"], reply_markup=language_keyboard(lang))
     await callback.answer()
 
 
@@ -1304,7 +1305,8 @@ async def reply_menu_action(message: Message):
             await db.commit()
         await message.answer(tr(lang, "writer_mode"), reply_markup=main_keyboard(lang))
     elif text == t["images"]:
-        await message.answer("🖼 " + t["images_info"], reply_markup=main_keyboard(lang))
+        image_hint = "🎨 Чтобы создать картинку, отправь команду /image и описание, например: /image город будущего в стиле акварели. Дневной лимит зависит от тарифа." if lang == "ru" else "🎨 To create an image, send /image followed by a description, e.g. /image a watercolor city of the future. Daily limits depend on your plan."
+        await message.answer(image_hint, reply_markup=main_keyboard(lang))
     elif text == t["tools"]:
         await message.answer("🧰 Выбери AI-инструмент, затем отправь текст или тему." if lang == "ru" else "🧰 Choose an AI tool, then send text or a topic.", reply_markup=tools_keyboard(lang))
     elif text == t["store"]:
@@ -1360,7 +1362,7 @@ async def reply_menu_action(message: Message):
             parse_mode="HTML",
         )
     elif text == t["language"]:
-        await message.answer(t["choose_language"], reply_markup=language_keyboard())
+        await message.answer(t["choose_language"], reply_markup=language_keyboard(lang))
     elif text == t["rules"]:
         await message.answer(RULES_TEXT.get(lang, RULES_TEXT["ru"]), parse_mode="HTML", reply_markup=main_keyboard(lang))
     elif text == t["support"]:
