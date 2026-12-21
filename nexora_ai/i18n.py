@@ -1,67 +1,26 @@
-LANGUAGES = {
-    "ru": "🇷🇺 Русский",
-    "be": "🇧🇾 Беларуская",
-    "en": "🇬🇧 English",
-    "pl": "🇵🇱 Polski",
-}
+LANGUAGES = {"ru": "🇷🇺 Русский", "en": "🇬🇧 English"}
 
 TEXTS = {
-    "ru": {
-        "welcome": "🐻 Добро пожаловать в NEXORA AI, {name}!\n\nТвой ИИ-помощник нового поколения. Выбери, что хочешь сделать:",
-        "chat": "💬 AI Чат", "images": "🖼 AI Изображения",
-        "writer": "✍️ AI Писатель", "profile": "👤 Профиль",
-        "language": "🌍 Язык", "choose_language": "Выбери язык:",
-        "language_saved": "✅ Язык сохранён. Добро пожаловать в NEXORA AI!",
-        "chat_info": "💬 Режим AI-чата выбран. Подключение ИИ-провайдера будет следующим этапом.",
-        "images_info": "🖼 Генерация изображений появится после подключения сервиса изображений.",
-        "writer_info": "✍️ Помощник для текстов будет доступен после подключения ИИ.",
-        "profile_info": "👤 Твой профиль\nID: {user_id}",
-        "ai_not_connected": "🐻 Я получил твоё сообщение! ИИ-модель пока не подключена. Мы добавим её после выбора поддерживаемого провайдера.",
-        "admin_stats": "🛠 Панель администратора\nПользователей: {users}",
-        "unknown": "Неизвестная команда.",
-    },
-    "be": {
-        "welcome": "🐻 Вітаем у NEXORA AI, {name}!\n\nТвой ІІ-памочнік новага пакалення. Выберы, што хочаш зрабіць:",
-        "chat": "💬 AI Чат", "images": "🖼 AI Выявы",
-        "writer": "✍️ AI Аўтар", "profile": "👤 Профіль",
-        "language": "🌍 Мова", "choose_language": "Выберы мову:",
-        "language_saved": "✅ Мова захавана. Вітаем у NEXORA AI!",
-        "chat_info": "💬 Рэжым AI-чата выбраны. Падключэнне ІІ-правайдара будзе наступным этапам.",
-        "images_info": "🖼 Генерацыя выяў з'явіцца пасля падключэння сэрвісу.",
-        "writer_info": "✍️ Памочнік для тэкстаў будзе даступны пасля падключэння ІІ.",
-        "profile_info": "👤 Твой профіль\nID: {user_id}",
-        "ai_not_connected": "🐻 Я атрымаў тваё паведамленне! ІІ-мадэль пакуль не падключана.",
-        "admin_stats": "🛠 Панэль адміністратара\nКарыстальнікаў: {users}",
-        "unknown": "Невядомая каманда.",
-    },
-    "en": {
-        "welcome": "🐻 Welcome to NEXORA AI, {name}!\n\nYour next-generation AI assistant. Choose what you'd like to do:",
-        "chat": "💬 AI Chat", "images": "🖼 AI Images",
-        "writer": "✍️ AI Writer", "profile": "👤 Profile",
-        "language": "🌍 Language", "choose_language": "Choose your language:",
-        "language_saved": "✅ Language saved. Welcome to NEXORA AI!",
-        "chat_info": "💬 AI Chat selected. Connecting an AI provider is the next step.",
-        "images_info": "🖼 Image generation will be available after an image provider is connected.",
-        "writer_info": "✍️ Writing tools will be available after an AI provider is connected.",
-        "profile_info": "👤 Your profile\nID: {user_id}",
-        "ai_not_connected": "🐻 I received your message! The AI model isn't connected yet. We'll add it after selecting a supported provider.",
-        "admin_stats": "🛠 Admin panel\nUsers: {users}",
-        "unknown": "Unknown command.",
-    },
-    "pl": {
-        "welcome": "🐻 Witamy w NEXORA AI, {name}!\n\nTwój asystent AI nowej generacji. Wybierz, co chcesz zrobić:",
-        "chat": "💬 Czat AI", "images": "🖼 Obrazy AI",
-        "writer": "✍️ AI Writer", "profile": "👤 Profil",
-        "language": "🌍 Język", "choose_language": "Wybierz język:",
-        "language_saved": "✅ Język zapisany. Witamy w NEXORA AI!",
-        "chat_info": "💬 Wybrano czat AI. Podłączenie dostawcy AI będzie następnym etapem.",
-        "images_info": "🖼 Generowanie obrazów pojawi się po podłączeniu usługi.",
-        "writer_info": "✍️ Asystent tekstowy będzie dostępny po podłączeniu AI.",
-        "profile_info": "👤 Twój profil\nID: {user_id}",
-        "ai_not_connected": "🐻 Otrzymałem wiadomość! Model AI nie jest jeszcze podłączony.",
-        "admin_stats": "🛠 Panel administratora\nUżytkownicy: {users}",
-        "unknown": "Nieznana komenda.",
-    },
+ "ru": {
+  "calculator":"🧮 Калькулятор","translator":"🌍 Переводчик","tools":"🧰 AI-инструменты","store":"⭐ Магазин Stars","slides":"📊 Презентации","premium":"💎 Тарифы","settings":"⚙️ Настройки",
+  "welcome":"<b>NEXORA AI</b> · твой AI-помощник, {name}!\n\nОтвечай на вопросы, разбирай сложные темы, создавай тексты и работай с идеями.\n\nВыбери нужный раздел в меню ниже. Презентации PowerPoint доступны в PRO.",
+  "chat":"💬 AI Чат","images":"🎨 AI Изображения","writer":"✍️ AI Писатель","profile":"👤 Профиль","language":"🌐 Язык","rules":"📜 Правила","support":"🛟 Поддержка",
+  "choose_language":"Выбери язык:","language_saved":"✅ Язык сохранён. Добро пожаловать в NEXORA AI!",
+  "chat_info":"Режим AI-чата выбран. Напиши вопрос или опиши задачу.","images_info":"Чтобы создать изображение, отправь команду /image и добавь описание.",
+  "writer_info":"Режим AI Writer выбран. Напиши, какой текст создать, улучшить или перевести.","profile_info":"👤 Твой профиль",
+  "ai_not_connected":"Сейчас не удалось получить ответ от AI-провайдера. Попробуй ещё раз немного позже.",
+  "admin_stats":"🛠 Панель администратора\nПользователей: {users}","unknown":"Неизвестная команда."
+ },
+ "en": {
+  "calculator":"🧮 Calculator","translator":"🌍 Translator","tools":"🧰 AI Tools","store":"⭐ Stars Store","slides":"📊 Presentations","premium":"💎 Plans","settings":"⚙️ Settings",
+  "welcome":"<b>NEXORA AI</b> · your AI assistant, {name}!\n\nGet answers, explore difficult topics, write and improve text, and develop ideas.\n\nChoose a section from the menu below. PowerPoint presentations are available with PRO.",
+  "chat":"💬 AI Chat","images":"🎨 AI Images","writer":"✍️ AI Writer","profile":"👤 Profile","language":"🌐 Language","rules":"📜 Rules","support":"🛟 Support",
+  "choose_language":"Choose your language:","language_saved":"✅ Language saved. Welcome to NEXORA AI!",
+  "chat_info":"AI Chat is ready. Send a question or describe what you need.","images_info":"To generate an image, send /image followed by your description.",
+  "writer_info":"AI Writer is ready. Tell me what you want to create, improve, or translate.","profile_info":"👤 Your profile",
+  "ai_not_connected":"The AI provider could not return a response just now. Please try again shortly.",
+  "admin_stats":"🛠 Admin panel\nUsers: {users}","unknown":"Unknown command."
+ }
 }
 
 def detect_language(language_code: str | None) -> str:

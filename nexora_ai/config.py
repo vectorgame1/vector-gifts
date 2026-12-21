@@ -8,7 +8,8 @@ ADMIN_IDS = {
     if value.strip().isdigit()
 }
 
-# Optional OpenAI-compatible AI provider settings
-AI_API_KEY = os.getenv("AI_API_KEY", "").strip()
-AI_BASE_URL = os.getenv("AI_BASE_URL", "").strip()
-AI_MODEL = os.getenv("AI_MODEL", "").strip()
+
+# Telegram Stars prices (whole Stars). Keep checkout disabled until prices are explicitly set.
+PLUS_PRICE_STARS = max(0, int(os.getenv("PLUS_PRICE_STARS", "75") or "75"))
+PRO_PRICE_STARS = max(0, int(os.getenv("PRO_PRICE_STARS", "150") or "150"))
+SUPPORT_USERNAME = os.getenv("SUPPORT_USERNAME", "").strip().lstrip("@")
