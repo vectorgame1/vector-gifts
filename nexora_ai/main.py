@@ -57,6 +57,7 @@ PRO_DAILY_IMAGES = 5
 PRO_DAILY_SLIDES = 3
 PLAN_DAYS = 30
 CURRENCY = "XTR"
+STAR_PACKS = {"credits_10": {"credits": 10, "price": 10}, "credits_30": {"credits": 30, "price": 25}, "credits_70": {"credits": 70, "price": 50}, "credits_150": {"credits": 150, "price": 90}}
 
 BILLING_TEXT = {
     "ru": {
@@ -163,6 +164,7 @@ def main_keyboard(lang: str) -> ReplyKeyboardMarkup:
         [KeyboardButton(text=t["chat"]), KeyboardButton(text=t["writer"])],
         [KeyboardButton(text=t["calculator"]), KeyboardButton(text=t["translator"])],
         [KeyboardButton(text=t["tools"])],
+        [KeyboardButton(text=t["store"])],
         [KeyboardButton(text=t["images"]), KeyboardButton(text=t["slides"])],
         [KeyboardButton(text=t["profile"]), KeyboardButton(text=t["premium"])],
         [KeyboardButton(text=t["language"]), KeyboardButton(text=t["settings"])],
@@ -188,12 +190,15 @@ TOOL_PROMPTS = {
     "explain": "Explain this topic in simple language, step by step, with an example.\n\n",
     "ideas": "Generate 10 original, practical ideas about this topic with short explanations.\n\n",
     "improve": "Improve this text for clarity and correctness while preserving its meaning. Return the revised version and briefly list key changes.\n\n",
+    "quiz": "Create an 8-question quiz with four options per question, identify the correct answer and explain it briefly. Match the user's language.\n\n",
+    "flashcards": "Create 10 concise study flashcards in QUESTION — ANSWER format. Focus on key concepts and match the user's language.\n\n",
+    "study_plan": "Create a realistic, encouraging study plan with short sessions, practice and review. Match the user's language.\n\n",
 }
 
 def tools_keyboard(lang="ru"):
     labels = {
-        "ru": [("📝 Краткое содержание", "summary"), ("🧠 Объяснить тему", "explain"), ("💡 Генератор идей", "ideas"), ("✨ Улучшить текст", "improve")],
-        "en": [("📝 Summarize", "summary"), ("🧠 Explain a topic", "explain"), ("💡 Idea generator", "ideas"), ("✨ Improve text", "improve")],
+        "ru": [("📝 Краткое содержание", "summary"), ("🧠 Объяснить тему", "explain"), ("💡 Генератор идей", "ideas"), ("✨ Улучшить текст", "improve"), ("🧪 Создать тест", "quiz"), ("🗂 Карточки для учёбы", "flashcards"), ("📅 План обучения", "study_plan")],
+        "en": [("📝 Summarize", "summary"), ("🧠 Explain a topic", "explain"), ("💡 Idea generator", "ideas"), ("✨ Improve text", "improve"), ("🧪 Make a quiz", "quiz"), ("🗂 Study flashcards", "flashcards"), ("📅 Study plan", "study_plan")],
     }
     builder = InlineKeyboardBuilder()
     for label, key in labels.get(lang, labels["ru"]):
@@ -266,6 +271,8 @@ async def init_db() -> None:
             "daily_images": "ALTER TABLE users ADD COLUMN daily_images INTEGER NOT NULL DEFAULT 0",
             "daily_slides": "ALTER TABLE users ADD COLUMN daily_slides INTEGER NOT NULL DEFAULT 0",
             "verified": "ALTER TABLE users ADD COLUMN verified INTEGER NOT NULL DEFAULT 0",
+            "bonus_requests": "ALTER TABLE users ADD COLUMN bonus_requests INTEGER NOT NULL DEFAULT 0",
+            "bonus_requests_used_today": "ALTER TABLE users ADD COLUMN bonus_requests_used_today INTEGER NOT NULL DEFAULT 0",
         }
         for column, sql in migrations.items():
             if column not in columns:
