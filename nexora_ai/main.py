@@ -913,12 +913,53 @@ async def successful_payment(message: Message):
         )
         order = await cursor.fetchone()
         existing = await db.execute(
-            "SELECT 1 FROM payments WHERE telegram_charge_id=? OR payload=?",
+            """SELECT telegram_id, amount, currency, payload
+               FROM payments WHERE telegram_charge_id=? OR payload=?""",
             (charge_id, payload),
         )
         duplicate = await existing.fetchone()
         if duplicate:
+            # A repeated Telegram update must never grant the plan twice.
+            # Only acknowledge it as successful when every payment identifier
+            # and ownership field matches the already-recorded transaction.
+            same_payment = (
+                duplicate[0] == message.from_user.id
+                and duplicate[1] == payment.total_amount
+                and duplicate[2] == payment.currency == CURRENCY
+                and duplicate[3] == payload
+            )
+            if same_payment:
+                user_cursor = await db.execute(
+                    "SELECT plan, plan_expires_at FROM users WHERE telegram_id=?",
+                    (message.from_user.id,),
+                )
+                duplicate_user = await user_cursor.fetchone()
+            else:
+                duplicate_user = None
             await db.commit()
+            if not same_payment or not duplicate_user:
+                log.error("Conflicting duplicate payment update from user %s", message.from_user.id)
+                await message.answer(
+                    "Оплата найдена, но данные повторного уведомления не совпали. "
+                    "Используй /paysupport для проверки."
+                )
+                return
+            duplicate_plan = duplicate_user[0] or "free"
+            duplicate_expiry = parse_plan_expiry(duplicate_user[1])
+            if duplicate_plan not in PLAN_LABELS or duplicate_expiry is None:
+                await message.answer(
+                    "Платёж уже зарегистрирован. Если тариф не отображается, используй /paysupport."
+                )
+                return
+            lang = await get_language(message.from_user.id)
+            await message.answer(
+                tr(
+                    lang, "paid",
+                    plan=PLAN_LABELS[duplicate_plan],
+                    expires=duplicate_expiry.strftime("%Y-%m-%d %H:%M UTC"),
+                ),
+                reply_markup=main_keyboard(lang),
+            )
             return
         if (not order or order[0] != message.from_user.id
                 or order[2] != payment.total_amount
